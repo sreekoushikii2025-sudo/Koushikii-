@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS return_checklist (
   item_key text NOT NULL
     CHECK (item_key IN (
       'evidence_received', 'warehouse_received', 'inspection_passed',
-      'inspection_failed', 'customer_notified'
+      'inspection_failed', 'customer_notified', 'close_return'
     )),
   completed boolean NOT NULL DEFAULT false,
   note text,

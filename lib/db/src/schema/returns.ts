@@ -115,7 +115,7 @@ export const returnChecklistTable = pgTable("return_checklist", {
 }, (table) => [
   check("return_checklist_item_key_check", sql`${table.itemKey} in (
     'evidence_received', 'warehouse_received', 'inspection_passed',
-    'inspection_failed', 'customer_notified'
+    'inspection_failed', 'customer_notified', 'close_return'
   )`),
   uniqueIndex("return_checklist_request_item_idx").on(table.requestId, table.itemKey),
   index("return_checklist_request_idx").on(table.requestId),

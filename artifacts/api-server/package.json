@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:returns": "node --test tests/returnClaims.test.mjs",
     "test:railway": "node --test tests/railwayPortability.test.mjs",
     "test:variants": "node --test tests/shopifyVariants.test.mjs",
     "test:cart": "node --test tests/shopifyCart.test.mjs",

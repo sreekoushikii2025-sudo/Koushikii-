@@ -8,4 +8,6 @@
 
 export interface CreateReturnShipmentBody {
   confirmed: true;
+  /** Read the existing provider return without creating another shipment. */
+  reconcileOnly?: boolean;
 }

@@ -11,6 +11,7 @@ import type { ReturnChecklistRecord } from './returnChecklistRecord';
 import type { ReturnClaimSummary } from './returnClaimSummary';
 import type { ReturnEvidenceRecord } from './returnEvidenceRecord';
 import type { ReturnInspectionRecord } from './returnInspectionRecord';
+import type { ReturnOriginalPayment } from './returnOriginalPayment';
 import type { ReturnRefundRecord } from './returnRefundRecord';
 
 export type ShopifyAdminReturn = ReturnClaimSummary & ({
@@ -24,6 +25,7 @@ export type ShopifyAdminReturn = ReturnClaimSummary & ({
   checklist: ReturnChecklistRecord[];
   adminRefunds: ReturnRefundRecord[];
   adminShipment: AdminReturnShipmentDetails | null;
+  originalPayment: ReturnOriginalPayment | null;
   inspection: ReturnInspectionRecord | null;
   adminTimeline: ReturnAdminTimelineEvent[];
 });

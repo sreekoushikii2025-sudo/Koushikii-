@@ -759,10 +759,16 @@ export async function requestShiprocketPickup(shipmentId: string): Promise<void>
   if (!/^\d{1,24}$/.test(shipmentId)) {
     throw new ShiprocketError("Shiprocket return shipment reference is invalid.");
   }
-  await request<Record<string, unknown>>("/courier/generate/pickup", {
+  const response = await request<Record<string, unknown>>("/courier/generate/pickup", {
     method: "POST",
-    body: JSON.stringify({ shipment_id: Number(shipmentId) }),
+    body: JSON.stringify({ shipment_id: [Number(shipmentId)] }),
   });
+  if (![1, "1", true].includes(response.pickup_status as number | string | boolean)) {
+    throw new ShiprocketError("Shiprocket has not confirmed the reverse pickup. Check the existing return in Shiprocket before retrying.", {
+      endpoint: "/courier/generate/pickup",
+      errorCode: "PICKUP_CONFIRMATION_MISSING",
+    });
+  }
 }
 
 export async function generateShiprocketManifest(shipmentId: string): Promise<string | null> {

@@ -257,7 +257,16 @@ export interface SubmitDamageClaimInput {
   items: SubmitDamageClaimInputItemsItem[];
 }
 
+export type ShopifyOrderReturnsResponseEligibility = {
+  eligible: boolean;
+  message: string;
+  windowDays: number;
+  /** @nullable */
+  deadline: string | null;
+};
+
 export interface ShopifyOrderReturnsResponse {
+  eligibility?: ShopifyOrderReturnsResponseEligibility;
   returns: ReturnClaim[];
 }
 
@@ -294,10 +303,18 @@ export type ReturnChecklistRecordItemKey = typeof ReturnChecklistRecordItemKey[k
 
 export const ReturnChecklistRecordItemKey = {
   evidence_received: 'evidence_received',
+  request_approved: 'request_approved',
+  reverse_pickup_arranged: 'reverse_pickup_arranged',
+  awb_saved: 'awb_saved',
+  tracking_verified: 'tracking_verified',
   warehouse_received: 'warehouse_received',
   inspection_passed: 'inspection_passed',
   inspection_failed: 'inspection_failed',
+  refund_initiated: 'refund_initiated',
+  refund_reference_saved: 'refund_reference_saved',
+  refund_success_verified: 'refund_success_verified',
   customer_notified: 'customer_notified',
+  close_return: 'close_return',
 } as const;
 
 export interface ReturnChecklistRecord {
@@ -355,6 +372,15 @@ export interface AdminReturnShipmentDetails {
   shiprocketShipmentId: string | null;
 }
 
+export interface ReturnOriginalPayment {
+  orderId: string;
+  /** @nullable */
+  paymentReference: string | null;
+  paidAmount: string;
+  currencyCode: string;
+  paymentStatus: string;
+}
+
 export type ReturnAdminTimelineEvent = ReturnTimelineEvent & ({
   actorType: string;
   /** @nullable */
@@ -372,6 +398,7 @@ export type ShopifyAdminReturn = ReturnClaimSummary & ({
   checklist: ReturnChecklistRecord[];
   adminRefunds: ReturnRefundRecord[];
   adminShipment: AdminReturnShipmentDetails | null;
+  originalPayment: ReturnOriginalPayment | null;
   inspection: ReturnInspectionRecord | null;
   adminTimeline: ReturnAdminTimelineEvent[];
 });
@@ -417,6 +444,7 @@ export const UpdateReturnChecklistBodyItemKey = {
   inspection_passed: 'inspection_passed',
   inspection_failed: 'inspection_failed',
   customer_notified: 'customer_notified',
+  close_return: 'close_return',
 } as const;
 
 export interface UpdateReturnChecklistBody {
@@ -430,6 +458,8 @@ export interface UpdateReturnChecklistBody {
 
 export interface CreateReturnShipmentBody {
   confirmed: true;
+  /** Read the existing provider return without creating another shipment. */
+  reconcileOnly?: boolean;
 }
 
 export interface CreateReturnRefundBody {

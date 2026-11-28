@@ -10,6 +10,7 @@ import {
 } from "@workspace/api-client-react";
 import { Shell, PageHero, base } from "./_shared";
 import { ShipmentTrackingProgress } from "./ShipmentTrackingProgress";
+import { OrderReturns } from "./OrderReturns";
 import "./_orders.css";
 
 function formatDate(value: string | null | undefined, includeTime = false) {
@@ -126,6 +127,7 @@ export function OrderDetail() {
               )) : <div className="tracking-pending" data-testid="empty-tracking"><Clock3 size={16}/><p>Tracking will appear here once your parcel has been handed to the courier.</p></div>}
               {order.financialStatus.toLowerCase() === "paid" && trackingQuery.data?.shipments.some((shipment) => shipmentIsActive(shipment.status, shipment.shipmentStatus)) && <p className="tracking-refresh-note" data-testid="text-tracking-auto-refresh">Updates are checked automatically while your parcel is moving.</p>}
             </section>
+            <OrderReturns order={order} enabled={Boolean(orderRef && isLoaded && isSignedIn)} delivered={shipments.some((s) => s.shipmentStatus === "delivered") || order.fulfillments.some((f) => /delivered/i.test(f.status))}/>
             <section className="detail-panel items-panel" aria-labelledby="items-title">
               <div className="detail-panel-heading"><span className="detail-icon"><PackageCheck size={19}/></span><div><span className="eyebrow">Made for you</span><h3 id="items-title">In this order</h3></div></div>
               <div className="detail-item-list">{order.lineItems.map((item) => <article className="detail-item" key={item.id} data-testid={`row-order-item-${item.id}`}>

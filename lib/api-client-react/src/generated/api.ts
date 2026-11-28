@@ -761,6 +761,83 @@ export const useCreateShopifyOrderReturn = <TError = ErrorType<ApiError>,
       return useMutation(getCreateShopifyOrderReturnMutationOptions(options));
     }
 
+export const getGetShopperReturnsUrl = () => {
+
+
+
+
+  return `/api/shopper/returns`
+}
+
+/**
+ * @summary List the signed-in shopper's damage claims and status notifications
+ */
+export const getShopperReturns = async ( options?: Parameters<typeof customFetch>[1]): Promise<ShopifyOrderReturnsResponse> => {
+
+  return customFetch<ShopifyOrderReturnsResponse>(getGetShopperReturnsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopperReturnsQueryKey = () => {
+    return [
+    `/api/shopper/returns`
+    ] as const;
+    }
+
+
+export const getGetShopperReturnsQueryOptions = <TData = Awaited<ReturnType<typeof getShopperReturns>>, TError = ErrorType<ApiError>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopperReturns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopperReturnsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopperReturns>>> = ({ signal }) => getShopperReturns({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopperReturns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopperReturnsQueryResult = NonNullable<Awaited<ReturnType<typeof getShopperReturns>>>
+export type GetShopperReturnsQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary List the signed-in shopper's damage claims and status notifications
+ */
+
+export function useGetShopperReturns<TData = Awaited<ReturnType<typeof getShopperReturns>>, TError = ErrorType<ApiError>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopperReturns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopperReturnsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetShopifyAdminReturnsUrl = (params?: GetShopifyAdminReturnsParams,) => {
   const normalizedParams = new URLSearchParams();
 

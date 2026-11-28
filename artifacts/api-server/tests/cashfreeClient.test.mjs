@@ -225,3 +225,34 @@ test("verifies the webhook signature against the exact timestamp and raw bytes",
     }), false);
   });
 });
+
+test("refund requests retain their idempotency key and reject mismatched provider records", async () => {
+  const prior = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    return Response.json({
+      order_id: "test-paid-order", refund_id: "RETtest1", refund_amount: 125.5,
+      refund_currency: "INR", refund_status: "PENDING",
+    });
+  };
+  try {
+    await withEnvironment({
+      CASHFREE_ENVIRONMENT: "sandbox", CASHFREE_APP_ID: "fixture-app",
+      CASHFREE_SECRET_KEY: "fixture-secret", CHECKOUT_LIVE_ENABLED: null,
+    }, async () => {
+      const api = loadModule();
+      const input = {
+        orderId: "test-paid-order", refundId: "RETtest1", amount: "125.50",
+        note: "Fixture only", idempotencyKey: "5f8d7463-891a-44a7-aec7-5e6ac7ad64b1",
+      };
+      await api.createCashfreeRefund(input);
+      assert.equal(calls[0].url, "https://sandbox.cashfree.com/pg/orders/test-paid-order/refunds");
+      assert.equal(calls[0].init.headers["x-idempotency-key"], input.idempotencyKey);
+      assert.equal(JSON.parse(calls[0].init.body).refund_amount, 125.5);
+      await assert.rejects(() => api.getCashfreeRefund(input.orderId, "different-id"), /different refund/);
+      globalThis.fetch = async () => new Response("{}", { status: 404 });
+      assert.equal(await api.getCashfreeRefund(input.orderId, input.refundId), null);
+    });
+  } finally { globalThis.fetch = prior; }
+});

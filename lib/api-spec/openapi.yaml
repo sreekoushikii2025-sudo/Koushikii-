@@ -295,6 +295,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /shopper/returns:
+    get:
+      operationId: getShopperReturns
+      tags: [shopper]
+      summary: List the signed-in shopper's damage claims and status notifications
+      responses:
+        "200":
+          description: Private claims across the shopper's orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyOrderReturnsResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /shopify/admin/returns:
     get:
       operationId: getShopifyAdminReturns
@@ -2656,6 +2674,19 @@ components:
     ShopifyOrderReturnsResponse:
       type: object
       properties:
+        eligibility:
+          type: object
+          properties:
+            eligible:
+              type: boolean
+            message:
+              type: string
+            windowDays:
+              type: integer
+            deadline:
+              type: [string, "null"]
+              format: date-time
+          required: [eligible, message, windowDays, deadline]
         returns:
           type: array
           items:
@@ -2712,7 +2743,7 @@ components:
       properties:
         itemKey:
           type: string
-          enum: [evidence_received, warehouse_received, inspection_passed, inspection_failed, customer_notified]
+          enum: [evidence_received, request_approved, reverse_pickup_arranged, awb_saved, tracking_verified, warehouse_received, inspection_passed, inspection_failed, refund_initiated, refund_reference_saved, refund_success_verified, customer_notified, close_return]
         completed:
           type: boolean
         note:
@@ -2780,6 +2811,20 @@ components:
         shiprocketShipmentId:
           type: [string, "null"]
       required: [externalReference, shiprocketOrderId, shiprocketShipmentId]
+    ReturnOriginalPayment:
+      type: object
+      properties:
+        orderId:
+          type: string
+        paymentReference:
+          type: [string, "null"]
+        paidAmount:
+          type: string
+        currencyCode:
+          type: string
+        paymentStatus:
+          type: string
+      required: [orderId, paymentReference, paidAmount, currencyCode, paymentStatus]
     ReturnAdminTimelineEvent:
       allOf:
         - $ref: "#/components/schemas/ReturnTimelineEvent"
@@ -2818,6 +2863,10 @@ components:
               anyOf:
                 - $ref: "#/components/schemas/AdminReturnShipmentDetails"
                 - type: "null"
+            originalPayment:
+              anyOf:
+                - $ref: "#/components/schemas/ReturnOriginalPayment"
+                - type: "null"
             inspection:
               anyOf:
                 - $ref: "#/components/schemas/ReturnInspectionRecord"
@@ -2826,7 +2875,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ReturnAdminTimelineEvent"
-          required: [decisionReason, decidedBy, decidedAt, evidence, checklist, adminRefunds, adminShipment, inspection, adminTimeline]
+          required: [decisionReason, decidedBy, decidedAt, evidence, checklist, adminRefunds, adminShipment, originalPayment, inspection, adminTimeline]
     ShopifyAdminReturnResponse:
       type: object
       properties:
@@ -2858,7 +2907,7 @@ components:
       properties:
         itemKey:
           type: string
-          enum: [warehouse_received, inspection_passed, inspection_failed, customer_notified]
+          enum: [warehouse_received, inspection_passed, inspection_failed, customer_notified, close_return]
         note:
           type: string
           minLength: 1
@@ -2870,6 +2919,9 @@ components:
         confirmed:
           type: boolean
           enum: [true]
+        reconcileOnly:
+          type: boolean
+          description: Read the existing provider return without creating another shipment.
       required: [confirmed]
     CreateReturnRefundBody:
       type: object

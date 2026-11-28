@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ReturnClaim } from './returnClaim';
+import type { ShopifyOrderReturnsResponseEligibility } from './shopifyOrderReturnsResponseEligibility';
 
 export interface ShopifyOrderReturnsResponse {
+  eligibility?: ShopifyOrderReturnsResponseEligibility;
   returns: ReturnClaim[];
 }

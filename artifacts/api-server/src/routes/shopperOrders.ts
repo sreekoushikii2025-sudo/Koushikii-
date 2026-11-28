@@ -410,7 +410,7 @@ async function persistReturnShipmentTracking(input: {
     current.status === "delivered" ? "delivered"
       : current.status === "in_transit" ? "in_transit"
         : current.status === "scheduled" ? "pickup_scheduled"
-          : "booked";
+          : current.awbCode ? "booked" : "booking_pending";
   const next = advanceShipmentLifecycle(
     normalizedCurrent,
     incoming,
@@ -420,7 +420,7 @@ async function persistReturnShipmentTracking(input: {
     ? "delivered"
     : ["picked_up", "in_transit", "out_for_delivery"].includes(next)
       ? "in_transit"
-      : "scheduled";
+      : next === "pickup_scheduled" ? "scheduled" : current.status;
   const now = new Date();
   await db.update(returnShipmentsTable)
     .set({

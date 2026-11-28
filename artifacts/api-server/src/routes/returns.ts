@@ -61,36 +61,22 @@ import {
   getCashfreeRefund,
   getCashfreeRefunds,
 } from "../lib/cashfreeClient";
-import { getConfiguredParcel, ShiprocketError, createShiprocketReturnOrder, bookShiprocketPackage, generateShiprocketManifest, requestShiprocketPickup } from "../lib/shiprocketClient";
+import { getConfiguredParcel, ShiprocketError, createShiprocketReturnOrder, bookShiprocketPackage, requestShiprocketPickup, findShiprocketOrdersByReference, getShiprocketShipmentDetails, getShiprocketTracking } from "../lib/shiprocketClient";
+import { shipmentLifecycleFromTracking } from "../lib/shipmentLifecycle";
 import { shopifyAdminRequest } from "../lib/shopifyAdminClient";
 import { logger } from "../lib/logger";
+import { reconcileReturnRefund } from "../lib/returnRefunds";
+import { canInitiateReturnRefund, checklistTransition, remainingRefundBalance, refundMinorUnits } from "../lib/returnPolicy";
 
 const router: IRouter = Router();
-const terminalStatuses = ["rejected", "refunded", "closed"] as const;
-const activeStatuses = returnStatusesExceptTerminal();
 const claimChecklistKeys = [
   "evidence_received",
   "warehouse_received",
   "inspection_passed",
   "inspection_failed",
   "customer_notified",
+  "close_return",
 ] as const;
-
-function returnStatusesExceptTerminal(): ReturnRequestStatus[] {
-  return [
-    "awaiting_evidence",
-    "under_review",
-    "approved",
-    "pickup_scheduled",
-    "return_in_transit",
-    "carrier_delivered",
-    "awaiting_inspection",
-    "inspection_failed",
-    "ready_for_refund",
-    "refund_pending",
-    "reconciliation_required",
-  ];
-}
 
 type ShopifyLine = {
   id: string;
@@ -342,7 +328,7 @@ async function getShopperClaimView(requestId: string) {
       status: refund.status,
       createdAt: refund.createdAt.toISOString(),
     })),
-    timeline: timeline.map((event) => ({
+    timeline: timeline.filter((event) => event.action !== "internal_note").map((event) => ({
       action: event.action,
       message: event.message,
       createdAt: event.createdAt.toISOString(),
@@ -354,7 +340,7 @@ async function getAdminClaimView(requestId: string) {
   const [claim] = await db.select().from(returnRequestsTable)
     .where(eq(returnRequestsTable.id, requestId)).limit(1);
   if (!claim) return null;
-  const [items, evidence, checklist, shipment, refunds, inspection, timeline] = await Promise.all([
+  const [items, evidence, checklist, shipment, refunds, inspection, timeline, payments] = await Promise.all([
     db.select().from(returnRequestItemsTable)
       .where(eq(returnRequestItemsTable.requestId, requestId)),
     db.select().from(returnEvidenceTable)
@@ -372,8 +358,24 @@ async function getAdminClaimView(requestId: string) {
     db.select().from(returnTimelineTable)
       .where(eq(returnTimelineTable.requestId, requestId))
       .orderBy(desc(returnTimelineTable.createdAt)),
+    db.select().from(cashfreeCheckoutOrdersTable)
+      .where(eq(cashfreeCheckoutOrdersTable.shopifyOrderId, claim.shopifyOrderId)).limit(1),
   ]);
   const providerShipment = shipment[0];
+  const payment = payments[0];
+  const derivedChecklist = [
+    { itemKey: "request_approved", date: claim.decidedAt, actor: claim.decidedBy, done: Boolean(claim.decidedAt && claim.status !== "rejected") },
+    { itemKey: "reverse_pickup_arranged", date: providerShipment?.pickupScheduledAt, actor: timeline.find((event) => event.action === "reverse_pickup_scheduled")?.actorId, done: Boolean(providerShipment?.pickupScheduledAt) },
+    { itemKey: "awb_saved", date: providerShipment?.bookingAttemptedAt, actor: timeline.find((event) => event.action === "reverse_pickup_scheduled")?.actorId, done: Boolean(providerShipment?.awbCode) },
+    { itemKey: "tracking_verified", date: timeline.find((event) => ["return_shipment_tracking", "reverse_tracking_verified"].includes(event.action))?.createdAt, actor: timeline.find((event) => event.action === "reverse_tracking_verified")?.actorId ?? "shiprocket", done: Boolean(providerShipment?.trackingEvents?.length) },
+    { itemKey: "refund_initiated", date: refunds[0]?.initiatedAt, actor: refunds[0]?.initiatedBy, done: Boolean(refunds.length) },
+    { itemKey: "refund_reference_saved", date: refunds.find((refund) => refund.cashfreeRefundId)?.lastCheckedAt, actor: refunds.find((refund) => refund.cashfreeRefundId)?.initiatedBy, done: refunds.some((refund) => Boolean(refund.cashfreeRefundId)) },
+    { itemKey: "refund_success_verified", date: refunds.find((refund) => refund.status === "success")?.lastCheckedAt, actor: refunds.find((refund) => refund.status === "success")?.initiatedBy, done: refunds.some((refund) => refund.status === "success") },
+  ].map((entry) => ({
+    itemKey: entry.itemKey, completed: entry.done, note: null,
+    completedBy: entry.done ? entry.actor ?? "system" : null,
+    completedAt: entry.done ? dateIso(entry.date) : null,
+  }));
   return {
     id: claim.id,
     requestCode: requestCode(claim.id),
@@ -387,14 +389,18 @@ async function getAdminClaimView(requestId: string) {
     evidenceDueAt: claim.evidenceDueAt.toISOString(),
     evidenceStatus: evidence.some((entry) => entry.status === "received") ? "received" : "awaiting",
     items: items.map(claimItem),
-    shipment: publicShipment(providerShipment),
+    shipment: providerShipment ? {
+      ...publicShipment(providerShipment)!,
+      manifestUrl: isSafeHttpsUrl(providerShipment.manifestUrl) ? providerShipment.manifestUrl : null,
+      lastError: providerShipment.lastError,
+    } : null,
     refunds: refunds.map((refund) => ({
       amount: refund.amount,
       currencyCode: refund.currencyCode,
       status: refund.status,
       createdAt: refund.createdAt.toISOString(),
     })),
-    timeline: timeline.map((event) => ({
+    timeline: timeline.filter((event) => event.action !== "internal_note").map((event) => ({
       action: event.action,
       message: event.message,
       createdAt: event.createdAt.toISOString(),
@@ -413,7 +419,7 @@ async function getAdminClaimView(requestId: string) {
       receivedBy: entry.receivedBy ?? null,
       receivedAt: dateIso(entry.receivedAt),
     })),
-    checklist: claimChecklistKeys.map((itemKey) => {
+    checklist: [...claimChecklistKeys.map((itemKey) => {
       const entry = checklist.find((candidate) => candidate.itemKey === itemKey);
       return {
         itemKey,
@@ -422,7 +428,7 @@ async function getAdminClaimView(requestId: string) {
         completedBy: entry?.completedBy ?? null,
         completedAt: dateIso(entry?.completedAt),
       };
-    }),
+    }), ...derivedChecklist],
     adminRefunds: refunds.map((refund) => ({
       id: refund.id,
       cashfreePaymentReference: refund.cashfreePaymentReference,
@@ -455,6 +461,13 @@ async function getAdminClaimView(requestId: string) {
       externalReference: providerShipment.externalReference,
       shiprocketOrderId: providerShipment.shiprocketOrderId ?? null,
       shiprocketShipmentId: providerShipment.shiprocketShipmentId ?? null,
+    } : null,
+    originalPayment: payment ? {
+      orderId: payment.cashfreeOrderId,
+      paymentReference: payment.paymentReference,
+      paidAmount: payment.totalAmount,
+      currencyCode: payment.currencyCode,
+      paymentStatus: payment.paymentStatus,
     } : null,
   };
 }
@@ -501,75 +514,29 @@ async function timeline(
   }).onConflictDoNothing();
 }
 
-function returnAmountStatus(status: string): "success" | "pending" | "rejected" | "cancelled" | "on_hold" | "reconciliation_required" {
-  switch (status.toUpperCase()) {
-    case "SUCCESS": return "success";
-    case "PENDING":
-    case "PENDING_APPROVAL": return "pending";
-    case "REJECTED": return "rejected";
-    case "CANCELLED": return "cancelled";
-    case "ONHOLD": return "on_hold";
-    default: return "reconciliation_required";
-  }
-}
-
-function statusIsRefundOutstanding(status: string) {
-  return !["REJECTED", "CANCELLED"].includes(status.toUpperCase());
-}
-
-async function updateRefundFromCashfree(refundRecordId: string) {
-  const [row] = await db.select().from(returnRefundsTable)
-    .where(eq(returnRefundsTable.id, refundRecordId)).limit(1);
-  if (!row) return null;
-  const providerRefund = await getCashfreeRefund(row.cashfreeOrderId, row.refundId);
-  if (!providerRefund) return row;
-  const status = returnAmountStatus(providerRefund.refund_status);
-  const [updated] = await db.update(returnRefundsTable)
-    .set({
-      status,
-      providerStatus: providerRefund.refund_status,
-      cashfreeRefundId: providerRefund.cf_refund_id === undefined ? row.cashfreeRefundId : String(providerRefund.cf_refund_id),
-      refundArn: providerRefund.refund_arn ?? row.refundArn,
-      lastCheckedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(returnRefundsTable.id, row.id))
-    .returning();
-  if (updated.status === "success") {
-    await db.update(returnRequestsTable)
-      .set({ status: "refunded", updatedAt: new Date() })
-      .where(and(
-        eq(returnRequestsTable.id, row.requestId),
-        notInArray(returnRequestsTable.status, ["rejected", "closed"]),
-      ));
-    await timeline(
-      row.requestId,
-      "provider",
-      "cashfree",
-      "refund_succeeded",
-      "Cashfree confirmed that the refund was successful.",
-      `cashfree-refund:${row.refundId}:success`,
-    );
-  } else if (["rejected", "cancelled"].includes(updated.status)) {
-    await db.update(returnRequestsTable)
-      .set({ status: "ready_for_refund", updatedAt: new Date() })
-      .where(and(
-        eq(returnRequestsTable.id, row.requestId),
-        eq(returnRequestsTable.status, "refund_pending"),
-      ));
-    await timeline(
-      row.requestId,
-      "provider",
-      "cashfree",
-      "refund_not_completed",
-      `Cashfree reported the refund status as ${providerRefund.refund_status}.`,
-      `cashfree-refund:${row.refundId}:${providerRefund.refund_status}`,
-    );
-  }
-  return updated;
-}
-
 router.use("/shopify/admin/returns", requireMerchantAdmin);
+router.use("/shopify/admin/returns", (_req, res, next) => { noStore(res); next(); });
+
+router.get("/shopper/returns", async (req, res): Promise<void> => {
+  const userId = userIdForRequest(req, res);
+  if (!userId) return;
+  noStore(res);
+  try {
+    const emails = await verifiedEmails(userId);
+    if (!emails.size) {
+      res.status(403).json({ error: "Verify an email address to view your damage claims." });
+      return;
+    }
+    const rows = await db.select().from(returnRequestsTable)
+      .where(and(eq(returnRequestsTable.shopperUserId, userId), inArray(returnRequestsTable.customerEmail, [...emails])))
+      .orderBy(desc(returnRequestsTable.createdAt)).limit(100);
+    res.json(GetShopifyOrderReturnsResponse.parse({
+      returns: (await Promise.all(rows.map((row) => getShopperClaimView(row.id)))).filter(Boolean),
+    }));
+  } catch {
+    res.status(503).json({ error: "Your damage claims are temporarily unavailable." });
+  }
+});
 
 router.get("/shopify/orders/:orderRef/returns", async (req, res): Promise<void> => {
   const userId = userIdForRequest(req, res);
@@ -600,8 +567,24 @@ router.get("/shopify/orders/:orderRef/returns", async (req, res): Promise<void> 
       ))
       .orderBy(desc(returnRequestsTable.createdAt));
     const returns = await Promise.all(rows.map((row) => getShopperClaimView(row.id)));
+    const deliveredAt = await getDeliveryConfirmedAt(order.id);
+    const [settings] = await db.select().from(storefrontReturnSettingsTable)
+      .where(eq(storefrontReturnSettingsTable.id, "storefront")).limit(1);
+    const windowDays = settings?.returnWindowDays ?? 4;
+    const deadline = deliveredAt ? new Date(deliveredAt.getTime() + windowDays * 86400000) : null;
+    const eligible = Boolean(order.displayFinancialStatus === "PAID" && windowDays > 0 &&
+      deadline && deadline.getTime() >= Date.now());
     noStore(res);
-    res.json(GetShopifyOrderReturnsResponse.parse({ returns: returns.filter(Boolean) }));
+    res.json(GetShopifyOrderReturnsResponse.parse({
+      returns: returns.filter(Boolean),
+      eligibility: {
+        eligible, windowDays, deadline: dateIso(deadline),
+        message: !deliveredAt ? "Delivery and its date must be confirmed before a claim can be submitted. Contact Chenetha if you need help."
+          : windowDays <= 0 ? "Online damage claims are currently closed. Contact Chenetha for help."
+            : !eligible ? "The damage-claim window has ended, or this payment is not eligible. Contact Chenetha for help."
+              : `Send the unboxing video and damage claim within ${windowDays} days of delivery.`,
+      },
+    }));
   } catch (error) {
     logger.error({
       errorName: error instanceof Error ? error.name : "UnknownError",
@@ -716,7 +699,7 @@ router.post("/shopify/orders/:orderRef/returns", async (req, res): Promise<void>
         .innerJoin(returnRequestsTable, eq(returnRequestsTable.id, returnRequestItemsTable.requestId))
         .where(and(
           eq(returnRequestsTable.shopifyOrderId, order.id),
-          inArray(returnRequestsTable.status, activeStatuses),
+          notInArray(returnRequestsTable.status, ["rejected"]),
         ));
       for (const item of selectedItems) {
         const line = orderLines.get(item!.shopifyLineItemId)!;
@@ -734,7 +717,7 @@ router.post("/shopify/orders/:orderRef/returns", async (req, res): Promise<void>
           .innerJoin(returnRequestsTable, eq(returnRequestsTable.id, returnRequestItemsTable.requestId))
           .where(and(
             eq(returnRequestsTable.shopifyOrderId, order.id),
-            inArray(returnRequestsTable.status, activeStatuses),
+            notInArray(returnRequestsTable.status, ["rejected"]),
             eq(returnRequestItemsTable.activeDeduplicationKey, activeDeduplicationKey),
           ))
           .limit(1);
@@ -873,6 +856,9 @@ router.patch("/shopify/admin/returns/:returnId/evidence", async (req, res): Prom
   }
   const now = new Date();
   await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(returnRequestsTable)
+      .where(eq(returnRequestsTable.id, claim.id)).limit(1).for("update");
+    if (current?.status !== "awaiting_evidence") return;
     await tx.update(returnEvidenceTable)
       .set({
         status: "received",
@@ -933,7 +919,12 @@ router.patch("/shopify/admin/returns/:returnId/decision", async (req, res): Prom
   }
   const now = new Date();
   const nextStatus = body.data.decision === "approve" ? "approved" : "rejected";
+  let decisionApplied = false;
   await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(returnRequestsTable)
+      .where(eq(returnRequestsTable.id, claim.id)).limit(1).for("update");
+    if (current?.status !== "under_review") return;
+    decisionApplied = true;
     await tx.update(returnRequestsTable)
       .set({
         status: nextStatus,
@@ -958,6 +949,10 @@ router.patch("/shopify/admin/returns/:returnId/decision", async (req, res): Prom
         : `Chenetha declined the damage claim: ${reason}`,
     });
   });
+  if (!decisionApplied) {
+    res.status(409).json({ error: "Another merchant already decided this claim. Refresh it before continuing." });
+    return;
+  }
   res.json(DecideShopifyAdminReturnResponse.parse({
     return: await getAdminClaimView(claim.id),
   }));
@@ -974,6 +969,10 @@ router.patch("/shopify/admin/returns/:returnId/checklist", async (req, res): Pro
   const claim = await loadClaimOrNotFound(params.data.returnId, res);
   if (!claim) return;
   const note = cleanText(body.data.note, 1000);
+  if (!note) {
+    res.status(400).json({ error: "Add a note for this checklist step." });
+    return;
+  }
   const [existingChecklist] = await db.select().from(returnChecklistTable)
     .where(and(
       eq(returnChecklistTable.requestId, claim.id),
@@ -991,14 +990,30 @@ router.patch("/shopify/admin/returns/:returnId/checklist", async (req, res): Pro
     return;
   }
   const now = new Date();
-  const nextStatus = body.data.itemKey === "warehouse_received"
-    ? "awaiting_inspection"
-    : body.data.itemKey === "inspection_passed"
-      ? "ready_for_refund"
-      : body.data.itemKey === "inspection_failed"
-        ? "inspection_failed"
-        : claim.status;
+  try {
   await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(returnRequestsTable)
+      .where(eq(returnRequestsTable.id, claim.id)).limit(1).for("update");
+    if (!current) throw new Error("The claim no longer exists.");
+    const rows = await tx.select().from(returnChecklistTable)
+      .where(eq(returnChecklistTable.requestId, claim.id));
+    if (body.data.itemKey !== "customer_notified" &&
+        rows.some((item) => item.itemKey === body.data.itemKey && item.completed)) return;
+    const nextStatus = checklistTransition(current.status, body.data.itemKey,
+      rows.some((item) => item.itemKey === "warehouse_received" && item.completed));
+    if (body.data.itemKey === "close_return" &&
+        !rows.some((item) => item.itemKey === "customer_notified" && item.completed)) {
+      throw new Error("Contact the customer and record it before closing this return.");
+    }
+    if (body.data.itemKey === "close_return") {
+      const successfulRefunds = await tx.select().from(returnRefundsTable)
+        .where(and(eq(returnRefundsTable.requestId, claim.id), eq(returnRefundsTable.status, "success")));
+      const completedAt = rows.find((item) => item.itemKey === "customer_notified")?.completedAt;
+      if (!successfulRefunds.length || !completedAt ||
+          successfulRefunds.some((refund) => !refund.lastCheckedAt || refund.lastCheckedAt > completedAt)) {
+        throw new Error("Notify the customer after the refund succeeds before closing this return.");
+      }
+    }
     await tx.insert(returnChecklistTable).values({
       requestId: claim.id,
       itemKey: body.data.itemKey,
@@ -1011,6 +1026,11 @@ router.patch("/shopify/admin/returns/:returnId/checklist", async (req, res): Pro
       set: { completed: true, note, completedBy: actorId, completedAt: now },
     });
     if (["inspection_passed", "inspection_failed"].includes(body.data.itemKey)) {
+      await tx.update(returnChecklistTable).set({ completed: false, completedAt: null, completedBy: null })
+        .where(and(
+          eq(returnChecklistTable.requestId, claim.id),
+          eq(returnChecklistTable.itemKey, body.data.itemKey === "inspection_passed" ? "inspection_failed" : "inspection_passed"),
+        ));
       const outcome = body.data.itemKey === "inspection_passed" ? "pass" : "fail";
       await tx.insert(returnInspectionsTable).values({
         requestId: claim.id,
@@ -1031,9 +1051,21 @@ router.patch("/shopify/admin/returns/:returnId/checklist", async (req, res): Pro
       actorType: "merchant",
       actorId,
       action: body.data.itemKey,
-      message: note,
+      message: body.data.itemKey === "warehouse_received" ? "Chenetha confirmed receipt of your returned product."
+        : body.data.itemKey === "inspection_passed" ? "Your returned product passed inspection."
+          : body.data.itemKey === "inspection_failed" ? "The inspection requires follow-up. Chenetha will contact you."
+            : body.data.itemKey === "close_return" ? "Your return has been closed after refund confirmation and customer contact."
+              : "Chenetha recorded that you were contacted about this claim.",
+    });
+    await tx.insert(returnTimelineTable).values({
+      requestId: claim.id, actorType: "merchant", actorId,
+      action: "internal_note", message: note,
     });
   });
+  } catch (error) {
+    res.status(409).json({ error: error instanceof Error ? error.message : "This checklist step is not available." });
+    return;
+  }
   res.json(UpdateShopifyAdminReturnChecklistResponse.parse({
     return: await getAdminClaimView(claim.id),
   }));
@@ -1049,22 +1081,83 @@ router.post("/shopify/admin/returns/:returnId/reverse-shipment", async (req, res
   }
   const claim = await loadClaimOrNotFound(params.data.returnId, res);
   if (!claim) return;
-  if (claim.status !== "approved" && claim.status !== "pickup_scheduled") {
-    res.status(409).json({ error: "Approve the claim before booking a return pickup." });
-    return;
-  }
   let shipment = (await db.select().from(returnShipmentsTable)
     .where(eq(returnShipmentsTable.requestId, claim.id)).limit(1))[0];
+  if (body.data.reconcileOnly) {
+    if (!shipment) {
+      res.status(409).json({ error: "No reverse booking has been attempted for this claim." });
+      return;
+    }
+    try {
+      let shipmentId = shipment.shiprocketShipmentId;
+      let orderId = shipment.shiprocketOrderId;
+      if (!shipmentId) {
+        const matches = await findShiprocketOrdersByReference(shipment.externalReference);
+        if (matches.length !== 1 || matches[0].shipmentIds.length !== 1) {
+          res.status(409).json({ error: "Shiprocket did not return exactly one matching return. Resolve this reference in its panel; no new order was created." });
+          return;
+        }
+        shipmentId = matches[0].shipmentIds[0];
+        orderId = matches[0].shiprocketOrderId;
+      }
+      const details = await getShiprocketShipmentDetails(shipmentId);
+      if (orderId && details.orderId && orderId !== details.orderId) throw new Error("Provider order reference mismatch.");
+      if (!details.awbCode) {
+        res.status(409).json({ error: "The provider return exists but has no confirmed AWB. Complete it in Shiprocket, then verify again." });
+        return;
+      }
+      const tracking = await getShiprocketTracking(details.awbCode);
+      const lifecycle = shipmentLifecycleFromTracking(tracking.status, tracking.statusCode);
+      const observedStatus = lifecycle === "delivered" ? "delivered"
+        : ["picked_up", "in_transit", "out_for_delivery"].includes(lifecycle ?? "") ? "in_transit"
+          : lifecycle === "pickup_scheduled" ? "scheduled" : "manual_review";
+      const progress: Record<string, number> = { manual_review: 0, scheduled: 1, in_transit: 2, delivered: 3 };
+      const verifiedStatus = (progress[shipment.status] ?? 0) > progress[observedStatus]
+        ? shipment.status : observedStatus;
+      await db.update(returnShipmentsTable).set({
+        shiprocketOrderId: orderId, shiprocketShipmentId: shipmentId,
+        awbCode: details.awbCode, courierName: details.courierName ?? tracking.courierName,
+        trackingUrl: tracking.trackingUrl ?? details.trackingUrl,
+        trackingEvents: tracking.events, trackingStatus: tracking.status,
+        status: verifiedStatus, lastError: verifiedStatus === "manual_review" ? "AWB verified; pickup is not yet confirmed." : null,
+        pickupScheduledAt: verifiedStatus !== "manual_review" ? shipment.pickupScheduledAt ?? new Date() : shipment.pickupScheduledAt,
+        updatedAt: new Date(),
+      }).where(eq(returnShipmentsTable.id, shipment.id));
+      if (verifiedStatus !== "manual_review") {
+        await db.update(returnRequestsTable).set({
+          status: verifiedStatus === "delivered" ? "carrier_delivered"
+            : verifiedStatus === "in_transit" ? "return_in_transit" : "pickup_scheduled",
+          updatedAt: new Date(),
+        }).where(and(eq(returnRequestsTable.id, claim.id), inArray(returnRequestsTable.status, ["approved", "pickup_scheduled", "return_in_transit"])));
+      }
+      await timeline(claim.id, "merchant", actorId, "reverse_tracking_verified",
+        verifiedStatus === "manual_review" ? "The return label was verified. Pickup is not yet confirmed."
+          : "The existing return shipment status was verified with the carrier.");
+      res.json(CreateShopifyAdminReturnShipmentResponse.parse({ return: await getAdminClaimView(claim.id) }));
+    } catch {
+      res.status(503).json({ error: "The existing return could not be verified with Shiprocket. No new booking was made." });
+    }
+    return;
+  }
   if (shipment && ["scheduled", "in_transit", "delivered"].includes(shipment.status)) {
     res.json(CreateShopifyAdminReturnShipmentResponse.parse({
       return: await getAdminClaimView(claim.id),
     }));
     return;
   }
+  if (claim.status !== "approved") {
+    res.status(409).json({ error: "Only an approved claim can start a new return pickup." });
+    return;
+  }
   if (shipment && ["manual_review", "creating", "awb_pending", "pickup_pending"].includes(shipment.status)) {
     res.status(409).json({ error: "The Shiprocket result needs reconciliation. Do not retry the booking; check the Shiprocket panel first." });
     return;
   }
+  if (process.env.RETURN_LIVE_SHIPMENTS_ENABLED !== "true") {
+    res.status(409).json({ error: "Live reverse pickups are disabled. Arrange this return in Shiprocket or enable RETURN_LIVE_SHIPMENTS_ENABLED after the account is verified." });
+    return;
+  }
+  let externalCreateAttempted = false;
   try {
     const started = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${claim.id}, 0))`);
@@ -1130,6 +1223,7 @@ router.post("/shopify/admin/returns/:returnId/reverse-shipment", async (req, res
       throw new Error("The return parcel details need manual review before Shiprocket can accept them.");
     }
     const packageDimensions = getConfiguredParcel();
+    externalCreateAttempted = true;
     const result = await createShiprocketReturnOrder({
       orderId: shipment.externalReference,
       orderDate: new Date().toISOString().slice(0, 10),
@@ -1184,15 +1278,10 @@ router.post("/shopify/admin/returns/:returnId/reverse-shipment", async (req, res
       .returning();
     shipment = awbAssigned;
     await requestShiprocketPickup(result.shipmentId);
-    const manifestUrl = await generateShiprocketManifest(result.shipmentId);
-    if (!manifestUrl) {
-      throw new Error("Shiprocket accepted the return request but did not return a manifest link. Check the Shiprocket panel before taking further action.");
-    }
     const now = new Date();
     await db.transaction(async (tx) => {
       await tx.update(returnShipmentsTable)
         .set({
-          manifestUrl,
           status: "scheduled",
           pickupScheduledAt: now,
           lastError: null,
@@ -1214,10 +1303,9 @@ router.post("/shopify/admin/returns/:returnId/reverse-shipment", async (req, res
       return: await getAdminClaimView(claim.id),
     }));
   } catch (error) {
-    const isDefiniteRejection = error instanceof ShiprocketError &&
+    const isDefiniteRejection = !externalCreateAttempted || (!shipment?.shiprocketOrderId && error instanceof ShiprocketError &&
       typeof error.diagnostics.httpStatus === "number" &&
-      error.diagnostics.httpStatus >= 400 &&
-      error.diagnostics.httpStatus < 500;
+      [400, 401, 403, 422].includes(error.diagnostics.httpStatus));
     const details = cleanText(
       error instanceof ShiprocketError
         ? error.diagnostics.message
@@ -1256,10 +1344,26 @@ router.post("/shopify/admin/returns/:returnId/refund", async (req, res): Promise
   const claim = await loadClaimOrNotFound(params.data.returnId, res);
   if (!claim) return;
   const exceptionReason = cleanText(body.data.exceptionReason, 2000);
+  if (!canInitiateReturnRefund(claim.status)) {
+    res.status(409).json({ error: "Only an approved, open claim can be refunded." });
+    return;
+  }
+  if (process.env.CASHFREE_ENVIRONMENT?.trim().toLowerCase() === "production" && process.env.RETURN_LIVE_REFUNDS_ENABLED !== "true") {
+    res.status(409).json({ error: "Live refunds are disabled. Enable RETURN_LIVE_REFUNDS_ENABLED after verifying the Cashfree account and workflow." });
+    return;
+  }
   const checklist = await db.select().from(returnChecklistTable)
     .where(eq(returnChecklistTable.requestId, claim.id));
   const received = checklist.some((item) => item.itemKey === "warehouse_received" && item.completed);
   const inspected = checklist.some((item) => item.itemKey === "inspection_passed" && item.completed);
+  const inspectionFailed = checklist.some((item) => item.itemKey === "inspection_failed" && item.completed);
+  const claimedItems = await db.select().from(returnRequestItemsTable)
+    .where(eq(returnRequestItemsTable.requestId, claim.id));
+  const claimedTotal = Math.round(claimedItems.reduce((sum, item) => sum + Number(item.totalPrice), 0) * 100) / 100;
+  if ((inspectionFailed || Math.abs(claimedTotal - body.data.amount) > 0.001) && exceptionReason.length < 8) {
+    res.status(409).json({ error: "Record an authorized reason for a partial/different refund amount or a failed inspection." });
+    return;
+  }
   if ((!received || !inspected) && exceptionReason.length < 8) {
     res.status(409).json({ error: "Confirm warehouse receipt and a passing inspection first, or record an authorized exception." });
     return;
@@ -1288,19 +1392,19 @@ router.post("/shopify/admin/returns/:returnId/refund", async (req, res): Promise
     const providerOrder = await getCashfreeOrder(checkout.cashfreeOrderId);
     if (
       providerOrder.order_id !== checkout.cashfreeOrderId ||
+      providerOrder.order_currency !== checkout.currencyCode ||
+      providerOrder.order_status !== "PAID" ||
       Number(providerOrder.order_amount).toFixed(2) !== Number(checkout.totalAmount).toFixed(2)
     ) {
       res.status(409).json({ error: "Cashfree's order amount does not match the original checkout. Reconcile the payment before refunding." });
       return;
     }
     const paymentReference = await getCashfreePaymentReference(checkout.cashfreeOrderId);
-    if (!paymentReference) {
+    if (!paymentReference || !checkout.paymentReference || checkout.paymentReference !== paymentReference) {
       res.status(409).json({ error: "A successful Cashfree payment reference could not be verified." });
       return;
     }
     const providerRefunds = await getCashfreeRefunds(checkout.cashfreeOrderId);
-    const activeProviderRefunds = providerRefunds.filter((refund) => statusIsRefundOutstanding(refund.refund_status));
-    const activeProviderTotal = activeProviderRefunds.reduce((sum, refund) => sum + Number(refund.refund_amount), 0);
     const localRefunds = await db.select().from(returnRefundsTable)
       .where(eq(returnRefundsTable.cashfreeOrderId, checkout.cashfreeOrderId));
     const pendingForClaim = localRefunds.find((refund) =>
@@ -1311,96 +1415,78 @@ router.post("/shopify/admin/returns/:returnId/refund", async (req, res): Promise
       res.status(409).json({ error: "A refund for this claim is already being reconciled. Refresh that refund before requesting another amount." });
       return;
     }
-    const providerRefundIds = new Set(providerRefunds.map((refund) => refund.refund_id));
-    const unconfirmedLocalTotal = localRefunds
-      .filter((refund) =>
-        refund.id !== pendingForClaim?.id &&
-        !providerRefundIds.has(refund.refundId) &&
-        !["rejected", "cancelled"].includes(refund.status)
-      )
-      .reduce((sum, refund) => sum + Number(refund.amount), 0);
-    const available = Number(checkout.totalAmount) - activeProviderTotal - unconfirmedLocalTotal;
-    if (amount > available + 0.001) {
-      res.status(409).json({ error: `The requested amount exceeds the verified remaining refund balance of ${Math.max(0, available).toFixed(2)} ${checkout.currencyCode}.` });
-      return;
-    }
     let refundRecord = pendingForClaim;
     if (refundRecord) {
-      const providerExisting = await getCashfreeRefund(checkout.cashfreeOrderId, refundRecord.refundId);
-      if (!providerExisting) {
-        const created = await createCashfreeRefund({
-          orderId: checkout.cashfreeOrderId,
-          refundId: refundRecord.refundId,
-          amount: refundRecord.amount,
-          note: `Chenetha damage claim ${requestCode(claim.id)}`,
-          idempotencyKey: refundRecord.idempotencyKey,
-        });
-        await db.update(returnRefundsTable)
-          .set({
-            status: returnAmountStatus(created.refund_status),
-            providerStatus: created.refund_status,
-            cashfreeRefundId: created.cf_refund_id === undefined ? null : String(created.cf_refund_id),
-            refundArn: created.refund_arn ?? null,
-            lastCheckedAt: new Date(),
-            updatedAt: new Date(),
-          })
-          .where(eq(returnRefundsTable.id, refundRecord.id));
+      // Never POST again merely because a provider read is delayed or unavailable.
+      const reconciled = await reconcileReturnRefund(refundRecord.id);
+      if (!reconciled) {
+        res.status(409).json({ error: "The existing refund has not been found by Cashfree yet. Check Cashfree using its saved refund ID; do not initiate another refund." });
+        return;
       }
     } else {
       const refundId = `RET${randomInt(0, 2 ** 31).toString(16)}${Date.now().toString(36)}`.slice(0, 40);
       const idempotencyKey = randomUUID();
-      const [createdRow] = await db.insert(returnRefundsTable).values({
-        requestId: claim.id,
-        cashfreeOrderId: checkout.cashfreeOrderId,
-        cashfreePaymentReference: paymentReference,
-        refundId,
-        idempotencyKey,
-        amount: amount.toFixed(2),
-        currencyCode: checkout.currencyCode,
-        status: "initiating",
-        exceptionReason: exceptionReason || null,
-        initiatedBy: actorId,
-      }).returning();
+      const createdRow = await db.transaction(async (tx) => {
+        // Serialize reservations across ALL claims belonging to this payment.
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${checkout.cashfreeOrderId}, 0))`);
+        const [locked] = await tx.select().from(returnRequestsTable)
+          .where(eq(returnRequestsTable.id, claim.id)).limit(1).for("update");
+        if (!locked || !canInitiateReturnRefund(locked.status)) throw new Error("REFUND_ALREADY_RESERVED");
+        const ledger = await tx.select().from(returnRefundsTable)
+          .where(eq(returnRefundsTable.cashfreeOrderId, checkout.cashfreeOrderId));
+        if (ledger.some((entry) => entry.requestId === claim.id &&
+            !["rejected", "cancelled"].includes(entry.status))) throw new Error("REFUND_ALREADY_RESERVED");
+        const available = remainingRefundBalance({
+          paidAmount: checkout.totalAmount, providerRefunds, localRefunds: ledger,
+        });
+        if (refundMinorUnits(amount) > available) throw new Error("REFUND_BALANCE_EXCEEDED");
+        const [created] = await tx.insert(returnRefundsTable).values({
+          requestId: claim.id,
+          cashfreeOrderId: checkout.cashfreeOrderId,
+          cashfreePaymentReference: paymentReference,
+          refundId, idempotencyKey,
+          amount: amount.toFixed(2),
+          currencyCode: checkout.currencyCode,
+          status: "initiating",
+          exceptionReason: exceptionReason || null,
+          initiatedBy: actorId,
+        }).returning();
+        await tx.update(returnRequestsTable)
+          .set({ status: "refund_pending", updatedAt: new Date() })
+          .where(eq(returnRequestsTable.id, claim.id));
+        return created;
+      });
       refundRecord = createdRow;
-      await db.update(returnRequestsTable)
-        .set({ status: "refund_pending", updatedAt: new Date() })
-        .where(eq(returnRequestsTable.id, claim.id));
       await timeline(
         claim.id,
         "merchant",
         actorId,
         "refund_initiated",
-        exceptionReason
-          ? `A merchant-authorized refund exception was recorded: ${exceptionReason}`
-          : `A Cashfree refund of ${amount.toFixed(2)} ${checkout.currencyCode} was initiated.`,
+        `A refund of ${amount.toFixed(2)} ${checkout.currencyCode} was requested. Completion is not yet confirmed.`,
       );
-      const created = await createCashfreeRefund({
+      await createCashfreeRefund({
         orderId: checkout.cashfreeOrderId,
         refundId,
         amount: amount.toFixed(2),
         note: `Chenetha damage claim ${requestCode(claim.id)}`,
         idempotencyKey,
       });
-      await db.update(returnRefundsTable)
-        .set({
-          status: returnAmountStatus(created.refund_status),
-          providerStatus: created.refund_status,
-          cashfreeRefundId: created.cf_refund_id === undefined ? null : String(created.cf_refund_id),
-          refundArn: created.refund_arn ?? null,
-          lastCheckedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(returnRefundsTable.id, createdRow.id));
     }
     if (!refundRecord) {
       res.status(409).json({ error: "The refund record could not be prepared. Check Cashfree before retrying." });
       return;
     }
-    await updateRefundFromCashfree(refundRecord.id);
+    await reconcileReturnRefund(refundRecord.id);
     res.json(CreateShopifyAdminReturnRefundResponse.parse({
       return: await getAdminClaimView(claim.id),
     }));
   } catch (error) {
+    if (error instanceof Error && ["REFUND_ALREADY_RESERVED", "REFUND_BALANCE_EXCEEDED"].includes(error.message)) {
+      res.status(409).json({ error: error.message === "REFUND_ALREADY_RESERVED"
+        ? "A refund was already reserved for this claim. Refresh its status before taking further action."
+        : "The amount exceeds the verified remaining refundable balance." });
+      return;
+    }
     logger.error({
       returnId: claim.id,
       errorName: error instanceof Error ? error.name : "UnknownError",
@@ -1438,7 +1524,7 @@ router.post("/shopify/admin/returns/:returnId/refunds/:refundRecordId/refresh", 
       res.status(409).json({ error: "Cashfree has not returned this refund yet. Do not start a second refund." });
       return;
     }
-    await updateRefundFromCashfree(refund.id);
+    await reconcileReturnRefund(refund.id);
     res.json(RefreshShopifyAdminReturnRefundResponse.parse({
       return: await getAdminClaimView(claim.id),
     }));

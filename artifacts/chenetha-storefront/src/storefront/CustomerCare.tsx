@@ -16,10 +16,10 @@ const buildFaqs = (): { group: string; questions: FaqItem[] }[] => [
    ["HOW DO I TRACK MY ORDER?","Create an account first. It’s the easiest way to keep track of your orders.\n\nOnce you’ve signed in, go to Your Orders to see order and delivery updates. Use the same email address at checkout as the one on your account. Otherwise your order won’t show up.\n\nYou’ll also get a tracking link by email or WhatsApp once your order ships."],
  ]},
   {group:"Returns & Support",questions:[
-     ["CAN I RETURN OR EXCHANGE A SAREE?","We do not accept returns or exchanges at the moment. Every saree is quality-checked before packing. Please review the product details, including the fabric, length, blouse piece and colour, before placing your order. If you’d like to confirm any details before buying, message us on WhatsApp at 7981614119."],
+     ["CAN I RETURN OR EXCHANGE A SAREE?","We do not accept general returns or exchanges. Claims are accepted only for sarees that arrive damaged in transit or defective, within the claim window after delivery (four days unless stated otherwise on your order). Every saree is quality-checked before packing. Please review the product details, including the fabric, length, blouse piece and colour, before placing your order. If you’d like to confirm any details before buying, message us on WhatsApp at 7981614119."],
     ["WILL THE COLOUR LOOK EXACTLY LIKE THE PHOTO?","The saree’s colour may look slightly different from the photos due to lighting and screen settings. Slight colour variations from these factors are expected. If you’re unsure about the colour, you can watch our saree videos on Instagram or request a video call before buying."],
    ["WHAT IF MY SAREE ARRIVES DAMAGED?",{
-     intro:"We thoroughly quality-check every saree before shipping. If your saree arrives damaged or you notice a defect, please submit your claim on WhatsApp at 7981614119 within 4 days of delivery.",
+     intro:"We thoroughly quality-check every saree before shipping. If your saree arrives damaged or you notice a defect, open the order under Your orders and submit a damage or defect claim within 4 days of delivery, then send your evidence on WhatsApp at 7981614119 quoting your order and claim reference.",
      bullets:[
       "Record a continuous unboxing video from the moment you begin opening the sealed parcel until you’ve fully inspected the saree.",
       "Send the full, unedited video to our WhatsApp number within 4 days of delivery. We require the video to review your claim.",

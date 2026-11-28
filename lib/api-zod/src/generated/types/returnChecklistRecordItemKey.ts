@@ -11,8 +11,16 @@ export type ReturnChecklistRecordItemKey = typeof ReturnChecklistRecordItemKey[k
 
 export const ReturnChecklistRecordItemKey = {
   evidence_received: 'evidence_received',
+  request_approved: 'request_approved',
+  reverse_pickup_arranged: 'reverse_pickup_arranged',
+  awb_saved: 'awb_saved',
+  tracking_verified: 'tracking_verified',
   warehouse_received: 'warehouse_received',
   inspection_passed: 'inspection_passed',
   inspection_failed: 'inspection_failed',
+  refund_initiated: 'refund_initiated',
+  refund_reference_saved: 'refund_reference_saved',
+  refund_success_verified: 'refund_success_verified',
   customer_notified: 'customer_notified',
+  close_return: 'close_return',
 } as const;

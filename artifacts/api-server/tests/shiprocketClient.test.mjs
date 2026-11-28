@@ -100,6 +100,53 @@ const baseInput = {
   heightCm: 5,
 };
 
+test("reverse logistics uses the dedicated return endpoint, reversed addresses and return AWB flag", async () => {
+  const prior = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const path = new URL(String(url)).pathname;
+    const body = init.body ? JSON.parse(init.body) : undefined;
+    calls.push({ path, body });
+    if (path.endsWith("/auth/login")) return Response.json({ token: "fixture-token" });
+    if (path.endsWith("/settings/company/pickup")) return Response.json({ data: { shipping_address: [{
+      id: 1, pickup_location: "Primary", name: "TEST merchant", address: "TEST warehouse",
+      city: "Hyderabad", state: "Telangana", country: "India", pin_code: "500007",
+      email: "warehouse@example.invalid", phone: "9999999999",
+    }] } });
+    if (path.endsWith("/orders/create/return")) return Response.json({ order_id: 123, shipment_id: 456 });
+    if (path.endsWith("/courier/assign/awb")) return Response.json({
+      awb_assign_status: 1, response: { data: { awb_code: "TEST-RET", courier_name: "TEST" } },
+    });
+    if (path.endsWith("/courier/generate/pickup")) return Response.json({ pickup_status: 0 });
+    throw new Error(`Unexpected provider request: ${path}`);
+  };
+  try {
+    await withEnvironment({
+      SHIPROCKET_API_USER_EMAIL: "fixture@example.invalid", SHIPROCKET_API_USER_PASSWORD: "fixture-only",
+      SHIPROCKET_PICKUP_LOCATION: "Primary", SHIPROCKET_PICKUP_POSTCODE: "500007",
+    }, async () => {
+      const api = loadModule();
+      const result = await api.createShiprocketReturnOrder({
+        orderId: "123456789", orderDate: "2026-11-28", reason: "damaged_in_transit",
+        buyer: { name: "TEST shopper", street: "TEST delivery address", city: "Hyderabad",
+          state: "Telangana", postalCode: "500008", countryName: "India",
+          email: "buyer@example.invalid", phone: "9999999998" },
+        items: [{ name: "TEST saree", sku: "TEST-RET", units: 1, sellingPrice: "1000" }],
+        subtotal: "1000", weightKg: 0.6, lengthCm: 33, breadthCm: 37.5, heightCm: 5,
+      });
+      assert.equal(result.shipmentId, "456");
+      const payload = calls.find((c) => c.path.endsWith("/orders/create/return")).body;
+      assert.equal(payload.pickup_address, "TEST delivery address");
+      assert.equal(payload.shipping_address, "TEST warehouse");
+      assert.equal(calls.some((c) => c.path.includes("/adhoc")), false);
+      await api.bookShiprocketPackage({ shipmentId: "456", international: false, isReturn: true });
+      assert.equal(calls.find((c) => c.path.endsWith("/courier/assign/awb")).body.is_return, 1);
+      await assert.rejects(() => api.requestShiprocketPickup("456"), /not confirmed/);
+      assert.deepEqual(calls.find((c) => c.path.endsWith("/courier/generate/pickup")).body.shipment_id, [456]);
+    });
+  } finally { globalThis.fetch = prior; }
+});
+
 async function withAwbResponse(payload, run) {
   const originalFetch = globalThis.fetch;
   const calls = [];

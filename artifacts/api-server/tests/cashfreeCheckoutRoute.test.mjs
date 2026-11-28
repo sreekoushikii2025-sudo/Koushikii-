@@ -21,7 +21,11 @@ const compiled = await build({
           const columns = (names) => Object.fromEntries(names.map((name) => [name, { key: name }]));
           export const cashfreeCheckoutOrdersTable = columns(["id","cashfreeOrderId","status","paymentStatus","quoteHash","cartId","purchasedCartLines","cartCleanupStatus","destinationCountryCode","currencyCode","itemSubtotal","discountAmount","shippingAmount","taxAmount","totalAmount","quoteExpiresAt","checkoutSnapshot","paymentSessionId","paymentReference","paidAt","shopifyOrderId","shopifyOrderName","lastError","createdAt","updatedAt"]);
           export const checkoutShipmentPackagesTable = columns(["id","checkoutOrderId","packageIndex","isActive","shiprocketOrderId","shiprocketShipmentId","courierId","courierName","quotedAmount","status","awbCode","trackingUrl","trackingStatus","trackingEvents","estimatedDeliveryAt","trackingUpdatedAt","lastError","createdAt","updatedAt"]);
-          function tableRows(table) { return table === cashfreeCheckoutOrdersTable ? state.orders : state.shipments; }
+          export const returnRefundsTable = columns(["id","refundId","cashfreeOrderId"]);
+          export const returnRequestsTable = columns(["id","status"]);
+          export const returnRequestItemsTable = columns(["id","requestId","activeDeduplicationKey"]);
+          export const returnTimelineTable = columns(["id"]);
+          function tableRows(table) { return table === cashfreeCheckoutOrdersTable ? state.orders : table === checkoutShipmentPackagesTable ? state.shipments : []; }
           function matches(expression, row) {
             if (!expression) return true;
             if (expression.op === "and") return expression.items.every((item) => matches(item, row));
@@ -105,6 +109,7 @@ const compiled = await build({
           export const and = (...items) => ({ op: "and", items });
           export const or = (...items) => ({ op: "or", items });
           export const desc = () => ({});
+          export const notInArray = (column, value) => expression("notInArray", column, value);
         `,
         apiZod: `
           const schema = { safeParse: (data) => ({ success: true, data }), parse: (data) => data };
@@ -142,6 +147,7 @@ const compiled = await build({
           };
           export const getCashfreePaymentReference = async () => state.paymentReference;
           export const getCashfreePaymentOutcome = async () => state.paymentOutcome ?? null;
+          export const getCashfreeRefund = async () => null;
           export const verifyCashfreeWebhookSignature = () => state.signatureValid;
         `,
         pricing: `

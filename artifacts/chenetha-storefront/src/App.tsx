@@ -33,6 +33,7 @@ const AdminProducts = lazy(() => import("./admin/Admin").then((module) => ({ def
 const AdminSignInPrompt = lazy(() => import("./admin/Admin").then((module) => ({ default: module.AdminSignInPrompt })));
 const AdminSettings = lazy(() => import("./admin/StorefrontSettings").then((module) => ({ default: module.AdminSettings })));
 const AdminContent = lazy(() => import("./admin/ContentAdmin").then((module) => ({ default: module.AdminContent })));
+const AdminReturns = lazy(() => import("./admin/ReturnsAdmin").then((module) => ({ default: module.AdminReturns })));
 const SignInPage = lazy(() => import("./AuthPages").then((module) => ({ default: module.SignInPage })));
 const SignUpPage = lazy(() => import("./AuthPages").then((module) => ({ default: module.SignUpPage })));
 
@@ -101,7 +102,7 @@ const pageTitles: Record<string,string> = {
   "/Profile": "Your details", "/Orders": "Your orders", "/Videos": "Videos",
   "/admin": "Merchant workroom", "/admin/products": "Manage products",
   "/admin/discounts": "Manage discounts", "/admin/content": "Storefront content", "/sign-in": "Account sign in",
-  "/admin/settings": "Store settings",
+  "/admin/settings": "Store settings", "/admin/returns": "Returns & Refunds",
   "/sign-up": "Create an account",
 };
 
@@ -157,6 +158,8 @@ function Router() {
         <Route path="/admin/products"><ProtectedAdmin page={<AdminProducts/>}/></Route>
         <Route path="/admin/discounts"><ProtectedAdmin page={<AdminDiscounts/>}/></Route>
         <Route path="/admin/content"><ProtectedAdmin page={<AdminContent/>}/></Route>
+        <Route path="/admin/returns/:returnId"><ProtectedAdmin page={<AdminReturns/>}/></Route>
+        <Route path="/admin/returns"><ProtectedAdmin page={<AdminReturns/>}/></Route>
         <Route path="/admin/settings"><ProtectedAdmin page={<AdminSettings/>}/></Route>
           <Route path="/" component={Home}/>
         <Route path="/Home" component={Home}/>

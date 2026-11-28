@@ -18,3 +18,4 @@
 - [Shopify discount totals](shopify-discount-totals.md) — order-level coupons can leave line costs unchanged; include cart allocations and keep paid-line totals consistent.
 - [Neon branch separation](neon-preview-branch.md) — Replit preview uses a separate Neon dev branch; keep preview schema changes off live main unless authorized.
 - [Cloudflare account selection](cloudflare-account-selection.md) — connections may target different accounts with identical bucket names; verify ownership before checking CORS.
+- [Return claims policy](return-claims-policy.md) — damage/defect claims only; preserve the evidence window and manual video review, not general returns.

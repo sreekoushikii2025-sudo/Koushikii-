@@ -4,11 +4,33 @@ import { useLocation } from "wouter";
 import { ArrowRight, ChevronLeft, ChevronRight, PackageCheck, RefreshCw } from "lucide-react";
 import {
   getGetShopifyOrdersQueryKey,
+  getGetShopperReturnsQueryKey,
+  useGetShopperReturns,
   type ShopifyOrdersResponse,
   useGetShopifyOrders,
 } from "@workspace/api-client-react";
 import { Shell, PageHero, base } from "./_shared";
+import { REASON_LABEL, readableReturnError, statusCopy } from "./OrderReturns";
 import "./_orders.css";
+
+function ShopperReturnsSection({ enabled }: { enabled: boolean }) {
+  const q = useGetShopperReturns({ query: { enabled, queryKey: getGetShopperReturnsQueryKey(), refetchInterval: 30_000 } });
+  const returns = q.data?.returns ?? [];
+  if (!enabled) return null;
+  return <section className="wrap content returns-overview" aria-labelledby="returns-overview-title" data-testid="section-shopper-returns">
+    <span className="eyebrow">Returns &amp; status updates</span>
+    <h2 id="returns-overview-title">Your damage and defect claims</h2>
+    <p className="returns-policy">Updates appear here and on each order page. We do not send automatic emails; we will contact you directly if anything is needed.</p>
+    {q.isLoading ? <div className="tracking-placeholder" data-testid="loading-shopper-returns"><i/><i/></div>
+      : q.isError ? <div className="tracking-unavailable" role="alert"><p>{readableReturnError(q.error, "We could not load your claims.")}</p><button type="button" className="orders-inline-button" onClick={() => void q.refetch()} data-testid="button-retry-shopper-returns"><RefreshCw size={14}/> Try again</button></div>
+      : !returns.length ? <p className="returns-empty" data-testid="empty-shopper-returns">No claims yet. If a delivered piece arrives damaged or defective, open that order to report it.</p>
+      : <ul className="returns-overview-list">{returns.map((r) => { const s = statusCopy(r.status); const latest = r.timeline[r.timeline.length - 1]; return <li key={r.id}>
+        <a href={`${base}Orders/${encodeURIComponent(r.orderRef)}`} data-testid={`link-shopper-return-${r.id}`}>
+          <span><b>{r.requestCode}</b><small>Order {r.shopifyOrderName} · {REASON_LABEL[r.reason]}</small>{latest && <small>{latest.message}</small>}</span>
+          <span className={`claim-pill tone-${s.tone}`}>{s.label}</span><ArrowRight size={15}/>
+        </a></li>; })}</ul>}
+  </section>;
+}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric" }).format(new Date(value));
@@ -164,5 +186,6 @@ export function Orders() {
       isFetching={ordersQuery.isFetching}
       refetch={ordersQuery.refetch}
     />
+    <ShopperReturnsSection enabled={Boolean(isLoaded && isSignedIn)}/>
   </Shell>;
 }

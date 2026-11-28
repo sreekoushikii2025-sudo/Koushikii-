@@ -14,4 +14,5 @@ export const UpdateReturnChecklistBodyItemKey = {
   inspection_passed: 'inspection_passed',
   inspection_failed: 'inspection_failed',
   customer_notified: 'customer_notified',
+  close_return: 'close_return',
 } as const;

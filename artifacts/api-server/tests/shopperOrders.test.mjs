@@ -27,6 +27,9 @@ const compiled = await build({
           const columns = (names) => Object.fromEntries(names.map((name) => [name, { key: name }]));
           export const cashfreeCheckoutOrdersTable = columns(["id","shopifyOrderId","paymentStatus","status"]);
           export const checkoutShipmentPackagesTable = columns(["id","checkoutOrderId","shiprocketOrderId","shiprocketShipmentId","courierId","courierName","status","isActive","awbCode","trackingStatus","trackingEvents","trackingUrl","estimatedDeliveryAt","trackingUpdatedAt","lastError","updatedAt"]);
+          export const returnRequestsTable = columns(["id","status"]);
+          export const returnShipmentsTable = columns(["id","awbCode","shiprocketShipmentId","shiprocketOrderId","externalReference"]);
+          export const returnTimelineTable = columns(["id"]);
           const rowsFor = (table, condition) => {
             if (!condition) return [];
             if (table === cashfreeCheckoutOrdersTable) {
@@ -82,6 +85,8 @@ const compiled = await build({
         `,
         drizzle: `
           export const eq = (column, value) => ({ column, value });
+          export const and = (...items) => ({ items });
+          export const inArray = (column, value) => ({ column, value });
         `,
         apiZod: `
           const pass = { safeParse: (data) => ({ success: true, data }), parse: (data) => data };
