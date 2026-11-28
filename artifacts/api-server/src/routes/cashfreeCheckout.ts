@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, lt, or } from "drizzle-orm";
+import { and, desc, eq, gt, lt, notInArray, or } from "drizzle-orm";
 import { clerkClient, getAuth } from "@clerk/express";
 import { Router, type Request, type Response } from "express";
 import {
@@ -15,6 +15,9 @@ import {
   cashfreeCheckoutOrdersTable,
   checkoutShipmentPackagesTable,
   db,
+  returnRefundsTable,
+  returnRequestsTable,
+  returnTimelineTable,
 } from "@workspace/db";
 import {
   assertCashfreeLiveReadiness,
@@ -1385,7 +1388,12 @@ router.post("/cashfree/webhook", async (req, res): Promise<void> => {
       order?: { order_id?: string };
       order_id?: string;
       payment?: { cf_payment_id?: string | number };
-      refund?: { refund_status?: string };
+       refund?: {
+         refund_status?: string;
+         refund_id?: string;
+         cf_refund_id?: string | number;
+         refund_arn?: string;
+       };
     };
   };
   try {
@@ -1410,6 +1418,73 @@ router.post("/cashfree/webhook", async (req, res): Promise<void> => {
   }
   if ((event.type ?? "").toUpperCase().includes("REFUND")) {
     const providerStatus = (event.data?.refund?.refund_status ?? "").toUpperCase();
+    const providerRefundId = event.data?.refund?.refund_id;
+    if (providerRefundId) {
+      const [returnRefund] = await db.select().from(returnRefundsTable)
+        .where(and(
+          eq(returnRefundsTable.refundId, providerRefundId),
+          eq(returnRefundsTable.cashfreeOrderId, orderId),
+        )).limit(1);
+      if (returnRefund) {
+        const refundStatus = providerStatus === "SUCCESS"
+          ? "success"
+          : providerStatus === "PENDING" || providerStatus === "PENDING_APPROVAL"
+            ? "pending"
+            : providerStatus === "REJECTED"
+              ? "rejected"
+              : providerStatus === "CANCELLED"
+                ? "cancelled"
+                : providerStatus === "ONHOLD"
+                  ? "on_hold"
+                  : "reconciliation_required";
+        await db.update(returnRefundsTable)
+          .set({
+            status: refundStatus,
+            providerStatus: providerStatus || null,
+            cashfreeRefundId: event.data?.refund?.cf_refund_id === undefined
+              ? returnRefund.cashfreeRefundId
+              : String(event.data.refund.cf_refund_id),
+            refundArn: event.data?.refund?.refund_arn ?? returnRefund.refundArn,
+            lastCheckedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(eq(returnRefundsTable.id, returnRefund.id));
+        if (refundStatus === "success") {
+          await db.update(returnRequestsTable)
+            .set({ status: "refunded", updatedAt: new Date() })
+            .where(and(
+              eq(returnRequestsTable.id, returnRefund.requestId),
+              notInArray(returnRequestsTable.status, ["rejected", "closed"]),
+            ));
+        } else if (["rejected", "cancelled"].includes(refundStatus)) {
+          await db.update(returnRequestsTable)
+            .set({ status: "ready_for_refund", updatedAt: new Date() })
+            .where(and(
+              eq(returnRequestsTable.id, returnRefund.requestId),
+              eq(returnRequestsTable.status, "refund_pending"),
+            ));
+        } else {
+          await db.update(returnRequestsTable)
+            .set({ status: "refund_pending", updatedAt: new Date() })
+            .where(and(
+              eq(returnRequestsTable.id, returnRefund.requestId),
+              notInArray(returnRequestsTable.status, ["rejected", "closed", "refunded"]),
+            ));
+        }
+        await db.insert(returnTimelineTable).values({
+          requestId: returnRefund.requestId,
+          actorType: "provider",
+          actorId: "cashfree",
+          action: `refund_${refundStatus}`,
+          message: refundStatus === "success"
+            ? "Cashfree confirmed that the refund was successful."
+            : `Cashfree reported the refund status as ${providerStatus || "unknown"}.`,
+          eventKey: `cashfree-refund:${providerRefundId}:${providerStatus || "unknown"}`,
+        }).onConflictDoNothing();
+        res.status(200).json({ received: true });
+        return;
+      }
+    }
     const status = providerStatus === "SUCCESS"
       ? "refunded"
       : providerStatus === "PENDING"

@@ -239,6 +239,1134 @@ export const GetShopifyOrderTrackingResponse = zod.object({
 
 
 /**
+ * Returns damage or defect claims, their evidence state, carrier updates, and refund outcomes for the authenticated shopper's order.
+ * @summary Get return claims for an owned order
+ */
+export const getShopifyOrderReturnsPathOrderRefMax = 128;
+
+
+export const getShopifyOrderReturnsPathOrderRefRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const GetShopifyOrderReturnsParams = zod.object({
+  "orderRef": zod.coerce.string().min(1).max(getShopifyOrderReturnsPathOrderRefMax).regex(getShopifyOrderReturnsPathOrderRefRegExp)
+})
+
+
+export const getShopifyOrderReturnsResponseReturnsItemItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const GetShopifyOrderReturnsResponse = zod.object({
+  "returns": zod.array(zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(getShopifyOrderReturnsResponseReturnsItemItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}))
+})
+
+
+/**
+ * Creates a private claim for delivered items within the configured evidence window. General returns are not accepted.
+ * @summary Submit a damage or defect claim
+ */
+export const createShopifyOrderReturnPathOrderRefMax = 128;
+
+
+export const createShopifyOrderReturnPathOrderRefRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const CreateShopifyOrderReturnParams = zod.object({
+  "orderRef": zod.coerce.string().min(1).max(createShopifyOrderReturnPathOrderRefMax).regex(createShopifyOrderReturnPathOrderRefRegExp)
+})
+
+export const createShopifyOrderReturnBodyDetailsMax = 3000;
+
+export const createShopifyOrderReturnBodyItemsItemShopifyLineItemIdMax = 128;
+
+
+export const createShopifyOrderReturnBodyItemsMax = 50;
+
+
+
+export const CreateShopifyOrderReturnBody = zod.object({
+  "requestKey": zod.uuid(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().max(createShopifyOrderReturnBodyDetailsMax).optional(),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string().min(1).max(createShopifyOrderReturnBodyItemsItemShopifyLineItemIdMax),
+  "quantity": zod.int().min(1)
+})).min(1).max(createShopifyOrderReturnBodyItemsMax)
+})
+
+
+export const createShopifyOrderReturnResponseReturnItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const CreateShopifyOrderReturnResponse = zod.object({
+  "return": zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(createShopifyOrderReturnResponseReturnItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+})
+
+
+/**
+ * @summary List merchant return claims
+ */
+export const GetShopifyAdminReturnsQueryParams = zod.object({
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']).optional()
+})
+
+
+export const getShopifyAdminReturnsResponseReturnsItemOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+
+export const GetShopifyAdminReturnsResponse = zod.object({
+  "returns": zod.array(zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(getShopifyAdminReturnsResponseReturnsItemOneItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerEmail": zod.email(),
+  "itemCount": zod.int().min(1)
+})))
+})
+
+
+/**
+ * @summary Get a merchant return claim
+ */
+export const GetShopifyAdminReturnParams = zod.object({
+  "returnId": zod.uuid()
+})
+
+
+export const getShopifyAdminReturnResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+
+export const GetShopifyAdminReturnResponse = zod.object({
+  "return": zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(getShopifyAdminReturnResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerEmail": zod.email(),
+  "itemCount": zod.int().min(1)
+})).and(zod.object({
+  "decisionReason": zod.string().nullable(),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "evidence": zod.array(zod.object({
+  "id": zod.uuid(),
+  "evidenceType": zod.string(),
+  "status": zod.string(),
+  "receivedVia": zod.string().nullable(),
+  "note": zod.string().nullable(),
+  "receivedBy": zod.string().nullable(),
+  "receivedAt": zod.coerce.date().nullable()
+})),
+  "checklist": zod.array(zod.object({
+  "itemKey": zod.enum(['evidence_received', 'warehouse_received', 'inspection_passed', 'inspection_failed', 'customer_notified']),
+  "completed": zod.boolean(),
+  "note": zod.string().nullable(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "adminRefunds": zod.array(zod.object({
+  "id": zod.uuid(),
+  "cashfreePaymentReference": zod.string(),
+  "refundId": zod.string(),
+  "cashfreeRefundId": zod.string().nullable(),
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "providerStatus": zod.string().nullable(),
+  "refundArn": zod.string().nullable(),
+  "exceptionReason": zod.string().nullable(),
+  "initiatedBy": zod.string(),
+  "initiatedAt": zod.coerce.date(),
+  "lastCheckedAt": zod.coerce.date().nullable()
+})),
+  "adminShipment": zod.union([zod.object({
+  "externalReference": zod.string(),
+  "shiprocketOrderId": zod.string().nullable(),
+  "shiprocketShipmentId": zod.string().nullable()
+}),zod.null()]),
+  "inspection": zod.union([zod.object({
+  "outcome": zod.enum(['pass', 'fail']),
+  "notes": zod.string(),
+  "inspectedBy": zod.string(),
+  "inspectedAt": zod.coerce.date()
+}),zod.null()]),
+  "adminTimeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "actorType": zod.string(),
+  "actorId": zod.string().nullable()
+})))
+}))
+})
+
+
+/**
+ * @summary Record manually received claim evidence
+ */
+export const UpdateShopifyAdminReturnEvidenceParams = zod.object({
+  "returnId": zod.uuid()
+})
+
+export const updateShopifyAdminReturnEvidenceBodyNoteMax = 1000;
+
+
+
+export const UpdateShopifyAdminReturnEvidenceBody = zod.object({
+  "receivedVia": zod.enum(['whatsapp', 'in_person', 'other']),
+  "note": zod.string().max(updateShopifyAdminReturnEvidenceBodyNoteMax).optional()
+})
+
+
+export const updateShopifyAdminReturnEvidenceResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+
+export const UpdateShopifyAdminReturnEvidenceResponse = zod.object({
+  "return": zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(updateShopifyAdminReturnEvidenceResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerEmail": zod.email(),
+  "itemCount": zod.int().min(1)
+})).and(zod.object({
+  "decisionReason": zod.string().nullable(),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "evidence": zod.array(zod.object({
+  "id": zod.uuid(),
+  "evidenceType": zod.string(),
+  "status": zod.string(),
+  "receivedVia": zod.string().nullable(),
+  "note": zod.string().nullable(),
+  "receivedBy": zod.string().nullable(),
+  "receivedAt": zod.coerce.date().nullable()
+})),
+  "checklist": zod.array(zod.object({
+  "itemKey": zod.enum(['evidence_received', 'warehouse_received', 'inspection_passed', 'inspection_failed', 'customer_notified']),
+  "completed": zod.boolean(),
+  "note": zod.string().nullable(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "adminRefunds": zod.array(zod.object({
+  "id": zod.uuid(),
+  "cashfreePaymentReference": zod.string(),
+  "refundId": zod.string(),
+  "cashfreeRefundId": zod.string().nullable(),
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "providerStatus": zod.string().nullable(),
+  "refundArn": zod.string().nullable(),
+  "exceptionReason": zod.string().nullable(),
+  "initiatedBy": zod.string(),
+  "initiatedAt": zod.coerce.date(),
+  "lastCheckedAt": zod.coerce.date().nullable()
+})),
+  "adminShipment": zod.union([zod.object({
+  "externalReference": zod.string(),
+  "shiprocketOrderId": zod.string().nullable(),
+  "shiprocketShipmentId": zod.string().nullable()
+}),zod.null()]),
+  "inspection": zod.union([zod.object({
+  "outcome": zod.enum(['pass', 'fail']),
+  "notes": zod.string(),
+  "inspectedBy": zod.string(),
+  "inspectedAt": zod.coerce.date()
+}),zod.null()]),
+  "adminTimeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "actorType": zod.string(),
+  "actorId": zod.string().nullable()
+})))
+}))
+})
+
+
+/**
+ * @summary Approve or reject a damage claim
+ */
+export const DecideShopifyAdminReturnParams = zod.object({
+  "returnId": zod.uuid()
+})
+
+export const decideShopifyAdminReturnBodyReasonMax = 2000;
+
+
+
+export const DecideShopifyAdminReturnBody = zod.object({
+  "decision": zod.enum(['approve', 'reject']),
+  "reason": zod.string().max(decideShopifyAdminReturnBodyReasonMax).optional()
+})
+
+
+export const decideShopifyAdminReturnResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+
+export const DecideShopifyAdminReturnResponse = zod.object({
+  "return": zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(decideShopifyAdminReturnResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerEmail": zod.email(),
+  "itemCount": zod.int().min(1)
+})).and(zod.object({
+  "decisionReason": zod.string().nullable(),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "evidence": zod.array(zod.object({
+  "id": zod.uuid(),
+  "evidenceType": zod.string(),
+  "status": zod.string(),
+  "receivedVia": zod.string().nullable(),
+  "note": zod.string().nullable(),
+  "receivedBy": zod.string().nullable(),
+  "receivedAt": zod.coerce.date().nullable()
+})),
+  "checklist": zod.array(zod.object({
+  "itemKey": zod.enum(['evidence_received', 'warehouse_received', 'inspection_passed', 'inspection_failed', 'customer_notified']),
+  "completed": zod.boolean(),
+  "note": zod.string().nullable(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "adminRefunds": zod.array(zod.object({
+  "id": zod.uuid(),
+  "cashfreePaymentReference": zod.string(),
+  "refundId": zod.string(),
+  "cashfreeRefundId": zod.string().nullable(),
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "providerStatus": zod.string().nullable(),
+  "refundArn": zod.string().nullable(),
+  "exceptionReason": zod.string().nullable(),
+  "initiatedBy": zod.string(),
+  "initiatedAt": zod.coerce.date(),
+  "lastCheckedAt": zod.coerce.date().nullable()
+})),
+  "adminShipment": zod.union([zod.object({
+  "externalReference": zod.string(),
+  "shiprocketOrderId": zod.string().nullable(),
+  "shiprocketShipmentId": zod.string().nullable()
+}),zod.null()]),
+  "inspection": zod.union([zod.object({
+  "outcome": zod.enum(['pass', 'fail']),
+  "notes": zod.string(),
+  "inspectedBy": zod.string(),
+  "inspectedAt": zod.coerce.date()
+}),zod.null()]),
+  "adminTimeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "actorType": zod.string(),
+  "actorId": zod.string().nullable()
+})))
+}))
+})
+
+
+/**
+ * @summary Record return receipt, inspection, or customer contact
+ */
+export const UpdateShopifyAdminReturnChecklistParams = zod.object({
+  "returnId": zod.uuid()
+})
+
+export const updateShopifyAdminReturnChecklistBodyNoteMax = 1000;
+
+
+
+export const UpdateShopifyAdminReturnChecklistBody = zod.object({
+  "itemKey": zod.enum(['warehouse_received', 'inspection_passed', 'inspection_failed', 'customer_notified']),
+  "note": zod.string().min(1).max(updateShopifyAdminReturnChecklistBodyNoteMax)
+})
+
+
+export const updateShopifyAdminReturnChecklistResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+
+export const UpdateShopifyAdminReturnChecklistResponse = zod.object({
+  "return": zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(updateShopifyAdminReturnChecklistResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerEmail": zod.email(),
+  "itemCount": zod.int().min(1)
+})).and(zod.object({
+  "decisionReason": zod.string().nullable(),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "evidence": zod.array(zod.object({
+  "id": zod.uuid(),
+  "evidenceType": zod.string(),
+  "status": zod.string(),
+  "receivedVia": zod.string().nullable(),
+  "note": zod.string().nullable(),
+  "receivedBy": zod.string().nullable(),
+  "receivedAt": zod.coerce.date().nullable()
+})),
+  "checklist": zod.array(zod.object({
+  "itemKey": zod.enum(['evidence_received', 'warehouse_received', 'inspection_passed', 'inspection_failed', 'customer_notified']),
+  "completed": zod.boolean(),
+  "note": zod.string().nullable(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "adminRefunds": zod.array(zod.object({
+  "id": zod.uuid(),
+  "cashfreePaymentReference": zod.string(),
+  "refundId": zod.string(),
+  "cashfreeRefundId": zod.string().nullable(),
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "providerStatus": zod.string().nullable(),
+  "refundArn": zod.string().nullable(),
+  "exceptionReason": zod.string().nullable(),
+  "initiatedBy": zod.string(),
+  "initiatedAt": zod.coerce.date(),
+  "lastCheckedAt": zod.coerce.date().nullable()
+})),
+  "adminShipment": zod.union([zod.object({
+  "externalReference": zod.string(),
+  "shiprocketOrderId": zod.string().nullable(),
+  "shiprocketShipmentId": zod.string().nullable()
+}),zod.null()]),
+  "inspection": zod.union([zod.object({
+  "outcome": zod.enum(['pass', 'fail']),
+  "notes": zod.string(),
+  "inspectedBy": zod.string(),
+  "inspectedAt": zod.coerce.date()
+}),zod.null()]),
+  "adminTimeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "actorType": zod.string(),
+  "actorId": zod.string().nullable()
+})))
+}))
+})
+
+
+/**
+ * Creates the Shiprocket return order, assigns a return AWB, requests pickup, and generates the required manifest. Ambiguous provider outcomes are held for manual reconciliation instead of retried.
+ * @summary Book the approved reverse pickup
+ */
+export const CreateShopifyAdminReturnShipmentParams = zod.object({
+  "returnId": zod.uuid()
+})
+
+export const CreateShopifyAdminReturnShipmentBody = zod.object({
+  "confirmed": zod.literal(true)
+})
+
+
+export const createShopifyAdminReturnShipmentResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+
+export const CreateShopifyAdminReturnShipmentResponse = zod.object({
+  "return": zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(createShopifyAdminReturnShipmentResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerEmail": zod.email(),
+  "itemCount": zod.int().min(1)
+})).and(zod.object({
+  "decisionReason": zod.string().nullable(),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "evidence": zod.array(zod.object({
+  "id": zod.uuid(),
+  "evidenceType": zod.string(),
+  "status": zod.string(),
+  "receivedVia": zod.string().nullable(),
+  "note": zod.string().nullable(),
+  "receivedBy": zod.string().nullable(),
+  "receivedAt": zod.coerce.date().nullable()
+})),
+  "checklist": zod.array(zod.object({
+  "itemKey": zod.enum(['evidence_received', 'warehouse_received', 'inspection_passed', 'inspection_failed', 'customer_notified']),
+  "completed": zod.boolean(),
+  "note": zod.string().nullable(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "adminRefunds": zod.array(zod.object({
+  "id": zod.uuid(),
+  "cashfreePaymentReference": zod.string(),
+  "refundId": zod.string(),
+  "cashfreeRefundId": zod.string().nullable(),
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "providerStatus": zod.string().nullable(),
+  "refundArn": zod.string().nullable(),
+  "exceptionReason": zod.string().nullable(),
+  "initiatedBy": zod.string(),
+  "initiatedAt": zod.coerce.date(),
+  "lastCheckedAt": zod.coerce.date().nullable()
+})),
+  "adminShipment": zod.union([zod.object({
+  "externalReference": zod.string(),
+  "shiprocketOrderId": zod.string().nullable(),
+  "shiprocketShipmentId": zod.string().nullable()
+}),zod.null()]),
+  "inspection": zod.union([zod.object({
+  "outcome": zod.enum(['pass', 'fail']),
+  "notes": zod.string(),
+  "inspectedBy": zod.string(),
+  "inspectedAt": zod.coerce.date()
+}),zod.null()]),
+  "adminTimeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "actorType": zod.string(),
+  "actorId": zod.string().nullable()
+})))
+}))
+})
+
+
+/**
+ * Refunds are bounded by the original paid amount and prior refunds. Refunds before receipt and inspection require a recorded merchant exception reason.
+ * @summary Initiate a verified Cashfree refund
+ */
+export const CreateShopifyAdminReturnRefundParams = zod.object({
+  "returnId": zod.uuid()
+})
+
+export const createShopifyAdminReturnRefundBodyAmountExclusiveMin = 0;
+
+export const createShopifyAdminReturnRefundBodyExceptionReasonMax = 2000;
+
+
+
+export const CreateShopifyAdminReturnRefundBody = zod.object({
+  "amount": zod.number().gt(createShopifyAdminReturnRefundBodyAmountExclusiveMin),
+  "exceptionReason": zod.string().max(createShopifyAdminReturnRefundBodyExceptionReasonMax).optional()
+})
+
+
+export const createShopifyAdminReturnRefundResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+
+export const CreateShopifyAdminReturnRefundResponse = zod.object({
+  "return": zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(createShopifyAdminReturnRefundResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerEmail": zod.email(),
+  "itemCount": zod.int().min(1)
+})).and(zod.object({
+  "decisionReason": zod.string().nullable(),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "evidence": zod.array(zod.object({
+  "id": zod.uuid(),
+  "evidenceType": zod.string(),
+  "status": zod.string(),
+  "receivedVia": zod.string().nullable(),
+  "note": zod.string().nullable(),
+  "receivedBy": zod.string().nullable(),
+  "receivedAt": zod.coerce.date().nullable()
+})),
+  "checklist": zod.array(zod.object({
+  "itemKey": zod.enum(['evidence_received', 'warehouse_received', 'inspection_passed', 'inspection_failed', 'customer_notified']),
+  "completed": zod.boolean(),
+  "note": zod.string().nullable(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "adminRefunds": zod.array(zod.object({
+  "id": zod.uuid(),
+  "cashfreePaymentReference": zod.string(),
+  "refundId": zod.string(),
+  "cashfreeRefundId": zod.string().nullable(),
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "providerStatus": zod.string().nullable(),
+  "refundArn": zod.string().nullable(),
+  "exceptionReason": zod.string().nullable(),
+  "initiatedBy": zod.string(),
+  "initiatedAt": zod.coerce.date(),
+  "lastCheckedAt": zod.coerce.date().nullable()
+})),
+  "adminShipment": zod.union([zod.object({
+  "externalReference": zod.string(),
+  "shiprocketOrderId": zod.string().nullable(),
+  "shiprocketShipmentId": zod.string().nullable()
+}),zod.null()]),
+  "inspection": zod.union([zod.object({
+  "outcome": zod.enum(['pass', 'fail']),
+  "notes": zod.string(),
+  "inspectedBy": zod.string(),
+  "inspectedAt": zod.coerce.date()
+}),zod.null()]),
+  "adminTimeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "actorType": zod.string(),
+  "actorId": zod.string().nullable()
+})))
+}))
+})
+
+
+/**
+ * @summary Refresh a refund from Cashfree
+ */
+export const RefreshShopifyAdminReturnRefundParams = zod.object({
+  "returnId": zod.uuid(),
+  "refundRecordId": zod.uuid()
+})
+
+
+export const refreshShopifyAdminReturnRefundResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+
+export const RefreshShopifyAdminReturnRefundResponse = zod.object({
+  "return": zod.object({
+  "id": zod.uuid(),
+  "requestCode": zod.string(),
+  "orderRef": zod.string(),
+  "shopifyOrderName": zod.string(),
+  "reason": zod.enum(['damaged_in_transit', 'defective_on_arrival']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']),
+  "createdAt": zod.coerce.date(),
+  "deliveryConfirmedAt": zod.coerce.date(),
+  "evidenceDueAt": zod.coerce.date(),
+  "evidenceStatus": zod.enum(['awaiting', 'received', 'not_applicable']),
+  "items": zod.array(zod.object({
+  "shopifyLineItemId": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "currencyCode": zod.string().regex(refreshShopifyAdminReturnRefundResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "imageUrl": zod.url().nullable()
+})),
+  "shipment": zod.union([zod.object({
+  "status": zod.string(),
+  "trackingStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "manifestUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+})),
+  "lastError": zod.string().nullable()
+}),zod.null()]),
+  "refunds": zod.array(zod.object({
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "timeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+}).and(zod.object({
+  "customerEmail": zod.email(),
+  "itemCount": zod.int().min(1)
+})).and(zod.object({
+  "decisionReason": zod.string().nullable(),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "evidence": zod.array(zod.object({
+  "id": zod.uuid(),
+  "evidenceType": zod.string(),
+  "status": zod.string(),
+  "receivedVia": zod.string().nullable(),
+  "note": zod.string().nullable(),
+  "receivedBy": zod.string().nullable(),
+  "receivedAt": zod.coerce.date().nullable()
+})),
+  "checklist": zod.array(zod.object({
+  "itemKey": zod.enum(['evidence_received', 'warehouse_received', 'inspection_passed', 'inspection_failed', 'customer_notified']),
+  "completed": zod.boolean(),
+  "note": zod.string().nullable(),
+  "completedBy": zod.string().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "adminRefunds": zod.array(zod.object({
+  "id": zod.uuid(),
+  "cashfreePaymentReference": zod.string(),
+  "refundId": zod.string(),
+  "cashfreeRefundId": zod.string().nullable(),
+  "amount": zod.string(),
+  "currencyCode": zod.string(),
+  "status": zod.string(),
+  "providerStatus": zod.string().nullable(),
+  "refundArn": zod.string().nullable(),
+  "exceptionReason": zod.string().nullable(),
+  "initiatedBy": zod.string(),
+  "initiatedAt": zod.coerce.date(),
+  "lastCheckedAt": zod.coerce.date().nullable()
+})),
+  "adminShipment": zod.union([zod.object({
+  "externalReference": zod.string(),
+  "shiprocketOrderId": zod.string().nullable(),
+  "shiprocketShipmentId": zod.string().nullable()
+}),zod.null()]),
+  "inspection": zod.union([zod.object({
+  "outcome": zod.enum(['pass', 'fail']),
+  "notes": zod.string(),
+  "inspectedBy": zod.string(),
+  "inspectedAt": zod.coerce.date()
+}),zod.null()]),
+  "adminTimeline": zod.array(zod.object({
+  "action": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "actorType": zod.string(),
+  "actorId": zod.string().nullable()
+})))
+}))
+})
+
+
+/**
  * Returns wishlist and profile preferences stored privately for the authenticated Clerk user.
  * @summary Get the signed-in shopper's saved preferences
  */

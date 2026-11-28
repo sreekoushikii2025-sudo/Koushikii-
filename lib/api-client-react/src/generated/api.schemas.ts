@@ -123,6 +123,322 @@ export interface ShopifyOrderTrackingResponse {
   shipments: ShopifyOrderTrackingShipment[];
 }
 
+export type ReturnRequestStatus = typeof ReturnRequestStatus[keyof typeof ReturnRequestStatus];
+
+
+export const ReturnRequestStatus = {
+  awaiting_evidence: 'awaiting_evidence',
+  under_review: 'under_review',
+  approved: 'approved',
+  rejected: 'rejected',
+  pickup_scheduled: 'pickup_scheduled',
+  return_in_transit: 'return_in_transit',
+  carrier_delivered: 'carrier_delivered',
+  awaiting_inspection: 'awaiting_inspection',
+  inspection_failed: 'inspection_failed',
+  ready_for_refund: 'ready_for_refund',
+  refund_pending: 'refund_pending',
+  refunded: 'refunded',
+  reconciliation_required: 'reconciliation_required',
+  closed: 'closed',
+} as const;
+
+export type ReturnReason = typeof ReturnReason[keyof typeof ReturnReason];
+
+
+export const ReturnReason = {
+  damaged_in_transit: 'damaged_in_transit',
+  defective_on_arrival: 'defective_on_arrival',
+} as const;
+
+export interface ReturnClaimItem {
+  shopifyLineItemId: string;
+  title: string;
+  /** @nullable */
+  variantTitle: string | null;
+  /** @nullable */
+  sku: string | null;
+  /** @minimum 1 */
+  quantity: number;
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode: string;
+  /** @nullable */
+  imageUrl: string | null;
+}
+
+export interface ReturnTrackingEvent {
+  /** @nullable */
+  occurredAt: string | null;
+  status: string;
+  description: string;
+  /** @nullable */
+  location: string | null;
+}
+
+export interface ReturnShipmentStatus {
+  status: string;
+  /** @nullable */
+  trackingStatus: string | null;
+  /** @nullable */
+  awbCode: string | null;
+  /** @nullable */
+  courierName: string | null;
+  /** @nullable */
+  trackingUrl: string | null;
+  /** @nullable */
+  manifestUrl: string | null;
+  /** @nullable */
+  estimatedDeliveryAt: string | null;
+  events: ReturnTrackingEvent[];
+  /** @nullable */
+  lastError: string | null;
+}
+
+export interface ReturnCustomerRefund {
+  amount: string;
+  currencyCode: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface ReturnTimelineEvent {
+  action: string;
+  message: string;
+  createdAt: string;
+}
+
+export type ReturnClaimEvidenceStatus = typeof ReturnClaimEvidenceStatus[keyof typeof ReturnClaimEvidenceStatus];
+
+
+export const ReturnClaimEvidenceStatus = {
+  awaiting: 'awaiting',
+  received: 'received',
+  not_applicable: 'not_applicable',
+} as const;
+
+export interface ReturnClaim {
+  id: string;
+  requestCode: string;
+  orderRef: string;
+  shopifyOrderName: string;
+  reason: ReturnReason;
+  /** @nullable */
+  details: string | null;
+  status: ReturnRequestStatus;
+  createdAt: string;
+  deliveryConfirmedAt: string;
+  evidenceDueAt: string;
+  evidenceStatus: ReturnClaimEvidenceStatus;
+  items: ReturnClaimItem[];
+  shipment: ReturnShipmentStatus | null;
+  refunds: ReturnCustomerRefund[];
+  timeline: ReturnTimelineEvent[];
+}
+
+export type SubmitDamageClaimInputItemsItem = {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  shopifyLineItemId: string;
+  /** @minimum 1 */
+  quantity: number;
+};
+
+export interface SubmitDamageClaimInput {
+  requestKey: string;
+  reason: ReturnReason;
+  /** @maxLength 3000 */
+  details?: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  items: SubmitDamageClaimInputItemsItem[];
+}
+
+export interface ShopifyOrderReturnsResponse {
+  returns: ReturnClaim[];
+}
+
+export interface ShopifyOrderReturnResponse {
+  return: ReturnClaim;
+}
+
+export type ReturnClaimSummary = ReturnClaim & {
+  customerEmail: string;
+  /** @minimum 1 */
+  itemCount: number;
+};
+
+export interface ShopifyAdminReturnsResponse {
+  returns: ReturnClaimSummary[];
+}
+
+export interface ReturnEvidenceRecord {
+  id: string;
+  evidenceType: string;
+  status: string;
+  /** @nullable */
+  receivedVia: string | null;
+  /** @nullable */
+  note: string | null;
+  /** @nullable */
+  receivedBy: string | null;
+  /** @nullable */
+  receivedAt: string | null;
+}
+
+export type ReturnChecklistRecordItemKey = typeof ReturnChecklistRecordItemKey[keyof typeof ReturnChecklistRecordItemKey];
+
+
+export const ReturnChecklistRecordItemKey = {
+  evidence_received: 'evidence_received',
+  warehouse_received: 'warehouse_received',
+  inspection_passed: 'inspection_passed',
+  inspection_failed: 'inspection_failed',
+  customer_notified: 'customer_notified',
+} as const;
+
+export interface ReturnChecklistRecord {
+  itemKey: ReturnChecklistRecordItemKey;
+  completed: boolean;
+  /** @nullable */
+  note: string | null;
+  /** @nullable */
+  completedBy: string | null;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export interface ReturnRefundRecord {
+  id: string;
+  cashfreePaymentReference: string;
+  refundId: string;
+  /** @nullable */
+  cashfreeRefundId: string | null;
+  amount: string;
+  currencyCode: string;
+  status: string;
+  /** @nullable */
+  providerStatus: string | null;
+  /** @nullable */
+  refundArn: string | null;
+  /** @nullable */
+  exceptionReason: string | null;
+  initiatedBy: string;
+  initiatedAt: string;
+  /** @nullable */
+  lastCheckedAt: string | null;
+}
+
+export type ReturnInspectionRecordOutcome = typeof ReturnInspectionRecordOutcome[keyof typeof ReturnInspectionRecordOutcome];
+
+
+export const ReturnInspectionRecordOutcome = {
+  pass: 'pass',
+  fail: 'fail',
+} as const;
+
+export interface ReturnInspectionRecord {
+  outcome: ReturnInspectionRecordOutcome;
+  notes: string;
+  inspectedBy: string;
+  inspectedAt: string;
+}
+
+export interface AdminReturnShipmentDetails {
+  externalReference: string;
+  /** @nullable */
+  shiprocketOrderId: string | null;
+  /** @nullable */
+  shiprocketShipmentId: string | null;
+}
+
+export type ReturnAdminTimelineEvent = ReturnTimelineEvent & ({
+  actorType: string;
+  /** @nullable */
+  actorId: string | null;
+});
+
+export type ShopifyAdminReturn = ReturnClaimSummary & ({
+  /** @nullable */
+  decisionReason: string | null;
+  /** @nullable */
+  decidedBy: string | null;
+  /** @nullable */
+  decidedAt: string | null;
+  evidence: ReturnEvidenceRecord[];
+  checklist: ReturnChecklistRecord[];
+  adminRefunds: ReturnRefundRecord[];
+  adminShipment: AdminReturnShipmentDetails | null;
+  inspection: ReturnInspectionRecord | null;
+  adminTimeline: ReturnAdminTimelineEvent[];
+});
+
+export interface ShopifyAdminReturnResponse {
+  return: ShopifyAdminReturn;
+}
+
+export type UpdateReturnEvidenceBodyReceivedVia = typeof UpdateReturnEvidenceBodyReceivedVia[keyof typeof UpdateReturnEvidenceBodyReceivedVia];
+
+
+export const UpdateReturnEvidenceBodyReceivedVia = {
+  whatsapp: 'whatsapp',
+  in_person: 'in_person',
+  other: 'other',
+} as const;
+
+export interface UpdateReturnEvidenceBody {
+  receivedVia: UpdateReturnEvidenceBodyReceivedVia;
+  /** @maxLength 1000 */
+  note?: string;
+}
+
+export type DecideReturnBodyDecision = typeof DecideReturnBodyDecision[keyof typeof DecideReturnBodyDecision];
+
+
+export const DecideReturnBodyDecision = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface DecideReturnBody {
+  decision: DecideReturnBodyDecision;
+  /** @maxLength 2000 */
+  reason?: string;
+}
+
+export type UpdateReturnChecklistBodyItemKey = typeof UpdateReturnChecklistBodyItemKey[keyof typeof UpdateReturnChecklistBodyItemKey];
+
+
+export const UpdateReturnChecklistBodyItemKey = {
+  warehouse_received: 'warehouse_received',
+  inspection_passed: 'inspection_passed',
+  inspection_failed: 'inspection_failed',
+  customer_notified: 'customer_notified',
+} as const;
+
+export interface UpdateReturnChecklistBody {
+  itemKey: UpdateReturnChecklistBodyItemKey;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  note: string;
+}
+
+export interface CreateReturnShipmentBody {
+  confirmed: true;
+}
+
+export interface CreateReturnRefundBody {
+  /** @exclusiveMinimum 0 */
+  amount: number;
+  /** @maxLength 2000 */
+  exceptionReason?: string;
+}
+
 export interface ShopifyOption {
   name: string;
   value: string;
@@ -1286,6 +1602,10 @@ export type GetShopifyOrdersParams = {
  * @maxLength 2048
  */
 after?: string;
+};
+
+export type GetShopifyAdminReturnsParams = {
+status?: ReturnRequestStatus;
 };
 
 export type GetShopifyCartParams = {

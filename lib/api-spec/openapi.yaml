@@ -198,6 +198,460 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /shopify/orders/{orderRef}/returns:
+    get:
+      operationId: getShopifyOrderReturns
+      tags: [shopper]
+      summary: Get return claims for an owned order
+      description: Returns damage or defect claims, their evidence state, carrier updates, and refund outcomes for the authenticated shopper's order.
+      parameters:
+        - name: orderRef
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[A-Za-z0-9_-]+$"
+      responses:
+        "200":
+          description: The shopper's claims for the order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyOrderReturnsResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: A verified email is required to match orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: createShopifyOrderReturn
+      tags: [shopper]
+      summary: Submit a damage or defect claim
+      description: Creates a private claim for delivered items within the configured evidence window. General returns are not accepted.
+      parameters:
+        - name: orderRef
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: "^[A-Za-z0-9_-]+$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitDamageClaimInput"
+      responses:
+        "201":
+          description: Damage or defect claim submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyOrderReturnResponse"
+        "400":
+          description: Invalid claim
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: A verified email is required to match orders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: The order or selected quantity is not eligible for a claim
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/returns:
+    get:
+      operationId: getShopifyAdminReturns
+      tags: [admin]
+      summary: List merchant return claims
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ReturnRequestStatus"
+      responses:
+        "200":
+          description: Merchant return claims
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminReturnsResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Merchant access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/returns/{returnId}:
+    get:
+      operationId: getShopifyAdminReturn
+      tags: [admin]
+      summary: Get a merchant return claim
+      parameters:
+        - name: returnId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Merchant claim details and audit trail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminReturnResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Merchant access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Claim not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/returns/{returnId}/evidence:
+    patch:
+      operationId: updateShopifyAdminReturnEvidence
+      tags: [admin]
+      summary: Record manually received claim evidence
+      parameters:
+        - name: returnId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReturnEvidenceBody"
+      responses:
+        "200":
+          description: Evidence receipt recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminReturnResponse"
+        "400":
+          description: Invalid evidence update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Merchant access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Claim not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/returns/{returnId}/decision:
+    patch:
+      operationId: decideShopifyAdminReturn
+      tags: [admin]
+      summary: Approve or reject a damage claim
+      parameters:
+        - name: returnId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideReturnBody"
+      responses:
+        "200":
+          description: Claim decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminReturnResponse"
+        "400":
+          description: Invalid decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Merchant access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Claim is not ready for this decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/returns/{returnId}/checklist:
+    patch:
+      operationId: updateShopifyAdminReturnChecklist
+      tags: [admin]
+      summary: Record return receipt, inspection, or customer contact
+      parameters:
+        - name: returnId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateReturnChecklistBody"
+      responses:
+        "200":
+          description: Checklist update recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminReturnResponse"
+        "400":
+          description: Invalid checklist update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Merchant access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Claim is not ready for this checklist step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/returns/{returnId}/reverse-shipment:
+    post:
+      operationId: createShopifyAdminReturnShipment
+      tags: [admin]
+      summary: Book the approved reverse pickup
+      description: Creates the Shiprocket return order, assigns a return AWB, requests pickup, and generates the required manifest. Ambiguous provider outcomes are held for manual reconciliation instead of retried.
+      parameters:
+        - name: returnId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReturnShipmentBody"
+      responses:
+        "200":
+          description: Reverse pickup booking status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminReturnResponse"
+        "400":
+          description: Return shipment cannot be booked with current product or address data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Merchant access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Claim or provider booking is not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/returns/{returnId}/refund:
+    post:
+      operationId: createShopifyAdminReturnRefund
+      tags: [admin]
+      summary: Initiate a verified Cashfree refund
+      description: Refunds are bounded by the original paid amount and prior refunds. Refunds before receipt and inspection require a recorded merchant exception reason.
+      parameters:
+        - name: returnId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReturnRefundBody"
+      responses:
+        "200":
+          description: Refund status verified with Cashfree
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminReturnResponse"
+        "400":
+          description: Invalid refund amount
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Merchant access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Refund is not permitted for this claim
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/returns/{returnId}/refunds/{refundRecordId}/refresh:
+    post:
+      operationId: refreshShopifyAdminReturnRefund
+      tags: [admin]
+      summary: Refresh a refund from Cashfree
+      parameters:
+        - name: returnId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: refundRecordId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Latest refund status verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminReturnResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Merchant access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Claim or refund not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /shopper/preferences:
     get:
       operationId: getShopperPreferences
@@ -2020,6 +2474,413 @@ components:
           items:
             $ref: "#/components/schemas/ShopifyOrderTrackingShipment"
       required: [orderRef, shipments]
+    ReturnRequestStatus:
+      type: string
+      enum:
+        - awaiting_evidence
+        - under_review
+        - approved
+        - rejected
+        - pickup_scheduled
+        - return_in_transit
+        - carrier_delivered
+        - awaiting_inspection
+        - inspection_failed
+        - ready_for_refund
+        - refund_pending
+        - refunded
+        - reconciliation_required
+        - closed
+    ReturnReason:
+      type: string
+      enum: [damaged_in_transit, defective_on_arrival]
+    ReturnClaimItem:
+      type: object
+      properties:
+        shopifyLineItemId:
+          type: string
+        title:
+          type: string
+        variantTitle:
+          type: [string, "null"]
+        sku:
+          type: [string, "null"]
+        quantity:
+          type: integer
+          minimum: 1
+        currencyCode:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        imageUrl:
+          type: [string, "null"]
+          format: uri
+      required: [shopifyLineItemId, title, variantTitle, sku, quantity, currencyCode, imageUrl]
+    ReturnTrackingEvent:
+      type: object
+      properties:
+        occurredAt:
+          type: [string, "null"]
+          format: date-time
+        status:
+          type: string
+        description:
+          type: string
+        location:
+          type: [string, "null"]
+      required: [occurredAt, status, description, location]
+    ReturnShipmentStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        trackingStatus:
+          type: [string, "null"]
+        awbCode:
+          type: [string, "null"]
+        courierName:
+          type: [string, "null"]
+        trackingUrl:
+          type: [string, "null"]
+          format: uri
+        manifestUrl:
+          type: [string, "null"]
+          format: uri
+        estimatedDeliveryAt:
+          type: [string, "null"]
+          format: date-time
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnTrackingEvent"
+        lastError:
+          type: [string, "null"]
+      required: [status, trackingStatus, awbCode, courierName, trackingUrl, manifestUrl, estimatedDeliveryAt, events, lastError]
+    ReturnCustomerRefund:
+      type: object
+      properties:
+        amount:
+          type: string
+        currencyCode:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [amount, currencyCode, status, createdAt]
+    ReturnTimelineEvent:
+      type: object
+      properties:
+        action:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [action, message, createdAt]
+    ReturnClaim:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestCode:
+          type: string
+        orderRef:
+          type: string
+        shopifyOrderName:
+          type: string
+        reason:
+          $ref: "#/components/schemas/ReturnReason"
+        details:
+          type: [string, "null"]
+        status:
+          $ref: "#/components/schemas/ReturnRequestStatus"
+        createdAt:
+          type: string
+          format: date-time
+        deliveryConfirmedAt:
+          type: string
+          format: date-time
+        evidenceDueAt:
+          type: string
+          format: date-time
+        evidenceStatus:
+          type: string
+          enum: [awaiting, received, not_applicable]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnClaimItem"
+        shipment:
+          anyOf:
+            - $ref: "#/components/schemas/ReturnShipmentStatus"
+            - type: "null"
+        refunds:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnCustomerRefund"
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnTimelineEvent"
+      required: [id, requestCode, orderRef, shopifyOrderName, reason, details, status, createdAt, deliveryConfirmedAt, evidenceDueAt, evidenceStatus, items, shipment, refunds, timeline]
+    SubmitDamageClaimInput:
+      type: object
+      properties:
+        requestKey:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/ReturnReason"
+        details:
+          type: string
+          maxLength: 3000
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            properties:
+              shopifyLineItemId:
+                type: string
+                minLength: 1
+                maxLength: 128
+              quantity:
+                type: integer
+                minimum: 1
+            required: [shopifyLineItemId, quantity]
+      required: [requestKey, reason, items]
+    ShopifyOrderReturnsResponse:
+      type: object
+      properties:
+        returns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnClaim"
+      required: [returns]
+    ShopifyOrderReturnResponse:
+      type: object
+      properties:
+        return:
+          $ref: "#/components/schemas/ReturnClaim"
+      required: [return]
+    ReturnClaimSummary:
+      allOf:
+        - $ref: "#/components/schemas/ReturnClaim"
+        - type: object
+          properties:
+            customerEmail:
+              type: string
+              format: email
+            itemCount:
+              type: integer
+              minimum: 1
+          required: [customerEmail, itemCount]
+    ShopifyAdminReturnsResponse:
+      type: object
+      properties:
+        returns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnClaimSummary"
+      required: [returns]
+    ReturnEvidenceRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        evidenceType:
+          type: string
+        status:
+          type: string
+        receivedVia:
+          type: [string, "null"]
+        note:
+          type: [string, "null"]
+        receivedBy:
+          type: [string, "null"]
+        receivedAt:
+          type: [string, "null"]
+          format: date-time
+      required: [id, evidenceType, status, receivedVia, note, receivedBy, receivedAt]
+    ReturnChecklistRecord:
+      type: object
+      properties:
+        itemKey:
+          type: string
+          enum: [evidence_received, warehouse_received, inspection_passed, inspection_failed, customer_notified]
+        completed:
+          type: boolean
+        note:
+          type: [string, "null"]
+        completedBy:
+          type: [string, "null"]
+        completedAt:
+          type: [string, "null"]
+          format: date-time
+      required: [itemKey, completed, note, completedBy, completedAt]
+    ReturnRefundRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        cashfreePaymentReference:
+          type: string
+        refundId:
+          type: string
+        cashfreeRefundId:
+          type: [string, "null"]
+        amount:
+          type: string
+        currencyCode:
+          type: string
+        status:
+          type: string
+        providerStatus:
+          type: [string, "null"]
+        refundArn:
+          type: [string, "null"]
+        exceptionReason:
+          type: [string, "null"]
+        initiatedBy:
+          type: string
+        initiatedAt:
+          type: string
+          format: date-time
+        lastCheckedAt:
+          type: [string, "null"]
+          format: date-time
+      required: [id, cashfreePaymentReference, refundId, cashfreeRefundId, amount, currencyCode, status, providerStatus, refundArn, exceptionReason, initiatedBy, initiatedAt, lastCheckedAt]
+    ReturnInspectionRecord:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum: [pass, fail]
+        notes:
+          type: string
+        inspectedBy:
+          type: string
+        inspectedAt:
+          type: string
+          format: date-time
+      required: [outcome, notes, inspectedBy, inspectedAt]
+    AdminReturnShipmentDetails:
+      type: object
+      properties:
+        externalReference:
+          type: string
+        shiprocketOrderId:
+          type: [string, "null"]
+        shiprocketShipmentId:
+          type: [string, "null"]
+      required: [externalReference, shiprocketOrderId, shiprocketShipmentId]
+    ReturnAdminTimelineEvent:
+      allOf:
+        - $ref: "#/components/schemas/ReturnTimelineEvent"
+        - type: object
+          properties:
+            actorType:
+              type: string
+            actorId:
+              type: [string, "null"]
+          required: [actorType, actorId]
+    ShopifyAdminReturn:
+      allOf:
+        - $ref: "#/components/schemas/ReturnClaimSummary"
+        - type: object
+          properties:
+            decisionReason:
+              type: [string, "null"]
+            decidedBy:
+              type: [string, "null"]
+            decidedAt:
+              type: [string, "null"]
+              format: date-time
+            evidence:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReturnEvidenceRecord"
+            checklist:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReturnChecklistRecord"
+            adminRefunds:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReturnRefundRecord"
+            adminShipment:
+              anyOf:
+                - $ref: "#/components/schemas/AdminReturnShipmentDetails"
+                - type: "null"
+            inspection:
+              anyOf:
+                - $ref: "#/components/schemas/ReturnInspectionRecord"
+                - type: "null"
+            adminTimeline:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReturnAdminTimelineEvent"
+          required: [decisionReason, decidedBy, decidedAt, evidence, checklist, adminRefunds, adminShipment, inspection, adminTimeline]
+    ShopifyAdminReturnResponse:
+      type: object
+      properties:
+        return:
+          $ref: "#/components/schemas/ShopifyAdminReturn"
+      required: [return]
+    UpdateReturnEvidenceBody:
+      type: object
+      properties:
+        receivedVia:
+          type: string
+          enum: [whatsapp, in_person, other]
+        note:
+          type: string
+          maxLength: 1000
+      required: [receivedVia]
+    DecideReturnBody:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        reason:
+          type: string
+          maxLength: 2000
+      required: [decision]
+    UpdateReturnChecklistBody:
+      type: object
+      properties:
+        itemKey:
+          type: string
+          enum: [warehouse_received, inspection_passed, inspection_failed, customer_notified]
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      required: [itemKey, note]
+    CreateReturnShipmentBody:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+          enum: [true]
+      required: [confirmed]
+    CreateReturnRefundBody:
+      type: object
+      properties:
+        amount:
+          type: number
+          exclusiveMinimum: 0
+        exceptionReason:
+          type: string
+          maxLength: 2000
+      required: [amount]
     ShopifyImage:
       type: object
       properties:

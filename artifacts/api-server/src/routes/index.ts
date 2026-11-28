@@ -7,6 +7,7 @@ import siteContentRouter from "./siteContent";
 import cashfreeCheckoutRouter from "./cashfreeCheckout";
 import shopperOrdersRouter from "./shopperOrders";
 import storefrontSettingsRouter from "./storefrontSettings";
+import returnsRouter from "./returns";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(shopperRouter);
 router.use(shopperOrdersRouter);
 router.use(siteContentRouter);
 router.use(storefrontSettingsRouter);
+router.use(returnsRouter);
 
 export default router;

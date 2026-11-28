@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { clerkClient, getAuth } from "@clerk/express";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
   GetShopifyOrderDetailsParams,
@@ -14,6 +14,10 @@ import {
   cashfreeCheckoutOrdersTable,
   checkoutShipmentPackagesTable,
   db,
+  returnRequestsTable,
+  returnShipmentsTable,
+  returnTimelineTable,
+  type ReturnRequestStatus,
 } from "@workspace/db";
 import {
   advanceShipmentLifecycle,
@@ -355,6 +359,117 @@ async function persistStoredShipmentTracking(
   });
 }
 
+async function persistReturnShipmentTracking(input: {
+  awbCode: string;
+  shipmentId: string;
+  orderId: string;
+  tracking: ShiprocketTracking;
+}): Promise<boolean> {
+  const matches = await Promise.all([
+    input.awbCode
+      ? db.select().from(returnShipmentsTable)
+          .where(eq(returnShipmentsTable.awbCode, input.awbCode)).limit(2)
+      : Promise.resolve([]),
+    input.shipmentId
+      ? db.select().from(returnShipmentsTable)
+          .where(eq(returnShipmentsTable.shiprocketShipmentId, input.shipmentId)).limit(2)
+      : Promise.resolve([]),
+    input.orderId
+      ? Promise.all([
+          db.select().from(returnShipmentsTable)
+            .where(eq(returnShipmentsTable.shiprocketOrderId, input.orderId)).limit(2),
+          db.select().from(returnShipmentsTable)
+            .where(eq(returnShipmentsTable.externalReference, input.orderId)).limit(2),
+        ]).then((rows) => rows.flat())
+      : Promise.resolve([]),
+  ]);
+  const unique = new Map(matches.flat().map((row) => [row.id, row]));
+  if (unique.size > 1) throw new Error("RETURN_TRACKING_REFERENCE_CONFLICT");
+  const current = [...unique.values()][0];
+  if (!current) return false;
+  if (input.awbCode && current.awbCode && current.awbCode.toUpperCase() !== input.awbCode.toUpperCase()) {
+    throw new Error("RETURN_TRACKING_REFERENCE_MISMATCH");
+  }
+  if (input.shipmentId && current.shiprocketShipmentId && current.shiprocketShipmentId !== input.shipmentId) {
+    throw new Error("RETURN_TRACKING_REFERENCE_MISMATCH");
+  }
+  if (input.orderId && current.shiprocketOrderId && current.shiprocketOrderId !== input.orderId &&
+      current.externalReference !== input.orderId) {
+    throw new Error("RETURN_TRACKING_REFERENCE_MISMATCH");
+  }
+
+  const [claim] = await db.select().from(returnRequestsTable)
+    .where(eq(returnRequestsTable.id, current.requestId)).limit(1);
+  if (!claim || ["rejected", "closed"].includes(claim.status)) return true;
+  const merged = mergeShiprocketTrackingSnapshot({
+    status: current.trackingStatus,
+    events: current.trackingEvents ?? [],
+  }, input.tracking);
+  const incoming = shipmentLifecycleFromTracking(merged.status, input.tracking.statusCode);
+  const normalizedCurrent: ShipmentLifecycleStatus =
+    current.status === "delivered" ? "delivered"
+      : current.status === "in_transit" ? "in_transit"
+        : current.status === "scheduled" ? "pickup_scheduled"
+          : "booked";
+  const next = advanceShipmentLifecycle(
+    normalizedCurrent,
+    incoming,
+    Boolean(current.awbCode || input.awbCode),
+  );
+  const status = next === "delivered"
+    ? "delivered"
+    : ["picked_up", "in_transit", "out_for_delivery"].includes(next)
+      ? "in_transit"
+      : "scheduled";
+  const now = new Date();
+  await db.update(returnShipmentsTable)
+    .set({
+      awbCode: current.awbCode ?? (input.tracking.awbCode || input.awbCode || null),
+      status,
+      trackingStatus: merged.status,
+      trackingEvents: merged.events,
+      trackingUrl: input.tracking.trackingUrl ?? current.trackingUrl,
+      estimatedDeliveryAt: input.tracking.estimatedDeliveryAt
+        ? new Date(input.tracking.estimatedDeliveryAt)
+        : current.estimatedDeliveryAt,
+      updatedAt: now,
+    })
+    .where(eq(returnShipmentsTable.id, current.id));
+  const requestStatus: ReturnRequestStatus | null = status === "delivered"
+    ? "carrier_delivered"
+    : status === "in_transit" && ["approved", "pickup_scheduled", "return_in_transit"].includes(claim.status)
+      ? "return_in_transit"
+      : status === "scheduled" && claim.status === "approved"
+        ? "pickup_scheduled"
+        : null;
+  if (requestStatus) {
+    const allowedStatuses = requestStatus === "carrier_delivered"
+      ? ["approved", "pickup_scheduled", "return_in_transit", "carrier_delivered"]
+      : requestStatus === "return_in_transit"
+        ? ["approved", "pickup_scheduled", "return_in_transit"]
+        : ["approved", "pickup_scheduled"];
+    await db.update(returnRequestsTable)
+      .set({ status: requestStatus, updatedAt: now })
+      .where(and(
+        eq(returnRequestsTable.id, claim.id),
+        inArray(returnRequestsTable.status, allowedStatuses),
+      ));
+  }
+  for (const event of input.tracking.events) {
+    const eventDate = event.occurredAt ?? "";
+    const eventStatus = event.statusCode ?? event.status;
+    await db.insert(returnTimelineTable).values({
+      requestId: claim.id,
+      actorType: "provider",
+      actorId: "shiprocket",
+      action: "reverse_tracking_update",
+      message: [event.status, event.description, event.location].filter(Boolean).join(" · ").slice(0, 1000),
+      eventKey: `shiprocket-return:${current.id}:${eventStatus}:${eventDate}`.slice(0, 240),
+    }).onConflictDoNothing();
+  }
+  return true;
+}
+
 function validShiprocketWebhookKey(received: string | undefined): boolean {
   const expected = process.env.SHIPROCKET_WEBHOOK_SECRET?.trim();
   const provided = received?.trim();
@@ -546,6 +661,16 @@ router.post("/events/delivery", async (req, res): Promise<void> => {
   }
 
   try {
+    const returnMatched = await persistReturnShipmentTracking({
+      awbCode,
+      shipmentId,
+      orderId,
+      tracking: webhook.tracking,
+    });
+    if (returnMatched) {
+      res.status(200).json({ received: true, matched: true, kind: "return" });
+      return;
+    }
     const found = await Promise.all([
       awbCode
         ? db.select().from(checkoutShipmentPackagesTable)

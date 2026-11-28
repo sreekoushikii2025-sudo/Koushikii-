@@ -23,6 +23,10 @@ import type {
   ApiError,
   CashfreeWebhookAck,
   CashfreeWebhookInput,
+  CreateReturnRefundBody,
+  CreateReturnShipmentBody,
+  DecideReturnBody,
+  GetShopifyAdminReturnsParams,
   GetShopifyCartParams,
   GetShopifyCheckoutPaymentStatusParams,
   GetShopifyOrdersParams,
@@ -46,6 +50,8 @@ import type {
   ShopifyAdminProductResponse,
   ShopifyAdminProductUpdate,
   ShopifyAdminProductsResponse,
+  ShopifyAdminReturnResponse,
+  ShopifyAdminReturnsResponse,
   ShopifyAdminVariantCreate,
   ShopifyAdminVariantUpdate,
   ShopifyAvailableCountriesResponse,
@@ -63,6 +69,8 @@ import type {
   ShopifyCheckoutShippingOptionInput,
   ShopifyCustomerAccountResponse,
   ShopifyOrderDetailsResponse,
+  ShopifyOrderReturnResponse,
+  ShopifyOrderReturnsResponse,
   ShopifyOrderTrackingResponse,
   ShopifyOrdersResponse,
   ShopifyProductsResponse,
@@ -77,7 +85,10 @@ import type {
   SiteContentUploadInput,
   SiteContentUploadResponse,
   StorefrontReturnSettings,
-  StorefrontReturnSettingsInput
+  StorefrontReturnSettingsInput,
+  SubmitDamageClaimInput,
+  UpdateReturnChecklistBody,
+  UpdateReturnEvidenceBody
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -581,6 +592,858 @@ export function useGetShopifyOrderTracking<TData = Awaited<ReturnType<typeof get
 
 
 
+
+export const getGetShopifyOrderReturnsUrl = (orderRef: string,) => {
+
+
+
+
+  return `/api/shopify/orders/${encodeURIComponent(String(orderRef))}/returns`
+}
+
+/**
+ * Returns damage or defect claims, their evidence state, carrier updates, and refund outcomes for the authenticated shopper's order.
+ * @summary Get return claims for an owned order
+ */
+export const getShopifyOrderReturns = async (orderRef: string, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyOrderReturnsResponse> => {
+
+  return customFetch<ShopifyOrderReturnsResponse>(getGetShopifyOrderReturnsUrl(orderRef),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopifyOrderReturnsQueryKey = (orderRef: string,) => {
+    return [
+    `/api/shopify/orders/${orderRef}/returns`
+    ] as const;
+    }
+
+
+export const getGetShopifyOrderReturnsQueryOptions = <TData = Awaited<ReturnType<typeof getShopifyOrderReturns>>, TError = ErrorType<ApiError>>(orderRef: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyOrderReturns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopifyOrderReturnsQueryKey(orderRef);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopifyOrderReturns>>> = ({ signal }) => getShopifyOrderReturns(orderRef, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: orderRef !== null && orderRef !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopifyOrderReturns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopifyOrderReturnsQueryResult = NonNullable<Awaited<ReturnType<typeof getShopifyOrderReturns>>>
+export type GetShopifyOrderReturnsQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary Get return claims for an owned order
+ */
+
+export function useGetShopifyOrderReturns<TData = Awaited<ReturnType<typeof getShopifyOrderReturns>>, TError = ErrorType<ApiError>>(
+ orderRef: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyOrderReturns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopifyOrderReturnsQueryOptions(orderRef,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateShopifyOrderReturnUrl = (orderRef: string,) => {
+
+
+
+
+  return `/api/shopify/orders/${encodeURIComponent(String(orderRef))}/returns`
+}
+
+/**
+ * Creates a private claim for delivered items within the configured evidence window. General returns are not accepted.
+ * @summary Submit a damage or defect claim
+ */
+export const createShopifyOrderReturn = async (orderRef: string,
+    submitDamageClaimInput: SubmitDamageClaimInput, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyOrderReturnResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShopifyOrderReturnResponse>(getCreateShopifyOrderReturnUrl(orderRef),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(submitDamageClaimInput)
+  }
+);}
+
+
+
+
+
+export const getCreateShopifyOrderReturnMutationKey = () => ['createShopifyOrderReturn'] as const;
+
+export const getCreateShopifyOrderReturnMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopifyOrderReturn>>, TError,CreateShopifyOrderReturnMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createShopifyOrderReturn>>, TError,CreateShopifyOrderReturnMutationVariables, TContext> => {
+
+const mutationKey = getCreateShopifyOrderReturnMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createShopifyOrderReturn>>, CreateShopifyOrderReturnMutationVariables> = (props) => {
+          const {orderRef,data} = props ?? {};
+
+          return  createShopifyOrderReturn(orderRef,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateShopifyOrderReturnMutationResult = NonNullable<Awaited<ReturnType<typeof createShopifyOrderReturn>>>
+    export type CreateShopifyOrderReturnMutationBody = BodyType<SubmitDamageClaimInput>
+    export type CreateShopifyOrderReturnMutationError = ErrorType<ApiError>
+    export type CreateShopifyOrderReturnMutationVariables = {orderRef: string;data: BodyType<SubmitDamageClaimInput>}
+
+    /**
+ * @summary Submit a damage or defect claim
+ */
+export const useCreateShopifyOrderReturn = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopifyOrderReturn>>, TError,CreateShopifyOrderReturnMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createShopifyOrderReturn>>,
+        TError,
+        CreateShopifyOrderReturnMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateShopifyOrderReturnMutationOptions(options));
+    }
+
+export const getGetShopifyAdminReturnsUrl = (params?: GetShopifyAdminReturnsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/shopify/admin/returns?${stringifiedParams}` : `/api/shopify/admin/returns`
+}
+
+/**
+ * @summary List merchant return claims
+ */
+export const getShopifyAdminReturns = async (params?: GetShopifyAdminReturnsParams, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminReturnsResponse> => {
+
+  return customFetch<ShopifyAdminReturnsResponse>(getGetShopifyAdminReturnsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopifyAdminReturnsQueryKey = (params?: GetShopifyAdminReturnsParams,) => {
+    return [
+    `/api/shopify/admin/returns`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetShopifyAdminReturnsQueryOptions = <TData = Awaited<ReturnType<typeof getShopifyAdminReturns>>, TError = ErrorType<ApiError>>(params?: GetShopifyAdminReturnsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminReturns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopifyAdminReturnsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopifyAdminReturns>>> = ({ signal }) => getShopifyAdminReturns(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminReturns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopifyAdminReturnsQueryResult = NonNullable<Awaited<ReturnType<typeof getShopifyAdminReturns>>>
+export type GetShopifyAdminReturnsQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary List merchant return claims
+ */
+
+export function useGetShopifyAdminReturns<TData = Awaited<ReturnType<typeof getShopifyAdminReturns>>, TError = ErrorType<ApiError>>(
+ params?: GetShopifyAdminReturnsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminReturns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopifyAdminReturnsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetShopifyAdminReturnUrl = (returnId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/returns/${encodeURIComponent(String(returnId))}`
+}
+
+/**
+ * @summary Get a merchant return claim
+ */
+export const getShopifyAdminReturn = async (returnId: string, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminReturnResponse> => {
+
+  return customFetch<ShopifyAdminReturnResponse>(getGetShopifyAdminReturnUrl(returnId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopifyAdminReturnQueryKey = (returnId: string,) => {
+    return [
+    `/api/shopify/admin/returns/${returnId}`
+    ] as const;
+    }
+
+
+export const getGetShopifyAdminReturnQueryOptions = <TData = Awaited<ReturnType<typeof getShopifyAdminReturn>>, TError = ErrorType<ApiError>>(returnId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminReturn>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopifyAdminReturnQueryKey(returnId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopifyAdminReturn>>> = ({ signal }) => getShopifyAdminReturn(returnId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: returnId !== null && returnId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminReturn>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopifyAdminReturnQueryResult = NonNullable<Awaited<ReturnType<typeof getShopifyAdminReturn>>>
+export type GetShopifyAdminReturnQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary Get a merchant return claim
+ */
+
+export function useGetShopifyAdminReturn<TData = Awaited<ReturnType<typeof getShopifyAdminReturn>>, TError = ErrorType<ApiError>>(
+ returnId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminReturn>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopifyAdminReturnQueryOptions(returnId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateShopifyAdminReturnEvidenceUrl = (returnId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/returns/${encodeURIComponent(String(returnId))}/evidence`
+}
+
+/**
+ * @summary Record manually received claim evidence
+ */
+export const updateShopifyAdminReturnEvidence = async (returnId: string,
+    updateReturnEvidenceBody: UpdateReturnEvidenceBody, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminReturnResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShopifyAdminReturnResponse>(getUpdateShopifyAdminReturnEvidenceUrl(returnId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateReturnEvidenceBody)
+  }
+);}
+
+
+
+
+
+export const getUpdateShopifyAdminReturnEvidenceMutationKey = () => ['updateShopifyAdminReturnEvidence'] as const;
+
+export const getUpdateShopifyAdminReturnEvidenceMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShopifyAdminReturnEvidence>>, TError,UpdateShopifyAdminReturnEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateShopifyAdminReturnEvidence>>, TError,UpdateShopifyAdminReturnEvidenceMutationVariables, TContext> => {
+
+const mutationKey = getUpdateShopifyAdminReturnEvidenceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateShopifyAdminReturnEvidence>>, UpdateShopifyAdminReturnEvidenceMutationVariables> = (props) => {
+          const {returnId,data} = props ?? {};
+
+          return  updateShopifyAdminReturnEvidence(returnId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateShopifyAdminReturnEvidenceMutationResult = NonNullable<Awaited<ReturnType<typeof updateShopifyAdminReturnEvidence>>>
+    export type UpdateShopifyAdminReturnEvidenceMutationBody = BodyType<UpdateReturnEvidenceBody>
+    export type UpdateShopifyAdminReturnEvidenceMutationError = ErrorType<ApiError>
+    export type UpdateShopifyAdminReturnEvidenceMutationVariables = {returnId: string;data: BodyType<UpdateReturnEvidenceBody>}
+
+    /**
+ * @summary Record manually received claim evidence
+ */
+export const useUpdateShopifyAdminReturnEvidence = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShopifyAdminReturnEvidence>>, TError,UpdateShopifyAdminReturnEvidenceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateShopifyAdminReturnEvidence>>,
+        TError,
+        UpdateShopifyAdminReturnEvidenceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateShopifyAdminReturnEvidenceMutationOptions(options));
+    }
+
+export const getDecideShopifyAdminReturnUrl = (returnId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/returns/${encodeURIComponent(String(returnId))}/decision`
+}
+
+/**
+ * @summary Approve or reject a damage claim
+ */
+export const decideShopifyAdminReturn = async (returnId: string,
+    decideReturnBody: DecideReturnBody, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminReturnResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShopifyAdminReturnResponse>(getDecideShopifyAdminReturnUrl(returnId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(decideReturnBody)
+  }
+);}
+
+
+
+
+
+export const getDecideShopifyAdminReturnMutationKey = () => ['decideShopifyAdminReturn'] as const;
+
+export const getDecideShopifyAdminReturnMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideShopifyAdminReturn>>, TError,DecideShopifyAdminReturnMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideShopifyAdminReturn>>, TError,DecideShopifyAdminReturnMutationVariables, TContext> => {
+
+const mutationKey = getDecideShopifyAdminReturnMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideShopifyAdminReturn>>, DecideShopifyAdminReturnMutationVariables> = (props) => {
+          const {returnId,data} = props ?? {};
+
+          return  decideShopifyAdminReturn(returnId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideShopifyAdminReturnMutationResult = NonNullable<Awaited<ReturnType<typeof decideShopifyAdminReturn>>>
+    export type DecideShopifyAdminReturnMutationBody = BodyType<DecideReturnBody>
+    export type DecideShopifyAdminReturnMutationError = ErrorType<ApiError>
+    export type DecideShopifyAdminReturnMutationVariables = {returnId: string;data: BodyType<DecideReturnBody>}
+
+    /**
+ * @summary Approve or reject a damage claim
+ */
+export const useDecideShopifyAdminReturn = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideShopifyAdminReturn>>, TError,DecideShopifyAdminReturnMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof decideShopifyAdminReturn>>,
+        TError,
+        DecideShopifyAdminReturnMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDecideShopifyAdminReturnMutationOptions(options));
+    }
+
+export const getUpdateShopifyAdminReturnChecklistUrl = (returnId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/returns/${encodeURIComponent(String(returnId))}/checklist`
+}
+
+/**
+ * @summary Record return receipt, inspection, or customer contact
+ */
+export const updateShopifyAdminReturnChecklist = async (returnId: string,
+    updateReturnChecklistBody: UpdateReturnChecklistBody, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminReturnResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShopifyAdminReturnResponse>(getUpdateShopifyAdminReturnChecklistUrl(returnId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateReturnChecklistBody)
+  }
+);}
+
+
+
+
+
+export const getUpdateShopifyAdminReturnChecklistMutationKey = () => ['updateShopifyAdminReturnChecklist'] as const;
+
+export const getUpdateShopifyAdminReturnChecklistMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShopifyAdminReturnChecklist>>, TError,UpdateShopifyAdminReturnChecklistMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateShopifyAdminReturnChecklist>>, TError,UpdateShopifyAdminReturnChecklistMutationVariables, TContext> => {
+
+const mutationKey = getUpdateShopifyAdminReturnChecklistMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateShopifyAdminReturnChecklist>>, UpdateShopifyAdminReturnChecklistMutationVariables> = (props) => {
+          const {returnId,data} = props ?? {};
+
+          return  updateShopifyAdminReturnChecklist(returnId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateShopifyAdminReturnChecklistMutationResult = NonNullable<Awaited<ReturnType<typeof updateShopifyAdminReturnChecklist>>>
+    export type UpdateShopifyAdminReturnChecklistMutationBody = BodyType<UpdateReturnChecklistBody>
+    export type UpdateShopifyAdminReturnChecklistMutationError = ErrorType<ApiError>
+    export type UpdateShopifyAdminReturnChecklistMutationVariables = {returnId: string;data: BodyType<UpdateReturnChecklistBody>}
+
+    /**
+ * @summary Record return receipt, inspection, or customer contact
+ */
+export const useUpdateShopifyAdminReturnChecklist = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShopifyAdminReturnChecklist>>, TError,UpdateShopifyAdminReturnChecklistMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateShopifyAdminReturnChecklist>>,
+        TError,
+        UpdateShopifyAdminReturnChecklistMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateShopifyAdminReturnChecklistMutationOptions(options));
+    }
+
+export const getCreateShopifyAdminReturnShipmentUrl = (returnId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/returns/${encodeURIComponent(String(returnId))}/reverse-shipment`
+}
+
+/**
+ * Creates the Shiprocket return order, assigns a return AWB, requests pickup, and generates the required manifest. Ambiguous provider outcomes are held for manual reconciliation instead of retried.
+ * @summary Book the approved reverse pickup
+ */
+export const createShopifyAdminReturnShipment = async (returnId: string,
+    createReturnShipmentBody: CreateReturnShipmentBody, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminReturnResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShopifyAdminReturnResponse>(getCreateShopifyAdminReturnShipmentUrl(returnId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createReturnShipmentBody)
+  }
+);}
+
+
+
+
+
+export const getCreateShopifyAdminReturnShipmentMutationKey = () => ['createShopifyAdminReturnShipment'] as const;
+
+export const getCreateShopifyAdminReturnShipmentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopifyAdminReturnShipment>>, TError,CreateShopifyAdminReturnShipmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createShopifyAdminReturnShipment>>, TError,CreateShopifyAdminReturnShipmentMutationVariables, TContext> => {
+
+const mutationKey = getCreateShopifyAdminReturnShipmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createShopifyAdminReturnShipment>>, CreateShopifyAdminReturnShipmentMutationVariables> = (props) => {
+          const {returnId,data} = props ?? {};
+
+          return  createShopifyAdminReturnShipment(returnId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateShopifyAdminReturnShipmentMutationResult = NonNullable<Awaited<ReturnType<typeof createShopifyAdminReturnShipment>>>
+    export type CreateShopifyAdminReturnShipmentMutationBody = BodyType<CreateReturnShipmentBody>
+    export type CreateShopifyAdminReturnShipmentMutationError = ErrorType<ApiError>
+    export type CreateShopifyAdminReturnShipmentMutationVariables = {returnId: string;data: BodyType<CreateReturnShipmentBody>}
+
+    /**
+ * @summary Book the approved reverse pickup
+ */
+export const useCreateShopifyAdminReturnShipment = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopifyAdminReturnShipment>>, TError,CreateShopifyAdminReturnShipmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createShopifyAdminReturnShipment>>,
+        TError,
+        CreateShopifyAdminReturnShipmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateShopifyAdminReturnShipmentMutationOptions(options));
+    }
+
+export const getCreateShopifyAdminReturnRefundUrl = (returnId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/returns/${encodeURIComponent(String(returnId))}/refund`
+}
+
+/**
+ * Refunds are bounded by the original paid amount and prior refunds. Refunds before receipt and inspection require a recorded merchant exception reason.
+ * @summary Initiate a verified Cashfree refund
+ */
+export const createShopifyAdminReturnRefund = async (returnId: string,
+    createReturnRefundBody: CreateReturnRefundBody, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminReturnResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShopifyAdminReturnResponse>(getCreateShopifyAdminReturnRefundUrl(returnId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createReturnRefundBody)
+  }
+);}
+
+
+
+
+
+export const getCreateShopifyAdminReturnRefundMutationKey = () => ['createShopifyAdminReturnRefund'] as const;
+
+export const getCreateShopifyAdminReturnRefundMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopifyAdminReturnRefund>>, TError,CreateShopifyAdminReturnRefundMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createShopifyAdminReturnRefund>>, TError,CreateShopifyAdminReturnRefundMutationVariables, TContext> => {
+
+const mutationKey = getCreateShopifyAdminReturnRefundMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createShopifyAdminReturnRefund>>, CreateShopifyAdminReturnRefundMutationVariables> = (props) => {
+          const {returnId,data} = props ?? {};
+
+          return  createShopifyAdminReturnRefund(returnId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateShopifyAdminReturnRefundMutationResult = NonNullable<Awaited<ReturnType<typeof createShopifyAdminReturnRefund>>>
+    export type CreateShopifyAdminReturnRefundMutationBody = BodyType<CreateReturnRefundBody>
+    export type CreateShopifyAdminReturnRefundMutationError = ErrorType<ApiError>
+    export type CreateShopifyAdminReturnRefundMutationVariables = {returnId: string;data: BodyType<CreateReturnRefundBody>}
+
+    /**
+ * @summary Initiate a verified Cashfree refund
+ */
+export const useCreateShopifyAdminReturnRefund = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createShopifyAdminReturnRefund>>, TError,CreateShopifyAdminReturnRefundMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createShopifyAdminReturnRefund>>,
+        TError,
+        CreateShopifyAdminReturnRefundMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateShopifyAdminReturnRefundMutationOptions(options));
+    }
+
+export const getRefreshShopifyAdminReturnRefundUrl = (returnId: string,
+    refundRecordId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/returns/${encodeURIComponent(String(returnId))}/refunds/${encodeURIComponent(String(refundRecordId))}/refresh`
+}
+
+/**
+ * @summary Refresh a refund from Cashfree
+ */
+export const refreshShopifyAdminReturnRefund = async (returnId: string,
+    refundRecordId: string, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminReturnResponse> => {
+
+  return customFetch<ShopifyAdminReturnResponse>(getRefreshShopifyAdminReturnRefundUrl(returnId,refundRecordId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRefreshShopifyAdminReturnRefundMutationKey = () => ['refreshShopifyAdminReturnRefund'] as const;
+
+export const getRefreshShopifyAdminReturnRefundMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshShopifyAdminReturnRefund>>, TError,RefreshShopifyAdminReturnRefundMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshShopifyAdminReturnRefund>>, TError,RefreshShopifyAdminReturnRefundMutationVariables, TContext> => {
+
+const mutationKey = getRefreshShopifyAdminReturnRefundMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshShopifyAdminReturnRefund>>, RefreshShopifyAdminReturnRefundMutationVariables> = (props) => {
+          const {returnId,refundRecordId} = props ?? {};
+
+          return  refreshShopifyAdminReturnRefund(returnId,refundRecordId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshShopifyAdminReturnRefundMutationResult = NonNullable<Awaited<ReturnType<typeof refreshShopifyAdminReturnRefund>>>
+
+    export type RefreshShopifyAdminReturnRefundMutationError = ErrorType<ApiError>
+    export type RefreshShopifyAdminReturnRefundMutationVariables = {returnId: string;refundRecordId: string}
+
+    /**
+ * @summary Refresh a refund from Cashfree
+ */
+export const useRefreshShopifyAdminReturnRefund = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshShopifyAdminReturnRefund>>, TError,RefreshShopifyAdminReturnRefundMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof refreshShopifyAdminReturnRefund>>,
+        TError,
+        RefreshShopifyAdminReturnRefundMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRefreshShopifyAdminReturnRefundMutationOptions(options));
+    }
 
 export const getGetShopperPreferencesUrl = () => {
 

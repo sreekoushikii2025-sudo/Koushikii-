@@ -5,6 +5,14 @@ type ShiprocketPickup = {
   pin_code?: string;
   pincode?: string;
   pin?: string;
+  name?: string;
+  address?: string;
+  address_2?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  email?: string;
+  phone?: string | number;
 };
 
 type ShiprocketCourier = {
@@ -506,6 +514,98 @@ export async function createShiprocketPackage(
   return getCreatedOrder(orderPayload);
 }
 
+export async function createShiprocketReturnOrder(input: {
+  orderId: string;
+  orderDate: string;
+  reason: "damaged_in_transit" | "defective_on_arrival";
+  buyer: {
+    name: string;
+    street: string;
+    address2?: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    countryName: string;
+    email: string;
+    phone: string;
+  };
+  items: Array<{ name: string; sku: string; units: number; sellingPrice: string }>;
+  subtotal: string;
+  weightKg: number;
+  lengthCm: number;
+  breadthCm: number;
+  heightCm: number;
+}): Promise<{ orderId: string; shipmentId: string }> {
+  const warehouse = await getPickupLocation();
+  const requiredWarehouseFields = [
+    warehouse.name,
+    warehouse.address,
+    warehouse.city,
+    warehouse.state,
+    warehouse.country,
+    warehouse.email,
+    warehouse.phone,
+    warehouse.pin_code ?? warehouse.pincode ?? warehouse.pin,
+  ];
+  if (requiredWarehouseFields.some((value) => value === undefined || value === null || String(value).trim() === "")) {
+    throw new ShiprocketError(
+      "The Shiprocket pickup location is missing the warehouse address or contact details needed for a reverse shipment.",
+    );
+  }
+  const buyerName = input.buyer.name.trim().split(/\s+/);
+  const firstName = buyerName.shift() ?? "";
+  const lastName = buyerName.join(" ");
+  const warehouseName = warehouse.name?.trim() || warehouse.pickup_location?.trim() || "Chenetha";
+  const returnReason = input.reason === "damaged_in_transit"
+    ? "Product damaged, but shipping box OK"
+    : "Item defective or doesn't work";
+  const payload = await request<{
+    order_id?: string | number;
+    shipment_id?: string | number;
+    data?: { order_id?: string | number; shipment_id?: string | number };
+  }>("/orders/create/return", {
+    method: "POST",
+    body: JSON.stringify({
+      order_id: input.orderId,
+      order_date: input.orderDate,
+      pickup_customer_name: firstName,
+      ...(lastName ? { pickup_last_name: lastName } : {}),
+      pickup_address: input.buyer.street,
+      ...(input.buyer.address2 ? { pickup_address_2: input.buyer.address2 } : {}),
+      pickup_city: input.buyer.city,
+      pickup_state: input.buyer.state,
+      pickup_country: input.buyer.countryName,
+      pickup_pincode: Number(input.buyer.postalCode),
+      pickup_email: input.buyer.email,
+      pickup_phone: input.buyer.phone.replace(/\D/g, ""),
+      shipping_customer_name: warehouseName,
+      shipping_address: warehouse.address,
+      ...(warehouse.address_2 ? { shipping_address_2: warehouse.address_2 } : {}),
+      shipping_city: warehouse.city,
+      shipping_country: warehouse.country,
+      shipping_pincode: Number(warehouse.pin_code ?? warehouse.pincode ?? warehouse.pin),
+      shipping_state: warehouse.state,
+      shipping_email: warehouse.email,
+      shipping_phone: Number(String(warehouse.phone).replace(/\D/g, "")),
+      order_items: input.items.map((item) => ({
+        name: item.name,
+        sku: item.sku,
+        units: item.units,
+        selling_price: Number(item.sellingPrice),
+      })),
+      return_reason: returnReason,
+      payment_method: "Prepaid",
+      total_discount: 0,
+      sub_total: Number(input.subtotal),
+      length: input.lengthCm,
+      breadth: input.breadthCm,
+      height: input.heightCm,
+      weight: input.weightKg,
+    }),
+  });
+  return getCreatedOrder(payload);
+}
+
 // Rate lookup must never create a prepaid provider order or reserve a shipment.
 export async function quoteShiprocketPackageOptions(
   input: ShiprocketPackageInput,
@@ -572,15 +672,20 @@ export async function quoteShiprocketPackage(
 
 export async function bookShiprocketPackage(input: {
   shipmentId: string;
-  courierId: string;
+  courierId?: string;
   international: boolean;
+  isReturn?: boolean;
 }): Promise<{
   awbCode: string;
   courierId?: string;
   courierName?: string;
   trackingUrl?: string;
 }> {
-  if (!/^\d{1,24}$/.test(input.shipmentId) || !/^\d{1,12}$/.test(input.courierId)) {
+  if (
+    !/^\d{1,24}$/.test(input.shipmentId) ||
+    (input.courierId !== undefined && !/^\d{1,12}$/.test(input.courierId)) ||
+    (!input.courierId && !input.isReturn)
+  ) {
     throw new ShiprocketError("Shiprocket booking references are invalid.", {
       errorCode: "INVALID_BOOKING_REFERENCE",
       bookingRejected: true,
@@ -594,7 +699,8 @@ export async function bookShiprocketPackage(input: {
     method: "POST",
     body: JSON.stringify({
       shipment_id: Number(input.shipmentId),
-      courier_id: Number(input.courierId),
+      ...(input.courierId ? { courier_id: Number(input.courierId) } : {}),
+      ...(input.isReturn ? { is_return: 1 } : {}),
     }),
   }, metadata);
   const response = record(payload.response);
@@ -647,6 +753,30 @@ export async function bookShiprocketPackage(input: {
     ...(courierName ? { courierName } : {}),
     ...(trackingUrl ? { trackingUrl } : {}),
   };
+}
+
+export async function requestShiprocketPickup(shipmentId: string): Promise<void> {
+  if (!/^\d{1,24}$/.test(shipmentId)) {
+    throw new ShiprocketError("Shiprocket return shipment reference is invalid.");
+  }
+  await request<Record<string, unknown>>("/courier/generate/pickup", {
+    method: "POST",
+    body: JSON.stringify({ shipment_id: Number(shipmentId) }),
+  });
+}
+
+export async function generateShiprocketManifest(shipmentId: string): Promise<string | null> {
+  if (!/^\d{1,24}$/.test(shipmentId)) {
+    throw new ShiprocketError("Shiprocket return shipment reference is invalid.");
+  }
+  const payload = await request<Record<string, unknown>>("/manifests/generate", {
+    method: "POST",
+    body: JSON.stringify({ shipment_id: [Number(shipmentId)] }),
+  });
+  const data = record(payload.data);
+  return safeTrackingUrl(
+    data.manifest_url ?? data.url ?? payload.manifest_url ?? payload.url,
+  );
 }
 
 function record(value: unknown): Record<string, unknown> {

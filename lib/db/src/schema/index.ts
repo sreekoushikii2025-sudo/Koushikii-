@@ -21,3 +21,4 @@ export * from "./siteContent";
 export * from "./storefrontPromotions";
 export * from "./storefrontReturnSettings";
 export * from "./cashfreeCheckout";
+export * from "./returns";

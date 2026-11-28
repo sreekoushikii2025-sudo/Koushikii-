@@ -12,6 +12,16 @@ export type CashfreeOrder = {
   cf_order_id?: string;
 };
 
+export type CashfreeRefund = {
+  order_id: string;
+  refund_id: string;
+  refund_amount: number;
+  refund_currency?: string;
+  refund_status: string;
+  cf_refund_id?: string | number;
+  refund_arn?: string;
+};
+
 export type CashfreeCreateOrderRequestSummary = {
   orderId: string;
   orderAmount: number;
@@ -302,6 +312,98 @@ export async function getCashfreePaymentOutcome(orderId: string): Promise<string
     (Date.parse(a.payment_time ?? "") || Number(a.cf_payment_id) || 0),
   )[0];
   return latest?.payment_status?.toUpperCase() ?? null;
+}
+
+export async function getCashfreeRefunds(orderId: string): Promise<CashfreeRefund[]> {
+  const response = await fetch(
+    `${baseUrl()}/orders/${encodeURIComponent(orderId)}/refunds`,
+    {
+      method: "GET",
+      headers: headers(),
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  const refunds = await readResponse<CashfreeRefund[]>(response);
+  if (!Array.isArray(refunds) || refunds.some((refund) =>
+    refund.order_id !== orderId ||
+    typeof refund.refund_id !== "string" ||
+    !Number.isFinite(Number(refund.refund_amount)) ||
+    typeof refund.refund_status !== "string"
+  )) {
+    throw new CashfreeError("Cashfree returned refund data that could not be verified.");
+  }
+  return refunds;
+}
+
+export async function getCashfreeRefund(
+  orderId: string,
+  refundId: string,
+): Promise<CashfreeRefund | null> {
+  const response = await fetch(
+    `${baseUrl()}/orders/${encodeURIComponent(orderId)}/refunds/${encodeURIComponent(refundId)}`,
+    {
+      method: "GET",
+      headers: headers(),
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  try {
+    const refund = await readResponse<CashfreeRefund>(response);
+    if (
+      refund.order_id !== orderId ||
+      refund.refund_id !== refundId ||
+      !Number.isFinite(Number(refund.refund_amount)) ||
+      typeof refund.refund_status !== "string"
+    ) {
+      throw new CashfreeError("Cashfree returned a different refund than requested.");
+    }
+    return refund;
+  } catch (error) {
+    if (error instanceof CashfreeError && error.upstreamStatus === 404) return null;
+    throw error;
+  }
+}
+
+export async function createCashfreeRefund(input: {
+  orderId: string;
+  refundId: string;
+  amount: string;
+  note: string;
+  idempotencyKey: string;
+}): Promise<CashfreeRefund> {
+  const amount = Number(input.amount);
+  if (
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    Math.round(amount * 100) / 100 !== amount ||
+    !/^[A-Za-z0-9_-]{3,40}$/.test(input.refundId) ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.idempotencyKey)
+  ) {
+    throw new CashfreeError("Refund details are invalid.");
+  }
+  const response = await fetch(
+    `${baseUrl()}/orders/${encodeURIComponent(input.orderId)}/refunds`,
+    {
+      method: "POST",
+      headers: headers(input.idempotencyKey),
+      body: JSON.stringify({
+        refund_amount: amount,
+        refund_id: input.refundId,
+        refund_note: input.note.slice(0, 200),
+        refund_speed: "STANDARD",
+      }),
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  const refund = await readResponse<CashfreeRefund>(response);
+  if (
+    refund.order_id !== input.orderId ||
+    refund.refund_id !== input.refundId ||
+    Number(refund.refund_amount).toFixed(2) !== amount.toFixed(2)
+  ) {
+    throw new CashfreeError("Cashfree returned a refund that does not match the request.");
+  }
+  return refund;
 }
 
 async function getCashfreePayments(orderId: string) {
