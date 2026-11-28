@@ -474,8 +474,20 @@ export const GetShopperReturnsResponse = zod.object({
 /**
  * @summary List merchant return claims
  */
+export const getShopifyAdminReturnsQuerySearchMax = 200;
+
+export const getShopifyAdminReturnsQueryCursorMax = 512;
+
+export const getShopifyAdminReturnsQueryLimitDefault = 100;
+export const getShopifyAdminReturnsQueryLimitMax = 100;
+
+
+
 export const GetShopifyAdminReturnsQueryParams = zod.object({
-  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']).optional()
+  "status": zod.enum(['awaiting_evidence', 'under_review', 'approved', 'rejected', 'pickup_scheduled', 'return_in_transit', 'carrier_delivered', 'awaiting_inspection', 'inspection_failed', 'ready_for_refund', 'refund_pending', 'refunded', 'reconciliation_required', 'closed']).optional(),
+  "search": zod.coerce.string().max(getShopifyAdminReturnsQuerySearchMax).optional().describe('Case-insensitive literal match within an order name, order ID, claim code or claim ID.'),
+  "cursor": zod.coerce.string().max(getShopifyAdminReturnsQueryCursorMax).optional().describe('Opaque nextCursor from the preceding page with the same filters.'),
+  "limit": zod.coerce.number().int().min(1).max(getShopifyAdminReturnsQueryLimitMax).default(getShopifyAdminReturnsQueryLimitDefault)
 })
 
 
@@ -535,7 +547,8 @@ export const GetShopifyAdminReturnsResponse = zod.object({
 }).and(zod.object({
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-})))
+}))),
+  "nextCursor": zod.string().nullable().describe('Pass as cursor to fetch older claims; null when no more claims remain.')
 })
 
 

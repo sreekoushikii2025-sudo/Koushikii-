@@ -9,4 +9,9 @@ import type { ReturnClaimSummary } from './returnClaimSummary';
 
 export interface ShopifyAdminReturnsResponse {
   returns: ReturnClaimSummary[];
+  /**
+     * Pass as cursor to fetch older claims; null when no more claims remain.
+     * @nullable
+     */
+  nextCursor: string | null;
 }

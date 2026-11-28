@@ -53,6 +53,7 @@ import {
   type ReturnRequestStatus,
 } from "@workspace/db";
 import { requireMerchantAdmin } from "../middlewares/merchantAdminAuth";
+import { claimSearchPattern, decodeClaimCursor, encodeClaimCursor } from "../lib/returnClaimsPagination";
 import {
   CashfreeError,
   createCashfreeRefund,
@@ -514,8 +515,8 @@ async function timeline(
   }).onConflictDoNothing();
 }
 
-router.use("/shopify/admin/returns", requireMerchantAdmin);
 router.use("/shopify/admin/returns", (_req, res, next) => { noStore(res); next(); });
+router.use("/shopify/admin/returns", requireMerchantAdmin);
 
 router.get("/shopper/returns", async (req, res): Promise<void> => {
   const userId = userIdForRequest(req, res);
@@ -801,15 +802,39 @@ router.get("/shopify/admin/returns", async (req, res): Promise<void> => {
     res.status(400).json({ error: "The requested claim filter is invalid." });
     return;
   }
+  const { status, search, cursor, limit = 100 } = params.data;
+  const boundary = cursor ? decodeClaimCursor(cursor) : null;
+  if (cursor !== undefined && !boundary) {
+    res.status(400).json({ error: "The claim page cursor is invalid. Return to the first page." });
+    return;
+  }
   try {
-    const rows = await db.select().from(returnRequestsTable)
-      .where(params.data.status
-        ? eq(returnRequestsTable.status, params.data.status)
-        : undefined)
-      .orderBy(desc(returnRequestsTable.createdAt))
-      .limit(100);
-    const returns = await Promise.all(rows.map((row) => getAdminClaimView(row.id)));
-    res.json(GetShopifyAdminReturnsResponse.parse({ returns: returns.filter(Boolean) }));
+    const pattern = search?.trim() ? claimSearchPattern(search) : null;
+    const rows = await db.select({
+      id: returnRequestsTable.id,
+      cursorCreatedAt: sql<string>`to_char(${returnRequestsTable.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+    }).from(returnRequestsTable)
+      .where(and(
+        status ? eq(returnRequestsTable.status, status) : undefined,
+        pattern ? sql`(
+          ${returnRequestsTable.shopifyOrderName} ilike ${pattern}
+          or ${returnRequestsTable.shopifyOrderId} ilike ${pattern}
+          or ${returnRequestsTable.orderRef} ilike ${pattern}
+          or ${returnRequestsTable.id}::text ilike ${pattern}
+          or ('RET-' || left(${returnRequestsTable.id}::text, 8)) ilike ${pattern}
+        )` : undefined,
+        boundary ? sql`(${returnRequestsTable.createdAt}, ${returnRequestsTable.id}) <
+          (${boundary.createdAt}::timestamptz, ${boundary.id}::uuid)` : undefined,
+      ))
+      .orderBy(desc(returnRequestsTable.createdAt), desc(returnRequestsTable.id))
+      .limit(limit + 1);
+    const page = rows.slice(0, limit);
+    const returns = await Promise.all(page.map((row) => getAdminClaimView(row.id)));
+    const last = page.at(-1);
+    res.json(GetShopifyAdminReturnsResponse.parse({
+      returns: returns.filter(Boolean),
+      nextCursor: rows.length > limit && last ? encodeClaimCursor(last) : null,
+    }));
   } catch (error) {
     logger.error({
       errorName: error instanceof Error ? error.name : "UnknownError",

@@ -1,3 +1,7 @@
+.rx-search { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 16px; }
+.rx-search .rx-filter { flex: 1 1 180px; margin: 0; }
+.rx-filter input { width: 100%; border: 1px solid #e3d6cb; border-radius: 6px; background: #fffdf9; padding: 8px 10px; min-height: 38px; font-size: 13px; color: #3b2a30; }
+.rx-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; }
 .rx-layout { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 22px; align-items: start; }
 .rx-listpane, .rx-detailpane { min-width: 0; }
 .rx-filter { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: #5c4148; margin-bottom: 12px; }

@@ -9,4 +9,19 @@ import type { ReturnRequestStatus } from './returnRequestStatus';
 
 export type GetShopifyAdminReturnsParams = {
 status?: ReturnRequestStatus;
+/**
+ * Case-insensitive literal match within an order name, order ID, claim code or claim ID.
+ * @maxLength 200
+ */
+search?: string;
+/**
+ * Opaque nextCursor from the preceding page with the same filters.
+ * @maxLength 512
+ */
+cursor?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
 };

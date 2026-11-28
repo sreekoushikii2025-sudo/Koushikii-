@@ -18,6 +18,23 @@ const policy = load(await build({
   bundle: true, write: false, platform: "node", format: "cjs",
 }), appRequire);
 
+const pagination = load(await build({
+  entryPoints: [new URL("../src/lib/returnClaimsPagination.ts", import.meta.url).pathname],
+  bundle: true, write: false, platform: "node", format: "cjs",
+}), appRequire);
+
+test("claim cursors preserve microseconds and reject malformed boundaries", () => {
+  const row = { id: randomUUID(), cursorCreatedAt: "2020-01-01T00:00:00.123456Z" };
+  assert.deepEqual(pagination.decodeClaimCursor(pagination.encodeClaimCursor(row)), {
+    id: row.id, createdAt: row.cursorCreatedAt,
+  });
+  for (const value of ["", "bad!", "bnVsbA", Buffer.from(JSON.stringify({ id: row.id, createdAt: "not-a-date" })).toString("base64url"),
+    pagination.encodeClaimCursor({ ...row, cursorCreatedAt: "2020-02-31T00:00:00.123456Z" })]) {
+    assert.equal(pagination.decodeClaimCursor(value), null);
+  }
+  assert.equal(pagination.claimSearchPattern("  RET-100%_\\  "), "%RET-100\\%\\_\\\\%");
+});
+
 test("refund balances use paise and reserve pending, held, and ambiguous operations", () => {
   assert.equal(policy.remainingRefundBalance({
     paidAmount: "1000.0000",
@@ -59,7 +76,7 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
     packages: "external",
   }), dbRequire);
   const { db, pool } = database;
-  const { eq } = appRequire("drizzle-orm");
+  const { eq, sql } = appRequire("drizzle-orm");
   const seed = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const shopifyOrderId = `gid://shopify/Order/${seed}`;
   const orderRef = Buffer.from(shopifyOrderId).toString("base64url");
@@ -153,7 +170,7 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
       method, headers: { "content-type": "application/json", "x-test-user": user },
       ...(data ? { body: JSON.stringify(data) } : {}),
     });
-    return { status: response.status, body: await response.json() };
+    return { status: response.status, body: await response.json(), headers: response.headers };
   };
   let checkout;
   const oldBooking = process.env.RETURN_LIVE_SHIPMENTS_ENABLED;
@@ -279,6 +296,51 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
     state.providerRefunds[2].refund_status = "PENDING";
     assert.equal((await call("POST", `/shopify/admin/returns/${secondId}/refunds/${retryId}/refresh`)).body.return.status, "refunded", "late pending must not reverse success");
     assert.equal((await call("POST", `/shopify/orders/${orderRef}/returns`, { ...submit, requestKey: randomUUID() }, "shopper")).status, 409, "settled quantities still count against the purchased quantity");
+
+    // More than the old 100-claim cap; tied timestamps plus a sub-millisecond boundary.
+    const [template] = await db.select().from(database.returnRequestsTable).where(eq(database.returnRequestsTable.id, id));
+    const [itemTemplate] = await db.select().from(database.returnRequestItemsTable).where(eq(database.returnRequestItemsTable.requestId, id));
+    const queueName = `TEST-${seed}-QUEUE%_`;
+    const fixtures = Array.from({ length: 105 }, (_, i) => ({
+      ...template, id: randomUUID(), requestKey: randomUUID(),
+      shopifyOrderName: queueName,
+      status: i === 104 ? "rejected" : "approved",
+      createdAt: sql`${i === 104 ? "2020-01-01T00:00:00.123455Z" : "2020-01-01T00:00:00.123456Z"}::timestamptz`,
+    }));
+    await db.insert(database.returnRequestsTable).values(fixtures);
+    await db.insert(database.returnRequestItemsTable).values(fixtures.map((claim) => ({
+      ...itemTemplate, id: randomUUID(), requestId: claim.id, activeDeduplicationKey: null,
+    })));
+    const searchQuery = `search=${encodeURIComponent(queueName.toLowerCase())}`;
+    const firstPage = await call("GET", `/shopify/admin/returns?${searchQuery}`);
+    assert.equal(firstPage.status, 200, JSON.stringify(firstPage.body));
+    assert.match(firstPage.headers.get("cache-control"), /no-store/);
+    assert.equal(firstPage.body.returns.length, 100);
+    assert.ok(firstPage.body.nextCursor);
+    const lastPage = await call("GET", `/shopify/admin/returns?${searchQuery}&cursor=${firstPage.body.nextCursor}`);
+    assert.equal(lastPage.status, 200, JSON.stringify(lastPage.body));
+    assert.equal(lastPage.body.returns.length, 5);
+    assert.equal(lastPage.body.nextCursor, null);
+    const allIds = [...firstPage.body.returns, ...lastPage.body.returns].map((r) => r.id);
+    assert.equal(new Set(allIds).size, 105, "tied timestamps must neither skip nor duplicate claims");
+    const oldest = fixtures.at(-1);
+    assert.equal(lastPage.body.returns.at(-1).id, oldest.id, "claim older by one microsecond remains reachable");
+    const claimCode = `ret-${oldest.id.slice(0, 8)}`;
+    const found = await call("GET", `/shopify/admin/returns?search=${claimCode}&status=rejected&limit=1`);
+    assert.deepEqual(found.body.returns.map((r) => r.id), [oldest.id]);
+    assert.equal(found.body.nextCursor, null);
+    assert.equal((await call("GET", `/shopify/admin/returns?search=${claimCode}&status=approved`)).body.returns.length, 0);
+    assert.equal((await call("GET", `/shopify/admin/returns?search=${oldest.id}`)).body.returns[0].id, oldest.id);
+    assert.equal((await call("GET", `/shopify/admin/returns?search=${encodeURIComponent(shopifyOrderId)}&status=rejected`)).body.returns[0].id, oldest.id);
+    assert.equal((await call("GET", "/shopify/admin/returns?search=NO-SUCH-CLAIM")).body.returns.length, 0);
+    for (const query of ["cursor=bad", "cursor=", "limit=0", "limit=101", "limit=1.5", "status=wrong", `search=${"x".repeat(201)}`]) {
+      const invalid = await call("GET", `/shopify/admin/returns?${query}`);
+      assert.equal(invalid.status, 400, query);
+      assert.match(invalid.headers.get("cache-control"), /no-store/);
+    }
+    const unauthorized = await call("GET", `/shopify/admin/returns?${searchQuery}&cursor=${firstPage.body.nextCursor}`, null, "shopper");
+    assert.equal(unauthorized.status, 403);
+    assert.match(unauthorized.headers.get("cache-control"), /no-store/);
   } finally {
     await db.delete(database.returnRequestsTable).where(eq(database.returnRequestsTable.shopifyOrderId, shopifyOrderId));
     if (checkout) await db.delete(database.cashfreeCheckoutOrdersTable).where(eq(database.cashfreeCheckoutOrdersTable.id, checkout.id));

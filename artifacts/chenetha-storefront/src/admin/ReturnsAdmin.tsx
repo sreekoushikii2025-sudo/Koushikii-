@@ -224,22 +224,36 @@ export function AdminReturns() {
   const params = useParams<{ returnId?: string }>();
   const returnId = params.returnId ? decodeURIComponent(params.returnId) : "";
   const [status, setStatus] = useState<ReturnRequestStatus | "">("");
-  const listParams = status ? { status } : undefined;
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [cursors, setCursors] = useState<string[]>([]);
+  const listParams = { ...(status ? { status } : {}), ...(search ? { search } : {}), cursor: cursors.at(-1), limit: 50 };
   const list = useGetShopifyAdminReturns(listParams, { query: { queryKey: getGetShopifyAdminReturnsQueryKey(listParams), refetchInterval: 30_000 } });
   const returns = list.data?.returns ?? [];
   return <AdminLayout eyebrow="AFTER DELIVERY" title="Returns & Refunds" action={<button className="button button-quiet" onClick={() => void list.refetch()} disabled={list.isFetching} data-testid="button-refresh-returns"><RefreshCw size={15} className={list.isFetching ? "spin" : ""} /> Refresh</button>}>
     <div className={returnId ? "rx-layout has-detail" : "rx-layout"}>
       <section className="rx-listpane" aria-label="Claims">
-        <label className="rx-filter">Status<select value={status} onChange={(e) => setStatus(e.target.value as ReturnRequestStatus | "")} data-testid="select-return-status">
+        <form className="rx-search" onSubmit={(e) => { e.preventDefault(); setSearch(searchInput.trim()); setCursors([]); }}>
+          <label className="rx-filter">Order or claim reference<input type="search" value={searchInput} maxLength={200} onChange={(e) => setSearchInput(e.target.value)} placeholder="Order number or RET-…" data-testid="input-return-search" /></label>
+          <button type="submit" className="button button-quiet" data-testid="button-search-returns">Search</button>
+          {search && <button type="button" className="button button-quiet" onClick={() => { setSearchInput(""); setSearch(""); setCursors([]); }} data-testid="button-clear-return-search">Clear</button>}
+        </form>
+        <label className="rx-filter">Status<select value={status} onChange={(e) => { setStatus(e.target.value as ReturnRequestStatus | ""); setCursors([]); }} data-testid="select-return-status">
           <option value="">All claims</option>{Object.entries(RETURN_STATUS_COPY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
         {list.isLoading ? <div className="admin-loading" aria-label="Loading claims"><span /><span /><span /></div>
           : list.isError ? <div className="admin-state admin-error" role="alert"><CircleAlert size={18} /><div><b>Claims could not load.</b><p>{readableReturnError(list.error, "Try again.")}</p></div><button className="button button-quiet" onClick={() => void list.refetch()} data-testid="button-retry-returns">Try again</button></div>
-          : !returns.length ? <div className="rx-empty" data-testid="empty-admin-returns"><PackageX size={22} /><b>No claims {status ? "in this status" : "yet"}.</b><p>Shoppers file damage or defect claims from their delivered order page.</p></div>
+          : !returns.length ? <div className="rx-empty" data-testid="empty-admin-returns"><PackageX size={22} /><b>{search ? "No matching claims." : cursors.length ? "No more claims on this page." : `No claims ${status ? "in this status" : "yet"}.`}</b><p>{search ? "Try a different order or claim reference, or clear the search." : cursors.length ? "Go to the previous page or return to the newest claims." : "Shoppers file damage or defect claims from their delivered order page."}</p></div>
           : <ul className="rx-rows">{returns.map((r) => { const s = statusCopy(r.status); return <li key={r.id}>
             <Link href={`/admin/returns/${encodeURIComponent(r.id)}`} className={r.id === returnId ? "rx-row-link active" : "rx-row-link"} data-testid={`link-return-${r.id}`}>
               <span><b>{r.requestCode}</b><small>{r.shopifyOrderName} · {r.itemCount} item{r.itemCount === 1 ? "" : "s"} · {r.customerEmail}</small></span>
               <span className={`rx-pill tone-${s.tone}`}>{s.label}</span>
             </Link></li>; })}</ul>}
+        <nav className="rx-pagination" aria-label="Claim pages">
+          <button className="button button-quiet" disabled={!cursors.length || list.isFetching} onClick={() => setCursors([])} data-testid="button-first-returns">Newest</button>
+          <button className="button button-quiet" disabled={!cursors.length || list.isFetching} onClick={() => setCursors((previous) => previous.slice(0, -1))} data-testid="button-previous-returns">Previous</button>
+          <span aria-live="polite">Page {cursors.length + 1}</span>
+          <button className="button button-quiet" disabled={!list.data?.nextCursor || list.isFetching || list.isError} onClick={() => { const next = list.data?.nextCursor; if (next) setCursors((previous) => [...previous, next]); }} data-testid="button-next-returns">Older claims</button>
+        </nav>
       </section>
       <section className="rx-detailpane">
         {returnId ? <><Link href="/admin/returns" className="rx-back" data-testid="link-back-returns"><ArrowLeft size={14} /> All claims</Link><ReturnDetail key={returnId} returnId={returnId} /></>
