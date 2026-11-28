@@ -82,7 +82,7 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
   const orderRef = Buffer.from(shopifyOrderId).toString("base64url");
   const email = `claim-test-${seed}@example.invalid`;
   const state = {
-    database, email, calls: [], failShipment: false, paymentAmount: 1000,
+    database, email, calls: [], logs: [], failShipment: false, paymentAmount: 1000,
     providerRefunds: [],
     order: {
       id: shopifyOrderId, name: `TEST-RETURN-${seed}`, email,
@@ -123,7 +123,7 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
             db: `const s=globalThis.__returnClaimsTest; ${Object.keys(database).filter((key) => key === "db" || key.endsWith("Table")).map((key) => `export const ${key}=s.database.${key};`).join("\n")}`,
             clerk: `const s=globalThis.__returnClaimsTest; export const getAuth=req=>({userId:req.get('x-test-user')||null}); export const clerkClient={users:{getUser:async id=>({emailAddresses:[{emailAddress:id==='other'?'other@example.invalid':s.email,verification:{status:'verified'}}]})}};`,
             admin: `export const requireMerchantAdmin=(req,res,next)=>req.get('x-test-user')==='merchant'?next():res.status(403).json({error:'Forbidden'});`,
-            logger: `export const logger={error(){},warn(){},info(){}};`,
+            logger: `export const logger={error(...args){globalThis.__returnClaimsTest.logs.push(args)},warn(){},info(){}};`,
             shopify: `export const shopifyAdminRequest=async()=>({node:globalThis.__returnClaimsTest.order});`,
             cashfree: `
               const s=globalThis.__returnClaimsTest;
@@ -199,6 +199,20 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
     });
     const submit = { requestKey: randomUUID(), reason: "damaged_in_transit", items: [{ shopifyLineItemId: state.order.lineItems.nodes[0].id, quantity: 1 }] };
     assert.equal((await call("POST", `/shopify/orders/${orderRef}/returns`, submit, "other")).status, 404);
+    state.order.displayFinancialStatus = "PENDING";
+    assert.equal((await call("POST", `/shopify/orders/${orderRef}/returns`, submit, "shopper")).status, 409, "unpaid orders cannot be claimed");
+    state.order.displayFinancialStatus = "PAID";
+    await db.update(database.checkoutShipmentPackagesTable).set({ status: "in_transit" })
+      .where(eq(database.checkoutShipmentPackagesTable.checkoutOrderId, checkout.id));
+    assert.equal((await call("POST", `/shopify/orders/${orderRef}/returns`, submit, "shopper")).status, 409, "undelivered orders cannot be claimed");
+    await db.update(database.checkoutShipmentPackagesTable).set({
+      status: "delivered",
+      trackingEvents: [{ occurredAt: "2020-01-01T00:00:00Z", status: "Delivered", description: "TEST", location: null, statusCode: "7" }],
+    }).where(eq(database.checkoutShipmentPackagesTable.checkoutOrderId, checkout.id));
+    assert.equal((await call("POST", `/shopify/orders/${orderRef}/returns`, submit, "shopper")).status, 409, "expired claims cannot be submitted");
+    await db.update(database.checkoutShipmentPackagesTable).set({
+      trackingEvents: [{ occurredAt: new Date().toISOString(), status: "Delivered", description: "TEST", location: null, statusCode: "7" }],
+    }).where(eq(database.checkoutShipmentPackagesTable.checkoutOrderId, checkout.id));
     assert.equal((await call("POST", `/shopify/orders/${orderRef}/returns`, { ...submit, reason: "changed_mind" }, "shopper")).status, 400);
     const created = await call("POST", `/shopify/orders/${orderRef}/returns`, submit, "shopper");
     assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -313,7 +327,7 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
     })));
     const searchQuery = `search=${encodeURIComponent(queueName.toLowerCase())}`;
     const firstPage = await call("GET", `/shopify/admin/returns?${searchQuery}`);
-    assert.equal(firstPage.status, 200, JSON.stringify(firstPage.body));
+    assert.equal(firstPage.status, 200, JSON.stringify({ body: firstPage.body, logs: state.logs }, (_, value) => value instanceof Error ? { message: value.message, cause: value.cause, stack: value.stack } : value));
     assert.match(firstPage.headers.get("cache-control"), /no-store/);
     assert.equal(firstPage.body.returns.length, 100);
     assert.ok(firstPage.body.nextCursor);

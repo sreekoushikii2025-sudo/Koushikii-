@@ -829,7 +829,14 @@ router.get("/shopify/admin/returns", async (req, res): Promise<void> => {
       .orderBy(desc(returnRequestsTable.createdAt), desc(returnRequestsTable.id))
       .limit(limit + 1);
     const page = rows.slice(0, limit);
-    const returns = await Promise.all(page.map((row) => getAdminClaimView(row.id)));
+    // Each view reads several related tables. Bound concurrency so a full page
+    // cannot queue hundreds of queries and exhaust the shared connection pool.
+    const returns: Awaited<ReturnType<typeof getAdminClaimView>>[] = [];
+    for (let offset = 0; offset < page.length; offset += 3) {
+      returns.push(...await Promise.all(
+        page.slice(offset, offset + 3).map((row) => getAdminClaimView(row.id)),
+      ));
+    }
     const last = page.at(-1);
     res.json(GetShopifyAdminReturnsResponse.parse({
       returns: returns.filter(Boolean),
