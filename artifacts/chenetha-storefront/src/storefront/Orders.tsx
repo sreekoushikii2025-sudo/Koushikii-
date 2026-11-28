@@ -13,7 +13,7 @@ import { Shell, PageHero, base } from "./_shared";
 import { REASON_LABEL, readableReturnError, statusCopy } from "./OrderReturns";
 import "./_orders.css";
 
-function ShopperReturnsSection({ enabled }: { enabled: boolean }) {
+export function ShopperReturnsSection({ enabled }: { enabled: boolean }) {
   const q = useGetShopperReturns({ query: { enabled, queryKey: getGetShopperReturnsQueryKey(), refetchInterval: 30_000 } });
   const returns = q.data?.returns ?? [];
   if (!enabled) return null;
@@ -26,7 +26,7 @@ function ShopperReturnsSection({ enabled }: { enabled: boolean }) {
       : !returns.length ? <p className="returns-empty" data-testid="empty-shopper-returns">No claims yet. If a delivered piece arrives damaged or defective, open that order to report it.</p>
       : <ul className="returns-overview-list">{returns.map((r) => { const s = statusCopy(r.status); const latest = r.timeline[r.timeline.length - 1]; return <li key={r.id}>
         <a href={`${base}Orders/${encodeURIComponent(r.orderRef)}`} data-testid={`link-shopper-return-${r.id}`}>
-          <span><b>{r.requestCode}</b><small>Order {r.shopifyOrderName} · {REASON_LABEL[r.reason]}</small>{latest && <small>{latest.message}</small>}</span>
+          <span><b translate="no">{r.requestCode}</b><small><span>Order</span> <span translate="no">{r.shopifyOrderName}</span> · <span>{REASON_LABEL[r.reason]}</span></small>{latest && <small translate={["reverse_tracking_update", "internal_note"].includes(latest.action) ? "no" : undefined}>{latest.message}</small>}</span>
           <span className={`claim-pill tone-${s.tone}`}>{s.label}</span><ArrowRight size={15}/>
         </a></li>; })}</ul>}
   </section>;

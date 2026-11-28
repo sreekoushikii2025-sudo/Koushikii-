@@ -1,3 +1,5 @@
+import { translateReturnPhrase } from "./_returnTranslations.ts";
+
 export type StoreLanguage = "en" | "te" | "hi";
 
 export const languageNames: Record<StoreLanguage, string> = {
@@ -1056,6 +1058,8 @@ const attributeRecords = new WeakMap<Element, Map<string, { original: string; ap
 export function translatePhrase(language: StoreLanguage, source: string): string {
   if (language === "en") return source;
   const normalized = source.replace(/\s+/g, " ").trim();
+  const returnTranslation = translateReturnPhrase(language, normalized);
+  if (returnTranslation !== undefined) return returnTranslation;
   const translations = normalizedPhrases.get(normalized);
   if (translations) return translations[language === "te" ? 0 : 1];
 
@@ -1168,7 +1172,7 @@ export function localizeTree(root: HTMLElement, language: StoreLanguage) {
   while (node) {
     const textNode = node as Text;
     const current = textNode.nodeValue ?? "";
-    if (current.trim()) {
+    if (current.trim() && !textNode.parentElement?.closest('[translate="no"]')) {
       const record = textRecords.get(textNode);
       const original = record && current === record.applied ? record.original : current;
       const leading = original.match(/^\s*/)?.[0] ?? "";
@@ -1183,6 +1187,7 @@ export function localizeTree(root: HTMLElement, language: StoreLanguage) {
 
   const attributeNames = ["aria-label", "placeholder", "title", "alt"];
   root.querySelectorAll<HTMLElement>("*").forEach((element) => {
+    if (element.closest('[translate="no"]')) return;
     for (const attribute of attributeNames) {
       const current = element.getAttribute(attribute);
       if (current === null) continue;

@@ -11,6 +11,7 @@ import {
   type ShopifyOrderDetails,
 } from "@workspace/api-client-react";
 import "./_returns.css";
+import { readStoreLanguage, translatePhrase } from "./_locale";
 
 const WHATSAPP = "917981614119";
 
@@ -58,7 +59,7 @@ export function statusCopy(status: string) {
 
 function whatsappHref(claim: Pick<ReturnClaim, "shopifyOrderName" | "requestCode">) {
   const text = `Hello Chenetha by Koushikii, I am sending the unboxing video and photos for order ${claim.shopifyOrderName}, claim ${claim.requestCode}.`;
-  return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(translatePhrase(readStoreLanguage(), text))}`;
 }
 
 function newKey() {
@@ -81,34 +82,34 @@ function ClaimCard({ claim }: { claim: ReturnClaim }) {
   const evidenceAwaiting = claim.evidenceStatus === "awaiting";
   return <article className="claim-card" data-testid={`card-return-${claim.id}`}>
     <header className="claim-head">
-      <div><span className="eyebrow">Claim reference</span><h4 data-testid={`text-return-code-${claim.id}`}>{claim.requestCode}</h4><small>{REASON_LABEL[claim.reason]} · filed {when(claim.createdAt)}</small></div>
+      <div><span className="eyebrow">Claim reference</span><h4 translate="no" data-testid={`text-return-code-${claim.id}`}>{claim.requestCode}</h4><small><span>{REASON_LABEL[claim.reason]}</span> · <span>filed</span> {when(claim.createdAt)}</small></div>
       <span className={`claim-pill tone-${s.tone}`} data-testid={`status-return-${claim.id}`}>{s.label}</span>
     </header>
     {s.note && <p className="claim-note">{s.note}</p>}
     <ul className="claim-items">{claim.items.map((item) => <li key={item.shopifyLineItemId}>
       {item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span className="claim-thumb" aria-hidden="true">CK</span>}
-      <span><b>{item.title}</b>{item.variantTitle && item.variantTitle !== "Default Title" && <small>{item.variantTitle}</small>}</span><em>Qty {item.quantity}</em>
+      <span translate="no"><b>{item.title}</b>{item.variantTitle && item.variantTitle !== "Default Title" && <small>{item.variantTitle}</small>}</span><em>Qty {item.quantity}</em>
     </li>)}</ul>
-    {claim.details && <p className="claim-details"><b>Your note:</b> {claim.details}</p>}
+    {claim.details && <p className="claim-details"><b>Your note:</b> <span translate="no">{claim.details}</span></p>}
     <div className="claim-facts">
       <div><ClipboardCheck size={15} /><span>Evidence</span><b data-testid={`text-return-evidence-${claim.id}`}>{claim.evidenceStatus === "received" ? "Received by us" : claim.evidenceStatus === "not_applicable" ? "Not required" : `Not yet received · due ${when(claim.evidenceDueAt)}`}</b></div>
-      <div><Truck size={15} /><span>Return courier</span><b>{claim.shipment ? `${claim.shipment.trackingStatus ?? claim.shipment.status}${claim.shipment.courierName ? ` · ${claim.shipment.courierName}` : ""}${claim.shipment.awbCode ? ` · AWB ${claim.shipment.awbCode}` : ""}` : "Not booked yet"}</b></div>
-      <div><Wallet size={15} /><span>Refund</span><b>{claim.refunds.length ? claim.refunds.map((r) => `${money(r.amount, r.currencyCode)} · ${r.status.toLowerCase().replace(/_/g, " ")}`).join("; ") : "No refund started"}</b></div>
+      <div><Truck size={15} /><span>Return courier</span><b>{claim.shipment ? <span translate="no">{`${claim.shipment.trackingStatus ?? claim.shipment.status}${claim.shipment.courierName ? ` · ${claim.shipment.courierName}` : ""}${claim.shipment.awbCode ? ` · AWB ${claim.shipment.awbCode}` : ""}`}</span> : "Not booked yet"}</b></div>
+      <div><Wallet size={15} /><span>Refund</span><b>{claim.refunds.length ? claim.refunds.map((r, index) => <span key={index}>{index ? "; " : ""}<span translate="no">{money(r.amount, r.currencyCode)}</span> · <span>{r.status.toLowerCase().replace(/_/g, " ")}</span></span>) : "No refund started"}</b></div>
     </div>
     {claim.shipment?.trackingUrl && <a className="orders-text-link" href={claim.shipment.trackingUrl} target="_blank" rel="noopener noreferrer">Track the return parcel</a>}
     {Boolean(claim.shipment?.events.length) && <details className="claim-timeline">
       <summary>Carrier progress</summary>
       <ol>{[...(claim.shipment?.events ?? [])].map((event, index) => <li key={`${event.occurredAt}-${index}`}>
         <time>{event.occurredAt ? when(event.occurredAt) : "Time not supplied by carrier"}</time>
-        <span>{event.status}: {event.description}{event.location ? ` · ${event.location}` : ""}</span>
+        <span translate="no">{event.status}: {event.description}{event.location ? ` · ${event.location}` : ""}</span>
       </li>)}</ol>
     </details>}
     {evidenceAwaiting && <div className="claim-whatsapp">
       <p>Send the full, unedited unboxing video and clear photos on WhatsApp. Our team confirms receipt by hand, so the status above will change only after we have checked them.</p>
-      <a className="btn" href={whatsappHref(claim)} target="_blank" rel="noopener noreferrer" data-testid={`link-return-whatsapp-${claim.id}`}><MessageCircle size={15} /> Send evidence on WhatsApp</a>
+      <a className="btn" href={whatsappHref(claim)} onClick={event => { event.currentTarget.href = whatsappHref(claim); }} target="_blank" rel="noopener noreferrer" data-testid={`link-return-whatsapp-${claim.id}`}><MessageCircle size={15} /> Send evidence on WhatsApp</a>
     </div>}
-    {claim.timeline.length > 0 && <details className="claim-timeline"><summary>Timeline ({claim.timeline.length})</summary>
-      <ol>{[...claim.timeline].reverse().map((e, i) => <li key={`${e.createdAt}-${i}`}><time>{when(e.createdAt)}</time><span>{e.message}</span></li>)}</ol>
+    {claim.timeline.length > 0 && <details className="claim-timeline"><summary><span>Timeline</span> ({claim.timeline.length})</summary>
+      <ol>{[...claim.timeline].reverse().map((e, i) => <li key={`${e.createdAt}-${i}`}><time>{when(e.createdAt)}</time><span translate={["reverse_tracking_update", "internal_note"].includes(e.action) ? "no" : undefined}>{e.message}</span></li>)}</ol>
     </details>}
   </article>;
 }
@@ -164,13 +165,13 @@ export function OrderReturns({ order, enabled, delivered }: { order: ShopifyOrde
       <span className="detail-icon"><PackageX size={19} /></span><div><span className="eyebrow">After delivery</span><h3 id="returns-title">Damage or defect claims</h3></div>
       {returnsQuery.isFetching && !returnsQuery.isLoading && <span className="tracking-live"><i /> Checking</span>}
     </div>
-    <p className="returns-policy">We accept claims only for items damaged in transit or defective on arrival, within {returnsQuery.data?.eligibility?.windowDays ?? 4} days of delivery. A continuous, unedited unboxing video is required. General returns and exchanges are not accepted.</p>
-    {returnsQuery.data?.eligibility && <p className="returns-policy">{returnsQuery.data.eligibility.message}{returnsQuery.data.eligibility.deadline ? ` Evidence deadline: ${when(returnsQuery.data.eligibility.deadline)}.` : ""}</p>}
+    <p className="returns-policy">{`We accept claims only for items damaged in transit or defective on arrival, within ${returnsQuery.data?.eligibility?.windowDays ?? 4} days of delivery. A continuous, unedited unboxing video is required. General returns and exchanges are not accepted.`}</p>
+    {returnsQuery.data?.eligibility && <p className="returns-policy"><span>{returnsQuery.data.eligibility.message}</span>{returnsQuery.data.eligibility.deadline && <> <span>{`Evidence deadline: ${when(returnsQuery.data.eligibility.deadline)}.`}</span></>}</p>}
 
     {created && <div className="returns-success" role="status" data-testid="status-return-created">
-      <b>Claim {created.requestCode} recorded.</b>
-      <p>Next, send your unboxing video and photos on WhatsApp quoting order {created.shopifyOrderName} and claim {created.requestCode}.</p>
-      <a className="btn" href={whatsappHref(created)} target="_blank" rel="noopener noreferrer" data-testid="link-created-whatsapp"><MessageCircle size={15} /> Open WhatsApp</a>
+      <b>{`Claim ${created.requestCode} recorded.`}</b>
+      <p>{`Next, send your unboxing video and photos on WhatsApp quoting order ${created.shopifyOrderName} and claim ${created.requestCode}.`}</p>
+      <a className="btn" href={whatsappHref(created)} onClick={event => { event.currentTarget.href = whatsappHref(created); }} target="_blank" rel="noopener noreferrer" data-testid="link-created-whatsapp"><MessageCircle size={15} /> Open WhatsApp</a>
     </div>}
 
     {returnsQuery.isLoading ? <div className="tracking-placeholder" data-testid="loading-returns"><i /><i /></div>
@@ -185,7 +186,7 @@ export function OrderReturns({ order, enabled, delivered }: { order: ShopifyOrde
           {order.lineItems.map((item) => {
             const remaining = remainingByLine.get(item.id) ?? 0;
             return <div className="returns-line" key={item.id}>
-            <label htmlFor={`rq-${item.id}`}><b>{item.title}</b>{item.variantTitle && item.variantTitle !== "Default Title" && <small>{item.variantTitle}</small>}</label>
+            <label htmlFor={`rq-${item.id}`} translate="no"><b>{item.title}</b>{item.variantTitle && item.variantTitle !== "Default Title" && <small>{item.variantTitle}</small>}</label>
             <select id={`rq-${item.id}`} value={qty[item.id] ?? 0} onChange={(e) => setQty((o) => ({ ...o, [item.id]: Number(e.target.value) }))} data-testid={`select-return-qty-${item.id}`}>
               {Array.from({ length: remaining + 1 }, (_, n) => <option key={n} value={n}>{n === 0 ? (remaining ? "Not affected" : "Already claimed") : `${n} of ${remaining}`}</option>)}
             </select>
@@ -195,7 +196,7 @@ export function OrderReturns({ order, enabled, delivered }: { order: ShopifyOrde
           {(["damaged_in_transit", "defective_on_arrival"] as const).map((r) => <label className="returns-radio" key={r}><input type="radio" name="reason" value={r} checked={reason === r} onChange={() => setReason(r)} data-testid={`radio-reason-${r}`} /><span>{REASON_LABEL[r]}</span></label>)}
         </fieldset>
         <label className="returns-text">Anything we should know? <small>Optional</small>
-          <textarea rows={3} maxLength={3000} value={details} onChange={(e) => setDetails(e.target.value)} data-testid="input-return-details" />
+          <textarea translate="no" rows={3} maxLength={3000} value={details} onChange={(e) => setDetails(e.target.value)} data-testid="input-return-details" />
         </label>
         {error && <p className="returns-error" role="alert" data-testid="text-return-error">{error}</p>}
         <div className="returns-actions">

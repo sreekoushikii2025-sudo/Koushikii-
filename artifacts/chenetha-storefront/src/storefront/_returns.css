@@ -19,7 +19,7 @@
 .claim-details { margin: 0; font-size: 14px; color: #4b3e37; }
 .claim-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .claim-facts > div { display: grid; gap: 2px; padding: 10px; background: #f7f1e6; border-radius: 6px; font-size: 13px; }
-.claim-facts span { color: #75675e; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; } .claim-facts svg { color: #b22222; }
+.claim-facts > div > span { color: #75675e; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; } .claim-facts svg { color: #b22222; }
 .claim-whatsapp { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px dashed #d8b9a0; border-radius: 8px; }
 .claim-whatsapp p { margin: 0; font-size: 14px; color: #4b3e37; }
 .claim-timeline summary { cursor: pointer; font-weight: 600; color: #9d1d22; font-size: 14px; }
@@ -44,3 +44,13 @@
 .returns-overview-list span:first-child { display: grid; gap: 2px; min-width: 0; }
 .returns-overview-list small { color: #75675e; overflow-wrap: anywhere; }
 @media (max-width: 767px) { .returns-overview-list a { grid-template-columns: 1fr auto; } .returns-overview-list a svg { display: none; } }
+.returns-panel, .claim-card, .returns-form fieldset { min-width: 0; }
+.claim-card, .returns-panel, .returns-overview { overflow-wrap: anywhere; }
+.returns-panel .btn { white-space: normal; text-align: center; max-width: 100%; }
+.claim-items li > span, .returns-line label { min-width: 0; }
+.returns-text textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+@media (max-width: 767px) {
+  .claim-pill { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+  .returns-overview-list a { grid-template-columns: minmax(0, 1fr); }
+  .returns-overview-list .claim-pill { justify-self: start; }
+}

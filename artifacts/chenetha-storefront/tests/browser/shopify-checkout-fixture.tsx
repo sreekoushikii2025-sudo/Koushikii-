@@ -16,6 +16,7 @@ import { Confirmation } from "../../src/storefront/Confirmation";
 import { CustomerCare } from "../../src/storefront/CustomerCare";
 import { StorefrontReturnSettingsForm } from "../../src/admin/StorefrontSettings";
 import { ShipmentTrackingProgress } from "../../src/storefront/ShipmentTrackingProgress";
+import { ReturnsFixture } from "./ReturnsFixture";
 import type { ShopifyOrderTrackingShipment } from "@workspace/api-client-react";
 import "../../src/index.css";
 import "../../src/storefront/_orders.css";
@@ -30,6 +31,7 @@ function Fixture() {
   const [location] = useLocation();
   const screen = new URLSearchParams(window.location.search).get("screen")
     ?? (location.toLowerCase() === "/cart" ? "cart" : null);
+  if (screen === "returns") return <ReturnsFixture />;
   if (screen === "return-settings") return <main className="merchant-app"><StorefrontReturnSettingsForm/></main>;
   if (screen === "customer-care") return <CustomerCare />;
   if (screen === "shipment-progress") {
