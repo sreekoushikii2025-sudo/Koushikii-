@@ -1,0 +1,231 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createServer } from "node:net";
+import { spawn } from "node:child_process";
+import { access } from "node:fs/promises";
+import { chromium } from "playwright-core";
+
+const packageDir = new URL("../../", import.meta.url).pathname;
+let server;
+let browser;
+let origin;
+
+async function findPort() {
+  const listener = createServer();
+  await new Promise((resolve, reject) => {
+    listener.once("error", reject);
+    listener.listen(0, "127.0.0.1", resolve);
+  });
+  const { port } = listener.address();
+  await new Promise((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  return port;
+}
+
+async function startVite() {
+  const port = await findPort();
+  origin = `http://127.0.0.1:${port}`;
+  server = spawn("pnpm", ["exec", "vite", "--config", "vite.config.ts", "--host", "127.0.0.1", "--strictPort"], {
+    cwd: packageDir,
+    env: { ...process.env, PORT: String(port), BASE_PATH: "/", NODE_ENV: "test" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "";
+  server.stdout.on("data", (chunk) => { output += chunk; });
+  server.stderr.on("data", (chunk) => { output += chunk; });
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    if (server.exitCode !== null) throw new Error(`Vite stopped before starting:\n${output}`);
+    try {
+      if ((await fetch(`${origin}/tests/browser/fixture.html`)).ok) return;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 125));
+  }
+  server.kill("SIGTERM");
+  throw new Error(`Vite did not become ready:\n${output}`);
+}
+
+before(async () => {
+  await startVite();
+  const executablePath = process.env.CHROMIUM_PATH || "/repl/tools/bin/chromium";
+  await access(executablePath);
+  browser = await chromium.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
+});
+
+after(async () => {
+  await browser?.close();
+  if (server && server.exitCode === null) {
+    server.kill("SIGTERM");
+    await new Promise((resolve) => {
+      const timeout = setTimeout(() => { server.kill("SIGKILL"); resolve(); }, 3000);
+      server.once("exit", () => { clearTimeout(timeout); resolve(); });
+    });
+  }
+});
+
+function category(id, name, parentId = null) {
+  return {
+    id,
+    name,
+    slug: name.toLowerCase().replaceAll(" ", "-"),
+    categoryType: "Fabric",
+    productField: "fabric",
+    parentId,
+    description: null,
+    imageUrl: null,
+    displayOrder: 0,
+    visible: true,
+    active: true,
+    legacyValues: [name],
+    archivedAt: null,
+    createdAt: "2026-12-05T00:00:00.000Z",
+    updatedAt: "2026-12-05T00:00:00.000Z",
+  };
+}
+
+test("archiving an unused leaf removes only that category from admin and shopper navigation", async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const categories = [
+    category("cotton-root", "Cotton"),
+    category("unused-cotton-leaf", "Unused Cotton", "cotton-root"),
+    category("handloom-cotton-sibling", "Handloom Cotton", "cotton-root"),
+  ];
+  const products = [{
+    id: "gid://shopify/Product/handloom-cotton-sibling",
+    title: "Handloom cotton saree",
+    fabric: "Handloom Cotton",
+    regionalHandloom: "",
+    craftTechnique: "",
+  }];
+  const categoriesBefore = structuredClone(categories);
+  const productsBefore = structuredClone(products);
+  const deleteRequests = [];
+  const productWriteRequests = [];
+  let adminCategoryReads = 0;
+  let publicCategoryReads = 0;
+
+  await context.route("**/api/shopify/admin/categories", async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.fulfill({ status: 405, body: "Unexpected category write." });
+      return;
+    }
+    adminCategoryReads += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ categories: categories.filter((entry) => !entry.archivedAt) }),
+    });
+  });
+  await context.route("**/api/shopify/admin/categories/**", async (route) => {
+    if (route.request().method() !== "DELETE") {
+      await route.fulfill({ status: 405, body: "Unexpected category mutation." });
+      return;
+    }
+    const categoryId = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1) || "");
+    deleteRequests.push(categoryId);
+    const target = categories.find((entry) => entry.id === categoryId && !entry.archivedAt);
+    if (!target) {
+      await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "Category not found." }) });
+      return;
+    }
+    const assigned = products.some((product) => product.fabric.toLowerCase() === target.name.toLowerCase());
+    if (assigned) {
+      await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "Category has assigned products." }) });
+      return;
+    }
+    target.active = false;
+    target.visible = false;
+    target.archivedAt = "2026-12-05T01:00:00.000Z";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ id: categoryId, archived: true }),
+    });
+  });
+  await context.route("**/api/shopify/admin/products", async (route) => {
+    if (route.request().method() !== "GET") {
+      productWriteRequests.push(route.request().method());
+      await route.fulfill({ status: 405, body: "Product assignments must not change." });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ currencyCode: "INR", products }),
+    });
+  });
+  await context.route("**/api/categories", async (route) => {
+    publicCategoryReads += 1;
+    const visibleCategories = categories.filter((entry) => entry.active && entry.visible && !entry.archivedAt);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ categories: visibleCategories }),
+    });
+  });
+  await context.route("**/api/shopify/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ currencyCode: "INR", products: [] }),
+  }));
+  await context.route("**/api/shopify/storefront/promotions", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ promotions: [] }),
+  }));
+
+  const admin = await context.newPage();
+  admin.on("pageerror", (error) => console.error("[category-admin-page-error]", error.message));
+  try {
+    await admin.goto(`${origin}/tests/browser/fixture.html?screen=category-admin`);
+    await admin.getByRole("heading", { name: "Category management" }).waitFor();
+    await admin.getByText("3 categories", { exact: true }).waitFor();
+    await admin.getByTestId("category-node-unused-cotton-leaf").waitFor();
+    assert.equal(await admin.getByTestId("category-node-handloom-cotton-sibling").locator(".category-count").textContent(), "0 subcategories · 1 products");
+
+    let confirmationShown = false;
+    admin.once("dialog", async (dialog) => {
+      confirmationShown = true;
+      assert.match(dialog.message(), /Archive “Unused Cotton”/);
+      await dialog.accept();
+    });
+    await admin.getByRole("button", { name: "Archive Unused Cotton" }).click();
+    await admin.getByText("Unused Cotton was archived.", { exact: false }).waitFor();
+    await admin.getByText("2 categories", { exact: true }).waitFor();
+    await admin.getByTestId("category-node-unused-cotton-leaf").waitFor({ state: "detached" });
+    assert.equal(confirmationShown, true);
+    assert.deepEqual(deleteRequests, ["unused-cotton-leaf"]);
+    assert.equal(await admin.getByTestId("category-node-cotton-root").locator(":scope > details > summary .category-count").textContent(), "1 subcategories · 1 products");
+    assert.equal(await admin.getByTestId("category-node-handloom-cotton-sibling").locator(".category-count").textContent(), "0 subcategories · 1 products");
+
+    await admin.reload();
+    await admin.getByRole("heading", { name: "Category management" }).waitFor();
+    await admin.getByText("2 categories", { exact: true }).waitFor();
+    assert.equal(await admin.getByTestId("category-node-unused-cotton-leaf").count(), 0);
+    assert.equal(await admin.getByTestId("category-node-handloom-cotton-sibling").count(), 1);
+
+    const navigation = await context.newPage();
+    navigation.on("pageerror", (error) => console.error("[category-navigation-page-error]", error.message));
+    await navigation.goto(`${origin}/tests/browser/fixture.html?screen=category-navigation`);
+    const openFabricMenu = async () => {
+      await navigation.locator(".collection-nav > summary").click();
+      await navigation.getByRole("button", { name: "Cotton", exact: true }).waitFor();
+      await navigation.getByRole("button", { name: "Cotton", exact: true }).click();
+    };
+    await openFabricMenu();
+    await navigation.getByRole("link", { name: "Handloom Cotton", exact: true }).waitFor();
+    assert.equal(await navigation.getByRole("link", { name: "Unused Cotton", exact: true }).count(), 0);
+
+    await navigation.reload();
+    await openFabricMenu();
+    await navigation.getByRole("link", { name: "Handloom Cotton", exact: true }).waitFor();
+    assert.equal(await navigation.getByRole("link", { name: "Unused Cotton", exact: true }).count(), 0);
+    assert.ok(adminCategoryReads >= 3, "the admin list should be fetched again after refresh");
+    assert.ok(publicCategoryReads >= 2, "the public menu should reload visible categories after refresh");
+    assert.deepEqual(categories.find((entry) => entry.id === "handloom-cotton-sibling"), categoriesBefore.find((entry) => entry.id === "handloom-cotton-sibling"));
+    assert.deepEqual(products, productsBefore, "the existing sibling product assignment must not change");
+    assert.deepEqual(productWriteRequests, [], "archiving a category must not write product assignments");
+    await navigation.close();
+  } finally {
+    await admin.close();
+    await context.close();
+  }
+});

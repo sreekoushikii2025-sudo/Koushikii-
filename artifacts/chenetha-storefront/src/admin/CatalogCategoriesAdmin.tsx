@@ -246,7 +246,7 @@ export function CatalogCategoriesAdmin() {
       const children = filtered.some((entry) => entry.parentId === category.id);
       const subcategoryCount = categories.filter((entry) => entry.parentId === category.id).length;
       const count = assignmentCount(category, categories, products);
-      return <div key={category.id} className="category-tree-node" style={{ "--category-depth": depth } as CSSProperties}>
+      return <div key={category.id} className="category-tree-node" data-testid={`category-node-${category.id}`} style={{ "--category-depth": depth } as CSSProperties}>
         <details open={depth === 0 || Boolean(search)}>
           <summary><ChevronDown size={15}/><span className="category-node-name">{category.name}</span><span className="category-type-pill">{category.categoryType}</span><span className="category-count">{subcategoryCount} subcategories · {count} products</span><span className={`category-status ${category.active ? "is-active" : "is-inactive"}`}>{category.active ? "Active" : "Inactive"} · {category.visible ? "Visible" : "Hidden"}</span><span className="category-node-actions">
             <button className="text-button" type="button" onClick={(event) => { event.preventDefault(); setEditor(category); }}>Edit</button>

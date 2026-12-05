@@ -9,6 +9,24 @@ import { Checkout } from "../../src/storefront/Checkout";
 import { ContentEditor } from "../../src/admin/ContentAdmin";
 import { PublishedHero } from "../../src/storefront/Home";
 import { OrdersPageContent } from "../../src/storefront/Orders";
+import { ClerkProvider } from "@clerk/react";
+import { Router as WouterRouter } from "wouter";
+import { CatalogCategoriesAdmin } from "../../src/admin/CatalogCategoriesAdmin";
+import { Header } from "../../src/storefront/_shared";
+import { ShopperPreferencesProvider } from "../../src/storefront/ShopperPreferences";
+
+const browserFixtureClerk = {
+  loaded: true,
+  status: "ready",
+  client: null,
+  session: null,
+  user: null,
+  organization: null,
+  addListener: () => () => {},
+  load: async () => {},
+  signOut: async () => {},
+  destroy: async () => {},
+};
 
 const orderSummary = (orderRef: string, name: string): ShopifyOrderSummary => ({
   orderRef,
@@ -186,6 +204,16 @@ function Fixture() {
   const params = new URLSearchParams(window.location.search);
   const editing = params.get("edit") === "1";
   const screen = params.get("screen");
+  if (screen === "category-admin") {
+    return <ClerkProvider Clerk={browserFixtureClerk as never} publishableKey="pk_test_dGVzdC5jbGVyay5hY2NvdW50cy5kZXYk">
+      <WouterRouter><CatalogCategoriesAdmin/></WouterRouter>
+    </ClerkProvider>;
+  }
+  if (screen === "category-navigation") {
+    return <ClerkProvider Clerk={browserFixtureClerk as never} publishableKey="pk_test_dGVzdC5jbGVyay5hY2NvdW50cy5kZXYk">
+      <WouterRouter><ShopperPreferencesProvider><div className="kq"><Header language="en" onLanguageChange={() => {}}/></div></ShopperPreferencesProvider></WouterRouter>
+    </ClerkProvider>;
+  }
   if (screen === "orders") return <OrdersFixture/>;
   if (screen === "hero-editor") return <HeroEditorFixture orientation={params.get("orientation") || "landscape"}/>;
   if (screen === "hero-preview") return <HeroPreviewFixture
