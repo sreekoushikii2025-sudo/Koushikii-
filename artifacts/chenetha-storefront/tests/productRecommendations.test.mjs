@@ -111,6 +111,27 @@ test("no matching products produces no recommendations and respects the requeste
   assert.equal(getShopifyProductRecommendations(current, sameTypeProducts, 2).length, 2);
 });
 
+test("managed parent categories relate products assigned to different child categories", () => {
+  const current = product("current", {
+    productType: "Saree",
+    attributes: { ...product("base").attributes, fabric: "Handloom Cotton" },
+  });
+  const candidate = product("candidate", {
+    productType: "Dupatta",
+    attributes: { ...product("base").attributes, fabric: "Mercerized Cotton" },
+  });
+  const categories = [
+    { id: "fabric", name: "Cotton", productField: "fabric", parentId: null, legacyValues: [] },
+    { id: "handloom", name: "Handloom Cotton", productField: "fabric", parentId: "fabric", legacyValues: [] },
+    { id: "mercerized", name: "Mercerized Cotton", productField: "fabric", parentId: "fabric", legacyValues: [] },
+  ];
+
+  assert.deepEqual(
+    getShopifyProductRecommendations(current, [candidate], 4, categories).map(({ id }) => id),
+    [candidate.id],
+  );
+});
+
 test("product summary is a short safe text excerpt and saree relevance uses product type", () => {
   assert.equal(
     getShopifyProductSummary("A handwoven cotton saree. A longer second sentence follows."),

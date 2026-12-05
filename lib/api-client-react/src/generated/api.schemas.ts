@@ -1632,6 +1632,145 @@ export interface SiteContentUploadResponse {
   assetUrl: string;
 }
 
+export type CatalogCategoryProductField = typeof CatalogCategoryProductField[keyof typeof CatalogCategoryProductField];
+
+
+export const CatalogCategoryProductField = {
+  fabric: 'fabric',
+  regionalHandloom: 'regionalHandloom',
+  craftTechnique: 'craftTechnique',
+} as const;
+
+export interface CatalogCategory {
+  id: string;
+  name: string;
+  slug: string;
+  categoryType: string;
+  productField: CatalogCategoryProductField;
+  /** @nullable */
+  parentId: string | null;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  imageUrl: string | null;
+  displayOrder: number;
+  visible: boolean;
+  active: boolean;
+  legacyValues: string[];
+  /** @nullable */
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CatalogCategoriesResponse {
+  categories: CatalogCategory[];
+}
+
+export type CatalogCategoryInputProductField = typeof CatalogCategoryInputProductField[keyof typeof CatalogCategoryInputProductField];
+
+
+export const CatalogCategoryInputProductField = {
+  fabric: 'fabric',
+  regionalHandloom: 'regionalHandloom',
+  craftTechnique: 'craftTechnique',
+} as const;
+
+export interface CatalogCategoryInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+     */
+  slug: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  categoryType: string;
+  productField: CatalogCategoryInputProductField;
+  /** @nullable */
+  parentId: string | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  description: string | null;
+  /** @nullable */
+  imageUrl: string | null;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  displayOrder: number;
+  visible: boolean;
+  active: boolean;
+}
+
+export type CatalogCategoryUpdateProductField = typeof CatalogCategoryUpdateProductField[keyof typeof CatalogCategoryUpdateProductField];
+
+
+export const CatalogCategoryUpdateProductField = {
+  fabric: 'fabric',
+  regionalHandloom: 'regionalHandloom',
+  craftTechnique: 'craftTechnique',
+} as const;
+
+export interface CatalogCategoryUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name?: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     * @pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$
+     */
+  slug?: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  categoryType?: string;
+  productField?: CatalogCategoryUpdateProductField;
+  /** @nullable */
+  parentId?: string | null;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  description?: string | null;
+  /** @nullable */
+  imageUrl?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  displayOrder?: number;
+  visible?: boolean;
+  active?: boolean;
+}
+
+export interface CatalogCategoryResponse {
+  category: CatalogCategory;
+}
+
+export interface CatalogCategoryDeleteResponse {
+  id: string;
+  archived: boolean;
+}
+
+export interface CatalogCategoriesImportResponse {
+  imported: number;
+  categories: CatalogCategory[];
+}
+
 export type GetShopifyOrdersParams = {
 /**
  * @maxLength 2048

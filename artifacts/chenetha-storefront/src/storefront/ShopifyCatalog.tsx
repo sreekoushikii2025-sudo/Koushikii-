@@ -9,6 +9,7 @@ import {
   type ShopifyCartAddInput,
   type ShopifyCartResponse,
   type ShopifyProduct,
+  useGetCatalogCategories,
   useGetStorefrontSettings,
   updateShopifyCartLines,
 } from "@workspace/api-client-react";
@@ -17,7 +18,8 @@ import { useShopperPreferences } from "./ShopperPreferences";
 import { customerFacingMessage } from "./customerFacingMessage";
 import type { CatalogFilters } from "./_shared/catalog-filter";
 import { normalizeRegion } from "./_shared/catalog-filter";
-import { getAvailableShopifyCollections, getShopifyAttribute, getShopifyAttributeValues, getShopifyTagValue, isCustomerNavigationValue, matchesShopifyNavigationSelection } from "./shopifyCatalogData";
+import { getAvailableShopifyCollections, getShopifyAttribute, getShopifyAttributeValues, getShopifyTagValue, isCustomerNavigationValue, matchesShopifyNavigationSelection, parseClassificationValues } from "./shopifyCatalogData";
+import { categoryHref, categoryPath } from "./catalogTaxonomy";
 import {
   getShopifyProductRecommendations,
   getShopifyProductSummary,
@@ -365,6 +367,8 @@ function ShopifyProductDetail({ product, catalogProducts }: {
   product: ShopifyProduct;
   catalogProducts: ShopifyProduct[];
 }) {
+  const categoryQuery = useGetCatalogCategories();
+  const categories = categoryQuery.data?.categories ?? [];
   const returnSettings = useGetStorefrontSettings();
   const cartMeta = useShopifyCartMeta();
   const currentCart = useShopifyCart(cartMeta?.id);
@@ -436,8 +440,8 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     : null;
   const price = variant ? formatShopifyMoney(variant.price, variant.currencyCode) : "";
   const recommendations = useMemo(
-    () => getShopifyProductRecommendations(product, catalogProducts),
-    [product, catalogProducts],
+    () => getShopifyProductRecommendations(product, catalogProducts, 4, categories),
+    [product, catalogProducts, categories],
   );
   const productSummary = getShopifyProductSummary(product.description) ||
     "More details about this piece will be added soon.";
@@ -477,6 +481,11 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     ["Region", clean(product.attributes?.region)],
     ["Colour", colourValues.join(", ")],
   ].filter(([, value]) => value);
+  const directlyAssignedCategories = categories.filter((category) =>
+    parseClassificationValues(product.attributes?.[category.productField]).some((value) =>
+      [category.name, ...category.legacyValues].some((accepted) => accepted.trim().toLowerCase() === value.trim().toLowerCase()),
+    ),
+  );
   const collection = product.collections?.find((item) => item.handle && item.handle !== "frontpage");
   const demo = isDemoProduct(product);
   const hasVariantChoice = product.variants.length > 1 ||
@@ -873,6 +882,10 @@ function ShopifyProductDetail({ product, catalogProducts }: {
                   : <dd>{value}</dd>}
               </div>)}
             </dl>}
+            {directlyAssignedCategories.length > 0 && <div className="shopify-category-links" aria-label="Product categories">
+              <span className="eyebrow">Browse this category</span>
+              <div>{directlyAssignedCategories.map((category) => <a key={category.id} href={categoryHref(category)}>{categoryPath(category, categories)} <ArrowRight size={13} aria-hidden="true"/></a>)}</div>
+            </div>}
             <span className="price shopify-detail-price">
               {demo ? "Demo price · " : ""}
               {price || "Price to be confirmed"}

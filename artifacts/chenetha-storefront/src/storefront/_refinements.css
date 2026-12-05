@@ -34,7 +34,7 @@
 .kq .head-actions .optional{display:inline-flex}
 .kq .mobile-menu{display:none}
 .kq .collection-nav>summary{display:flex;align-items:center;gap:5px;padding:12px 0}
-.kq .mega-menu{left:50%;transform:translateX(-50%);width:min(860px,calc(100vw - 48px));grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:28px;padding:26px;background:#fbf6ed}
+.kq .mega-menu{left:50%;transform:translateX(-50%);width:min(1040px,calc(100vw - 48px));grid-template-columns:minmax(0,1.2fr) minmax(0,.85fr) minmax(0,.85fr);gap:24px;padding:26px;background:#fbf6ed}
 .kq .mega-menu strong{font-size:24px}
 .kq .mega-menu a{font-size:12px}
 .kq .menu-dynamic-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px}
@@ -51,6 +51,26 @@
 .kq .mega-menu .menu-regional-heading a{color:var(--red);white-space:nowrap}
 .kq .mega-menu .menu-empty-state,.kq .mega-menu-state{margin:8px 0;color:var(--muted);font-size:11px;line-height:1.5}
 .kq .mega-menu-state{grid-column:1/-1;margin:0}
+.kq .category-breadcrumbs{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 16px;color:var(--muted);font-size:11px}
+.kq .category-breadcrumbs a{color:var(--red);text-decoration:none}
+.kq .category-breadcrumbs a:hover{text-decoration:underline}
+.kq .breadcrumb-segment{display:inline-flex;align-items:center;gap:7px}
+.kq .category-breadcrumbs strong{color:var(--ink);font-weight:600}
+.kq .category-unavailable{padding:10px 12px;border:1px solid #e7c6be;background:#fbede8;color:#913b34;font-size:12px}
+.kq .category-filter-count{float:right;margin-left:8px;color:var(--muted);font-size:10px}
+.kq .filter-option>span{min-width:0;flex:1}
+.kq .catalog-category-subnav{display:grid;gap:12px;margin:0 0 24px;padding:18px;border:1px solid var(--line);background:#fbf6ed}
+.kq .catalog-category-subnav h2{margin:4px 0 0;color:var(--ink);font:500 22px 'Cormorant Garamond',serif}
+.kq .catalog-category-subnav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.kq .catalog-category-subnav-card{display:grid;gap:6px;padding:8px;border:1px solid var(--line);background:#fffdf8;color:var(--ink);text-decoration:none}
+.kq .catalog-category-subnav-card img,.kq .catalog-category-subnav-pattern{width:100%;aspect-ratio:4/3;object-fit:cover;background:repeating-linear-gradient(90deg,#ede4d0 0 5px,#d4c29e 5px 7px)}
+.kq .catalog-category-subnav-card strong{font:500 16px 'Cormorant Garamond',serif}
+.kq .catalog-category-subnav-card>span:last-child{color:var(--muted);font-size:10px}
+.kq .catalog-category-subnav-card:hover{border-color:var(--red)}
+.kq .shopify-category-links{display:grid;gap:7px;margin:14px 0 3px;padding:12px 0;border-top:1px solid var(--line)}
+.kq .shopify-category-links>div{display:flex;flex-wrap:wrap;gap:7px}
+.kq .shopify-category-links a{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid var(--line);background:#fbf6ed;color:var(--red);font-size:11px;text-decoration:none}
+.kq .shopify-category-links a:hover{background:#f0e5d5}
 .kq .searchline input{width:100%;min-width:0}
 @media(max-width:1120px){
  .kq .headrow{position:relative;grid-template-columns:48px minmax(130px,1fr) auto;height:78px;gap:12px}

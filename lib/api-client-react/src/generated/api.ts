@@ -23,6 +23,12 @@ import type {
   ApiError,
   CashfreeWebhookAck,
   CashfreeWebhookInput,
+  CatalogCategoriesImportResponse,
+  CatalogCategoriesResponse,
+  CatalogCategoryDeleteResponse,
+  CatalogCategoryInput,
+  CatalogCategoryResponse,
+  CatalogCategoryUpdate,
   CreateReturnRefundBody,
   CreateReturnShipmentBody,
   DecideReturnBody,
@@ -195,6 +201,486 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getGetCatalogCategoriesUrl = () => {
+
+
+
+
+  return `/api/categories`
+}
+
+/**
+ * @summary List visible storefront categories
+ */
+export const getCatalogCategories = async ( options?: Parameters<typeof customFetch>[1]): Promise<CatalogCategoriesResponse> => {
+
+  return customFetch<CatalogCategoriesResponse>(getGetCatalogCategoriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCatalogCategoriesQueryKey = () => {
+    return [
+    `/api/categories`
+    ] as const;
+    }
+
+
+export const getGetCatalogCategoriesQueryOptions = <TData = Awaited<ReturnType<typeof getCatalogCategories>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCatalogCategories>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCatalogCategoriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCatalogCategories>>> = ({ signal }) => getCatalogCategories({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCatalogCategories>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCatalogCategoriesQueryResult = NonNullable<Awaited<ReturnType<typeof getCatalogCategories>>>
+export type GetCatalogCategoriesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List visible storefront categories
+ */
+
+export function useGetCatalogCategories<TData = Awaited<ReturnType<typeof getCatalogCategories>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCatalogCategories>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCatalogCategoriesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminCatalogCategoriesUrl = () => {
+
+
+
+
+  return `/api/shopify/admin/categories`
+}
+
+/**
+ * @summary List all categories for the merchant
+ */
+export const getAdminCatalogCategories = async ( options?: Parameters<typeof customFetch>[1]): Promise<CatalogCategoriesResponse> => {
+
+  return customFetch<CatalogCategoriesResponse>(getGetAdminCatalogCategoriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminCatalogCategoriesQueryKey = () => {
+    return [
+    `/api/shopify/admin/categories`
+    ] as const;
+    }
+
+
+export const getGetAdminCatalogCategoriesQueryOptions = <TData = Awaited<ReturnType<typeof getAdminCatalogCategories>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminCatalogCategories>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminCatalogCategoriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminCatalogCategories>>> = ({ signal }) => getAdminCatalogCategories({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminCatalogCategories>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminCatalogCategoriesQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminCatalogCategories>>>
+export type GetAdminCatalogCategoriesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List all categories for the merchant
+ */
+
+export function useGetAdminCatalogCategories<TData = Awaited<ReturnType<typeof getAdminCatalogCategories>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminCatalogCategories>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminCatalogCategoriesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCatalogCategoryUrl = () => {
+
+
+
+
+  return `/api/shopify/admin/categories`
+}
+
+/**
+ * @summary Create a category or subcategory
+ */
+export const createCatalogCategory = async (catalogCategoryInput: CatalogCategoryInput, options?: Parameters<typeof customFetch>[1]): Promise<CatalogCategoryResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CatalogCategoryResponse>(getCreateCatalogCategoryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(catalogCategoryInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCatalogCategoryMutationKey = () => ['createCatalogCategory'] as const;
+
+export const getCreateCatalogCategoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCatalogCategory>>, TError,CreateCatalogCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCatalogCategory>>, TError,CreateCatalogCategoryMutationVariables, TContext> => {
+
+const mutationKey = getCreateCatalogCategoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCatalogCategory>>, CreateCatalogCategoryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCatalogCategory(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCatalogCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof createCatalogCategory>>>
+    export type CreateCatalogCategoryMutationBody = BodyType<CatalogCategoryInput>
+    export type CreateCatalogCategoryMutationError = ErrorType<void>
+    export type CreateCatalogCategoryMutationVariables = {data: BodyType<CatalogCategoryInput>}
+
+    /**
+ * @summary Create a category or subcategory
+ */
+export const useCreateCatalogCategory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCatalogCategory>>, TError,CreateCatalogCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCatalogCategory>>,
+        TError,
+        CreateCatalogCategoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCatalogCategoryMutationOptions(options));
+    }
+
+export const getImportCatalogCategoriesUrl = () => {
+
+
+
+
+  return `/api/shopify/admin/categories/import`
+}
+
+/**
+ * Creates missing top-level category records from existing Shopify product metafields without changing product data.
+ * @summary Import existing Shopify product classifications
+ */
+export const importCatalogCategories = async ( options?: Parameters<typeof customFetch>[1]): Promise<CatalogCategoriesImportResponse> => {
+
+  return customFetch<CatalogCategoriesImportResponse>(getImportCatalogCategoriesUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getImportCatalogCategoriesMutationKey = () => ['importCatalogCategories'] as const;
+
+export const getImportCatalogCategoriesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCatalogCategories>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importCatalogCategories>>, TError,void, TContext> => {
+
+const mutationKey = getImportCatalogCategoriesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importCatalogCategories>>, void> = () => {
+
+
+          return  importCatalogCategories(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportCatalogCategoriesMutationResult = NonNullable<Awaited<ReturnType<typeof importCatalogCategories>>>
+
+    export type ImportCatalogCategoriesMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Import existing Shopify product classifications
+ */
+export const useImportCatalogCategories = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCatalogCategories>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importCatalogCategories>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getImportCatalogCategoriesMutationOptions(options));
+    }
+
+export const getUpdateCatalogCategoryUrl = (categoryId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/categories/${encodeURIComponent(String(categoryId))}`
+}
+
+/**
+ * @summary Update or reparent a category
+ */
+export const updateCatalogCategory = async (categoryId: string,
+    catalogCategoryUpdate: CatalogCategoryUpdate, options?: Parameters<typeof customFetch>[1]): Promise<CatalogCategoryResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CatalogCategoryResponse>(getUpdateCatalogCategoryUrl(categoryId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(catalogCategoryUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCatalogCategoryMutationKey = () => ['updateCatalogCategory'] as const;
+
+export const getUpdateCatalogCategoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCatalogCategory>>, TError,UpdateCatalogCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCatalogCategory>>, TError,UpdateCatalogCategoryMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCatalogCategoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCatalogCategory>>, UpdateCatalogCategoryMutationVariables> = (props) => {
+          const {categoryId,data} = props ?? {};
+
+          return  updateCatalogCategory(categoryId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCatalogCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof updateCatalogCategory>>>
+    export type UpdateCatalogCategoryMutationBody = BodyType<CatalogCategoryUpdate>
+    export type UpdateCatalogCategoryMutationError = ErrorType<void>
+    export type UpdateCatalogCategoryMutationVariables = {categoryId: string;data: BodyType<CatalogCategoryUpdate>}
+
+    /**
+ * @summary Update or reparent a category
+ */
+export const useUpdateCatalogCategory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCatalogCategory>>, TError,UpdateCatalogCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCatalogCategory>>,
+        TError,
+        UpdateCatalogCategoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCatalogCategoryMutationOptions(options));
+    }
+
+export const getDeleteCatalogCategoryUrl = (categoryId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/categories/${encodeURIComponent(String(categoryId))}`
+}
+
+/**
+ * @summary Archive an unused category
+ */
+export const deleteCatalogCategory = async (categoryId: string, options?: Parameters<typeof customFetch>[1]): Promise<CatalogCategoryDeleteResponse> => {
+
+  return customFetch<CatalogCategoryDeleteResponse>(getDeleteCatalogCategoryUrl(categoryId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCatalogCategoryMutationKey = () => ['deleteCatalogCategory'] as const;
+
+export const getDeleteCatalogCategoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogCategory>>, TError,DeleteCatalogCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogCategory>>, TError,DeleteCatalogCategoryMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCatalogCategoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCatalogCategory>>, DeleteCatalogCategoryMutationVariables> = (props) => {
+          const {categoryId} = props ?? {};
+
+          return  deleteCatalogCategory(categoryId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCatalogCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCatalogCategory>>>
+
+    export type DeleteCatalogCategoryMutationError = ErrorType<void>
+    export type DeleteCatalogCategoryMutationVariables = {categoryId: string}
+
+    /**
+ * @summary Archive an unused category
+ */
+export const useDeleteCatalogCategory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCatalogCategory>>, TError,DeleteCatalogCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCatalogCategory>>,
+        TError,
+        DeleteCatalogCategoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCatalogCategoryMutationOptions(options));
+    }
 
 export const getGetShopifyProductsUrl = () => {
 

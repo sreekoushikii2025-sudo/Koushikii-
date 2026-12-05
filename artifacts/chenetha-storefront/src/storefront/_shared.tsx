@@ -12,12 +12,12 @@ import "./_mobile.css";
 import "./StorefrontPromotions.css";
 import "./_footer.css";
 import { useLocation } from "wouter";
-import { getGetShopifyStorefrontPromotionsQueryKey, useGetShopifyStorefrontPromotions } from "@workspace/api-client-react";
+import { getGetShopifyStorefrontPromotionsQueryKey, useGetShopifyStorefrontPromotions, useGetCatalogCategories } from "@workspace/api-client-react";
 import { useShopifyCartMeta, useShopifyCart } from "./shopifyCartState";
 import { Show } from "@clerk/react";
 import { useShopperPreferences } from "./ShopperPreferences";
-import { getMegaMenuFabricOptions, getMegaMenuWeaveOptions, getRegionalHandloomOptionsForFabric } from "./shopifyCatalogData";
 import { useShopifyCatalog } from "./shopifyCatalogQuery";
+import { categoryHref, getCategoryChildren, getCategoryRoots } from "./catalogTaxonomy";
 export { cottonWeaves } from "./shopifyCatalogData";
 
 export const base="/";
@@ -71,16 +71,26 @@ function LanguageSelect({language,onChange}:{language:StoreLanguage;onChange:(la
  </label>
 }
 export function Header({language,onLanguageChange}:{language:StoreLanguage;onLanguageChange:(language:StoreLanguage)=>void}){
-  const [menu,setMenu]=useState(false),[search,setSearch]=useState(false),[selectedFabric,setSelectedFabric]=useState("");
+  const [menu,setMenu]=useState(false),[search,setSearch]=useState(false),[selectedCategoryId,setSelectedCategoryId]=useState("");
    const [copiedOfferCode,setCopiedOfferCode]=useState("");
   const [,setLocation]=useLocation();
  const cart=useStore("kq-cart"),wish=useStore("kq-wish");
   const catalog=useShopifyCatalog();
   const products=catalog.data?.products||[];
-   const fabricCategories=getMegaMenuFabricOptions(products);
-   const weavePrints=getMegaMenuWeaveOptions(products);
-   const activeFabric=fabricCategories.includes(selectedFabric)?selectedFabric:"";
-   const regionalHandlooms=activeFabric?getRegionalHandloomOptionsForFabric(products,activeFabric):[];
+   const categoriesQuery=useGetCatalogCategories();
+   const categories=categoriesQuery.data?.categories||[];
+   const fabricCategories=getCategoryRoots(categories,"fabric");
+   const activeCategory=fabricCategories.find(category=>category.id===selectedCategoryId);
+   const weaveCategories=getCategoryRoots(categories,"craftTechnique");
+   const regionalCategories=getCategoryRoots(categories,"regionalHandloom");
+   const renderMenuChildren=(parentId:string,depth=1):React.ReactNode=>getCategoryChildren(categories,parentId).map(category=><React.Fragment key={category.id}>
+     <a href={categoryHref(category)} style={{paddingLeft:depth*10}}>{category.name}</a>
+     {renderMenuChildren(category.id,depth+1)}
+   </React.Fragment>);
+   const renderAllMenuChildren=(parentId:string,depth=1):React.ReactNode=>getCategoryChildren(categories,parentId).map(category=><React.Fragment key={category.id}>
+     <a href={categoryHref(category)} style={{paddingLeft:depth*10}}>{category.name}</a>
+     {renderAllMenuChildren(category.id,depth+1)}
+   </React.Fragment>);
   const shopifyCart=useShopifyCartMeta();
   const currentCart=useShopifyCart(shopifyCart?.id);
    const promotions=useGetShopifyStorefrontPromotions({query:{queryKey:getGetShopifyStorefrontPromotionsQueryKey(),staleTime:60_000}});
@@ -106,31 +116,37 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
               <strong>Shop by Fabric</strong>
               {fabricCategories.length?
                 <div className="menu-dynamic-links menu-fabric-links" aria-label="Shop by Fabric">
-                  {fabricCategories.map(value=><button
-                    key={value}
+                   {fabricCategories.map(category=><button
+                     key={category.id}
                     type="button"
                     className="menu-fabric-trigger"
-                    aria-pressed={activeFabric===value}
-                    aria-expanded={activeFabric===value}
-                    aria-controls={activeFabric===value?"menu-regional-handlooms":undefined}
-                    onClick={()=>setSelectedFabric(current=>current===value?"":value)}
-                  >{value}<ChevronRight size={13} aria-hidden="true"/></button>)}
+                     aria-pressed={activeCategory?.id===category.id}
+                     aria-expanded={activeCategory?.id===category.id}
+                    aria-controls={activeCategory?.id===category.id?"menu-category-children":undefined}
+                    onClick={()=>setSelectedCategoryId(current=>current===category.id?"":category.id)}
+                   >{category.name}<ChevronRight size={13} aria-hidden="true"/></button>)}
                 </div>
-                : <p className="menu-empty-state">No fabric categories are available yet.</p>}
-              {activeFabric&&<div className="menu-regional-panel" id="menu-regional-handlooms" aria-live="polite">
-                <div className="menu-regional-heading"><span>Regional handlooms · {activeFabric}</span><a href={`${base}Collections?fabric=${encodeURIComponent(activeFabric)}`}>Shop all →</a></div>
-                {regionalHandlooms.length?
-                  <div className="menu-dynamic-links" aria-label={`Regional handlooms with ${activeFabric} products`}>
-                    {regionalHandlooms.map(value=><a key={value} href={`${base}Collections?fabric=${encodeURIComponent(activeFabric)}&regionalHandloom=${encodeURIComponent(value)}`}>{value}</a>)}
+                : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No fabric categories are available yet."}</p>}
+              {activeCategory&&<div className="menu-regional-panel" id="menu-category-children" aria-live="polite">
+                <div className="menu-regional-heading"><span>{activeCategory.name}</span><a href={categoryHref(activeCategory)}>Shop all →</a></div>
+                {getCategoryChildren(categories,activeCategory.id).length?
+                  <div className="menu-dynamic-links" aria-label={`${activeCategory.name} subcategories`}>
+                    {renderMenuChildren(activeCategory.id)}
                   </div>
-                  : <p className="menu-empty-state">No regional handlooms are assigned to published {activeFabric} products yet.</p>}
+                  : <p className="menu-empty-state">Explore the published pieces in {activeCategory.name}.</p>}
               </div>}
             </div>
             <div className="mega-menu-section">
               <strong>Weave / Print</strong>
-              {weavePrints.length?
-                <div className="menu-dynamic-links" aria-label="Weave / Print">{weavePrints.map(value=><a key={value} href={`${base}Collections?weave=${encodeURIComponent(value)}`}>{value}</a>)}</div>
-                : <p className="menu-empty-state">No weave or print categories are available yet.</p>}
+              {weaveCategories.length?
+                <div className="menu-dynamic-links" aria-label="Weave / Print">{weaveCategories.map(category=><React.Fragment key={category.id}><a href={categoryHref(category)}>{category.name}</a>{renderAllMenuChildren(category.id)}</React.Fragment>)}</div>
+                : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No weave or print categories are available yet."}</p>}
+            </div>
+            <div className="mega-menu-section">
+              <strong>Regional Handlooms</strong>
+              {regionalCategories.length?
+                <div className="menu-dynamic-links" aria-label="Regional Handlooms">{regionalCategories.map(category=><React.Fragment key={category.id}><a href={categoryHref(category)}>{category.name}</a>{renderAllMenuChildren(category.id)}</React.Fragment>)}</div>
+                : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No regional handlooms are available yet."}</p>}
             </div>
             {catalog.isLoading&&!catalog.data&&<p className="mega-menu-state" role="status">Loading published product categories…</p>}
             {catalog.isError&&!catalog.data&&<p className="mega-menu-state" role="status">Published product categories could not be loaded. Please try again shortly.</p>}

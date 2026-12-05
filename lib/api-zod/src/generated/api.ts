@@ -18,6 +18,201 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary List visible storefront categories
+ */
+export const GetCatalogCategoriesResponse = zod.object({
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "categoryType": zod.string(),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "parentId": zod.uuid().nullable(),
+  "description": zod.string().nullable(),
+  "imageUrl": zod.url().nullable(),
+  "displayOrder": zod.int(),
+  "visible": zod.boolean(),
+  "active": zod.boolean(),
+  "legacyValues": zod.array(zod.string()),
+  "archivedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary List all categories for the merchant
+ */
+export const GetAdminCatalogCategoriesResponse = zod.object({
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "categoryType": zod.string(),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "parentId": zod.uuid().nullable(),
+  "description": zod.string().nullable(),
+  "imageUrl": zod.url().nullable(),
+  "displayOrder": zod.int(),
+  "visible": zod.boolean(),
+  "active": zod.boolean(),
+  "legacyValues": zod.array(zod.string()),
+  "archivedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Create a category or subcategory
+ */
+export const createCatalogCategoryBodyNameMax = 100;
+
+export const createCatalogCategoryBodySlugMax = 120;
+
+
+export const createCatalogCategoryBodySlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+export const createCatalogCategoryBodyCategoryTypeMax = 100;
+
+export const createCatalogCategoryBodyDescriptionMax = 1000;
+
+export const createCatalogCategoryBodyDisplayOrderMin = 0;
+export const createCatalogCategoryBodyDisplayOrderMax = 10000;
+
+
+
+export const CreateCatalogCategoryBody = zod.object({
+  "name": zod.string().min(1).max(createCatalogCategoryBodyNameMax),
+  "slug": zod.string().min(1).max(createCatalogCategoryBodySlugMax).regex(createCatalogCategoryBodySlugRegExp),
+  "categoryType": zod.string().min(1).max(createCatalogCategoryBodyCategoryTypeMax),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "parentId": zod.uuid().nullable(),
+  "description": zod.string().max(createCatalogCategoryBodyDescriptionMax).nullable(),
+  "imageUrl": zod.url().nullable(),
+  "displayOrder": zod.int().min(createCatalogCategoryBodyDisplayOrderMin).max(createCatalogCategoryBodyDisplayOrderMax),
+  "visible": zod.boolean(),
+  "active": zod.boolean()
+})
+
+export const CreateCatalogCategoryResponse = zod.object({
+  "category": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "categoryType": zod.string(),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "parentId": zod.uuid().nullable(),
+  "description": zod.string().nullable(),
+  "imageUrl": zod.url().nullable(),
+  "displayOrder": zod.int(),
+  "visible": zod.boolean(),
+  "active": zod.boolean(),
+  "legacyValues": zod.array(zod.string()),
+  "archivedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+})
+
+
+/**
+ * Creates missing top-level category records from existing Shopify product metafields without changing product data.
+ * @summary Import existing Shopify product classifications
+ */
+export const ImportCatalogCategoriesResponse = zod.object({
+  "imported": zod.int(),
+  "categories": zod.array(zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "categoryType": zod.string(),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "parentId": zod.uuid().nullable(),
+  "description": zod.string().nullable(),
+  "imageUrl": zod.url().nullable(),
+  "displayOrder": zod.int(),
+  "visible": zod.boolean(),
+  "active": zod.boolean(),
+  "legacyValues": zod.array(zod.string()),
+  "archivedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Update or reparent a category
+ */
+export const UpdateCatalogCategoryParams = zod.object({
+  "categoryId": zod.uuid()
+})
+
+export const updateCatalogCategoryBodyNameMax = 100;
+
+export const updateCatalogCategoryBodySlugMax = 120;
+
+
+export const updateCatalogCategoryBodySlugRegExp = new RegExp('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+export const updateCatalogCategoryBodyCategoryTypeMax = 100;
+
+export const updateCatalogCategoryBodyDescriptionMax = 1000;
+
+export const updateCatalogCategoryBodyDisplayOrderMin = 0;
+export const updateCatalogCategoryBodyDisplayOrderMax = 10000;
+
+
+
+export const UpdateCatalogCategoryBody = zod.object({
+  "name": zod.string().min(1).max(updateCatalogCategoryBodyNameMax).optional(),
+  "slug": zod.string().min(1).max(updateCatalogCategoryBodySlugMax).regex(updateCatalogCategoryBodySlugRegExp).optional(),
+  "categoryType": zod.string().min(1).max(updateCatalogCategoryBodyCategoryTypeMax).optional(),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']).optional(),
+  "parentId": zod.uuid().nullish(),
+  "description": zod.string().max(updateCatalogCategoryBodyDescriptionMax).nullish(),
+  "imageUrl": zod.url().nullish(),
+  "displayOrder": zod.int().min(updateCatalogCategoryBodyDisplayOrderMin).max(updateCatalogCategoryBodyDisplayOrderMax).optional(),
+  "visible": zod.boolean().optional(),
+  "active": zod.boolean().optional()
+})
+
+export const UpdateCatalogCategoryResponse = zod.object({
+  "category": zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "categoryType": zod.string(),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "parentId": zod.uuid().nullable(),
+  "description": zod.string().nullable(),
+  "imageUrl": zod.url().nullable(),
+  "displayOrder": zod.int(),
+  "visible": zod.boolean(),
+  "active": zod.boolean(),
+  "legacyValues": zod.array(zod.string()),
+  "archivedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+})
+
+
+/**
+ * @summary Archive an unused category
+ */
+export const DeleteCatalogCategoryParams = zod.object({
+  "categoryId": zod.uuid()
+})
+
+export const DeleteCatalogCategoryResponse = zod.object({
+  "id": zod.uuid(),
+  "archived": zod.boolean()
+})
+
+
+/**
  * Returns published Shopify products classified as sarees.
  * @summary Get published sarees from Shopify
  */

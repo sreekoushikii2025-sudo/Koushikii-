@@ -1,5 +1,6 @@
-import type { ShopifyProduct } from "@workspace/api-client-react";
+import type { CatalogCategory, ShopifyProduct } from "@workspace/api-client-react";
 import { getShopifyAttributeValues } from "./shopifyCatalogData.ts";
+import { productMatchesCategory } from "./catalogTaxonomy.ts";
 
 const MATCH_TIERS = {
   regionalHandloom: 5,
@@ -17,6 +18,14 @@ function normalized(value: string) {
 function sharedValues(left: string[], right: string[]) {
   const rightValues = new Set(right.map(normalized).filter(Boolean));
   return left.map(normalized).filter((value) => value && rightValues.has(value));
+}
+
+function sharedManagedCategoryCount(left: ShopifyProduct, right: ShopifyProduct, categories: CatalogCategory[], field: CatalogCategory["productField"]) {
+  return categories.filter((category) =>
+    category.productField === field &&
+    productMatchesCategory(left, category, categories) &&
+    productMatchesCategory(right, category, categories),
+  ).length;
 }
 
 function hasPurchasableVariant(product: ShopifyProduct) {
@@ -38,6 +47,7 @@ export function getShopifyProductRecommendations(
   product: ShopifyProduct,
   products: ShopifyProduct[],
   limit = 4,
+  categories: CatalogCategory[] = [],
 ): ShopifyProduct[] {
   const currentCollections = (product.collections ?? []).map((collection) =>
     collection.handle || collection.title,
@@ -69,14 +79,17 @@ export function getShopifyProductRecommendations(
       getShopifyAttributeValues(product, "regionalHandloom"),
       getShopifyAttributeValues(candidate, "regionalHandloom"),
     );
+    const sameRegionalHierarchy = sharedManagedCategoryCount(product, candidate, categories, "regionalHandloom");
     const sameWeave = sharedValues(
       getShopifyAttributeValues(product, "weave"),
       getShopifyAttributeValues(candidate, "weave"),
     );
+    const sameWeaveHierarchy = sharedManagedCategoryCount(product, candidate, categories, "craftTechnique");
     const sameFabric = sharedValues(
       getShopifyAttributeValues(product, "fabric"),
       getShopifyAttributeValues(candidate, "fabric"),
     );
+    const sameFabricHierarchy = sharedManagedCategoryCount(product, candidate, categories, "fabric");
     const sameRegion = sharedValues(
       getShopifyAttributeValues(product, "region"),
       getShopifyAttributeValues(candidate, "region"),
@@ -87,11 +100,11 @@ export function getShopifyProductRecommendations(
       (candidate.collections ?? []).map((collection) => collection.handle || collection.title),
     );
 
-    const tier = sameRegionalHandloom.length
+    const tier = sameRegionalHandloom.length || sameRegionalHierarchy
       ? MATCH_TIERS.regionalHandloom
-      : sameWeave.length
+      : sameWeave.length || sameWeaveHierarchy
         ? MATCH_TIERS.weave
-        : sameFabric.length
+        : sameFabric.length || sameFabricHierarchy
           ? MATCH_TIERS.fabric
           : sameRegion.length
             ? MATCH_TIERS.region
@@ -103,11 +116,11 @@ export function getShopifyProductRecommendations(
     if (!tier) return;
 
     const matchCount = tier === MATCH_TIERS.regionalHandloom
-      ? sameRegionalHandloom.length
+      ? sameRegionalHandloom.length || sameRegionalHierarchy
       : tier === MATCH_TIERS.weave
-        ? sameWeave.length
+        ? sameWeave.length || sameWeaveHierarchy
         : tier === MATCH_TIERS.fabric
-          ? sameFabric.length
+          ? sameFabric.length || sameFabricHierarchy
             : tier === MATCH_TIERS.region
               ? sameRegion.length
           : tier === MATCH_TIERS.collection

@@ -30,6 +30,139 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /categories:
+    get:
+      operationId: getCatalogCategories
+      tags: [shopify]
+      summary: List visible storefront categories
+      responses:
+        "200":
+          description: Active and visible category hierarchy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategoriesResponse"
+  /shopify/admin/categories:
+    get:
+      operationId: getAdminCatalogCategories
+      tags: [ShopifyAdmin]
+      summary: List all categories for the merchant
+      responses:
+        "200":
+          description: Full category hierarchy including hidden and inactive categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategoriesResponse"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Store owner access required
+    post:
+      operationId: createCatalogCategory
+      tags: [ShopifyAdmin]
+      summary: Create a category or subcategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogCategoryInput"
+      responses:
+        "201":
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategoryResponse"
+        "400":
+          description: Invalid category or parent relationship
+        "409":
+          description: Duplicate category name or slug
+        "401":
+          description: Sign-in required
+        "403":
+          description: Store owner access required
+  /shopify/admin/categories/import:
+    post:
+      operationId: importCatalogCategories
+      tags: [ShopifyAdmin]
+      summary: Import existing Shopify product classifications
+      description: Creates missing top-level category records from existing Shopify product metafields without changing product data.
+      responses:
+        "200":
+          description: Existing category values imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategoriesImportResponse"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Store owner access required
+        "502":
+          description: Shopify classifications could not be loaded
+  /shopify/admin/categories/{categoryId}:
+    patch:
+      operationId: updateCatalogCategory
+      tags: [ShopifyAdmin]
+      summary: Update or reparent a category
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogCategoryUpdate"
+      responses:
+        "200":
+          description: Updated category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategoryResponse"
+        "400":
+          description: Invalid category or parent relationship
+        "404":
+          description: Category not found
+        "409":
+          description: Duplicate category name or slug
+        "401":
+          description: Sign-in required
+        "403":
+          description: Store owner access required
+    delete:
+      operationId: deleteCatalogCategory
+      tags: [ShopifyAdmin]
+      summary: Archive an unused category
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Category archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCategoryDeleteResponse"
+        "404":
+          description: Category not found
+        "409":
+          description: Category still has products or subcategories
+        "401":
+          description: Sign-in required
+        "403":
+          description: Store owner access required
   /shopify/products:
     get:
       operationId: getShopifyProducts
@@ -4255,4 +4388,84 @@ components:
         assetUrl:
           type: string
       required: [uploadUrl, objectPath, assetUrl]
+    CatalogCategory:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        categoryType: { type: string }
+        productField:
+          type: string
+          enum: [fabric, regionalHandloom, craftTechnique]
+        parentId: { type: ["string", "null"], format: uuid }
+        description: { type: ["string", "null"] }
+        imageUrl: { type: ["string", "null"], format: uri }
+        displayOrder: { type: integer }
+        visible: { type: boolean }
+        active: { type: boolean }
+        legacyValues:
+          type: array
+          items: { type: string }
+        archivedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, name, slug, categoryType, productField, parentId, description, imageUrl, displayOrder, visible, active, legacyValues, archivedAt, createdAt, updatedAt]
+    CatalogCategoriesResponse:
+      type: object
+      properties:
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogCategory" }
+      required: [categories]
+    CatalogCategoryInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        slug: { type: string, minLength: 1, maxLength: 120, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+        categoryType: { type: string, minLength: 1, maxLength: 100 }
+        productField:
+          type: string
+          enum: [fabric, regionalHandloom, craftTechnique]
+        parentId: { type: ["string", "null"], format: uuid }
+        description: { type: ["string", "null"], maxLength: 1000 }
+        imageUrl: { type: ["string", "null"], format: uri }
+        displayOrder: { type: integer, minimum: 0, maximum: 10000 }
+        visible: { type: boolean }
+        active: { type: boolean }
+      required: [name, slug, categoryType, productField, parentId, description, imageUrl, displayOrder, visible, active]
+    CatalogCategoryUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        slug: { type: string, minLength: 1, maxLength: 120, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+        categoryType: { type: string, minLength: 1, maxLength: 100 }
+        productField:
+          type: string
+          enum: [fabric, regionalHandloom, craftTechnique]
+        parentId: { type: ["string", "null"], format: uuid }
+        description: { type: ["string", "null"], maxLength: 1000 }
+        imageUrl: { type: ["string", "null"], format: uri }
+        displayOrder: { type: integer, minimum: 0, maximum: 10000 }
+        visible: { type: boolean }
+        active: { type: boolean }
+    CatalogCategoryResponse:
+      type: object
+      properties:
+        category: { $ref: "#/components/schemas/CatalogCategory" }
+      required: [category]
+    CatalogCategoryDeleteResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        archived: { type: boolean }
+      required: [id, archived]
+    CatalogCategoriesImportResponse:
+      type: object
+      properties:
+        imported: { type: integer }
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogCategory" }
+      required: [imported, categories]
 

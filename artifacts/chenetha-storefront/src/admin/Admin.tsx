@@ -5,6 +5,7 @@ import {
   getGetShopifyAdminProductsQueryKey,
   getGetShopifyAdminCollectionsQueryKey,
   getGetShopifyAdminProductQueryKey,
+  useGetAdminCatalogCategories,
   getGetShopifyAdminInventoryQueryKey,
   getGetShopifyProductsQueryKey,
   getGetShopifyAdminDiscountsQueryKey,
@@ -26,10 +27,11 @@ import {
   type ShopifyAdminInventoryVariant,
   type ShopifyAdminDiscount,
   type ShopifyProductDetails,
+  type CatalogCategory,
 } from "@workspace/api-client-react";
 import { useClerk } from "@clerk/react";
 import {
-  ArrowDownRight, ArrowRight, BadgePercent, Box, Check, CircleAlert, Images,
+  ArrowDownRight, ArrowRight, BadgePercent, Box, Check, CircleAlert, Images, ListTree,
   Clock3, ExternalLink, Layers3, LoaderCircle, MapPin, PackagePlus, Plus, RefreshCw,
   Search, Settings, Tag, X, PackageX,
 } from "lucide-react";
@@ -124,6 +126,9 @@ export function AdminLayout({ children, title, eyebrow, action }: { children: Re
         </Link>
         <Link href="/admin/products" className={location === "/admin/products" ? "nav-item active" : "nav-item"} data-testid="link-admin-products">
           <Box size={18}/><span>Products</span>
+        </Link>
+        <Link href="/admin/categories" className={location === "/admin/categories" ? "nav-item active" : "nav-item"} data-testid="link-admin-categories">
+          <ListTree size={18}/><span>Category Management</span>
         </Link>
         <Link href="/admin/discounts" className={location === "/admin/discounts" ? "nav-item active" : "nav-item"} data-testid="link-admin-discounts">
           <BadgePercent size={18}/><span>Discounts</span>
@@ -315,12 +320,78 @@ function ClassificationField({
   </div>;
 }
 
-function ProductModal({ initial, onClose, onSave, busy, error, allowVariantEdits, currencyCode, existingImage, productId, collections, collectionsLoading, collectionsError, classificationSuggestions, productTypeSuggestions }: {
+function TaxonomyAssignmentField({ label, field, values, categories, loading, onChange }: {
+  label: string;
+  field: CatalogCategory["productField"];
+  values: string[];
+  categories: CatalogCategory[];
+  loading: boolean;
+  onChange: (values: string[]) => void;
+}) {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const hasActiveAncestry = (category: CatalogCategory) => {
+    let current: CatalogCategory | undefined = category;
+    while (current) {
+      if (!current.active) return false;
+      current = current.parentId ? byId.get(current.parentId) : undefined;
+    }
+    return true;
+  };
+  const available = categories.filter((category) => category.productField === field && hasActiveAncestry(category));
+  const pathFor = (category: CatalogCategory): string => {
+    const parent = category.parentId ? byId.get(category.parentId) : undefined;
+    return parent ? `${pathFor(parent)} / ${category.name}` : category.name;
+  };
+  const [selectedPath, setSelectedPath] = useState<string[]>([]);
+  const levels: Array<{ depth: number; value: string; options: CatalogCategory[] }> = [];
+  let options = available.filter((category) => category.parentId === null);
+  for (let depth = 0; depth <= selectedPath.length; depth++) {
+    const value = selectedPath[depth] ?? "";
+    levels.push({ depth, value, options });
+    if (!value) break;
+    const selected = options.find((category) => category.id === value);
+    if (!selected) break;
+    options = available.filter((category) => category.parentId === selected.id)
+      .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
+    if (!options.length) break;
+  }
+  const chosen = selectedPath.length ? available.find((category) => category.id === selectedPath.at(-1)) : undefined;
+  const assignedCategory = (value: string) => categories.find((category) =>
+    category.productField === field && [category.name, ...category.legacyValues]
+      .some((accepted) => accepted.trim().toLowerCase() === value.trim().toLowerCase()),
+  );
+  const add = () => {
+    if (!chosen || values.some((value) => [chosen.name, ...chosen.legacyValues]
+      .some((accepted) => accepted.trim().toLowerCase() === value.trim().toLowerCase()))) return;
+    onChange([...new Set([...values, chosen.name])]);
+    setSelectedPath([]);
+  };
+  return <div className="classification-field">
+    <label htmlFor={`taxonomy-select-${field}`}>{label}</label>
+    {levels.map((level, index) => <div className="classification-entry" key={`${field}-${level.depth}`}>
+      <select id={index === 0 ? `taxonomy-select-${field}` : undefined} value={level.value}
+        onChange={(event) => setSelectedPath((current) => [...current.slice(0, level.depth), event.target.value].filter(Boolean))}
+        aria-label={level.depth === 0 ? `${label} parent category` : `${label} subcategory level ${level.depth}`}>
+        <option value="">{loading ? "Loading categories…" : level.depth === 0 ? "Choose a parent category" : `Choose subcategory level ${level.depth}`}</option>
+        {level.options.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+      </select>
+      {index === levels.length - 1 && <button type="button" className="button button-quiet" onClick={add} disabled={!chosen} aria-label={`Add ${label} category`}><Plus size={15}/></button>}
+    </div>)}
+    {available.length === 0 && !loading && <p className="field-note">Add categories first in Category Management.</p>}
+    {values.length > 0 && <div className="classification-values" aria-label={`Selected ${label} values`}>
+      {values.map((value) => <span className="classification-chip" key={value}>{assignedCategory(value) ? pathFor(assignedCategory(value)!) : value}<button type="button" aria-label={`Remove ${value} from ${label}`} onClick={() => onChange(values.filter((item) => item !== value))}><X size={13}/></button></span>)}
+    </div>}
+  </div>;
+}
+
+function ProductModal({ initial, onClose, onSave, busy, error, allowVariantEdits, currencyCode, existingImage, productId, collections, collectionsLoading, collectionsError, classificationSuggestions, productTypeSuggestions, taxonomy, taxonomyLoading }: {
   initial: ProductDraft; onClose: () => void; onSave: (draft: ProductDraft) => void; busy: boolean; error?: string;
   allowVariantEdits: boolean; currencyCode?: string; existingImage?: string | null; productId?: string;
   collections: ShopifyAdminCollection[]; collectionsLoading: boolean; collectionsError?: string;
   classificationSuggestions: Record<"fabric" | "regionalHandloom" | "craftTechnique" | "region" | "colour", string[]>;
   productTypeSuggestions: string[];
+  taxonomy: CatalogCategory[];
+  taxonomyLoading: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
   const [uploading, setUploading] = useState(false);
@@ -354,13 +425,13 @@ function ProductModal({ initial, onClose, onSave, busy, error, allowVariantEdits
          <label>Search tags <span className="label-hint">Use “new arrival” for New Arrivals. Tag premium items “premium” (or assign them to the Premium Collection). A premium item’s Shopify collection and Regional Handloom / Tradition categories appear in the green panel.</span><input value={draft.tags} onChange={(e) => change("tags", e.target.value)} placeholder="new arrival, premium, handwoven" data-testid="input-product-tags"/></label>
          <fieldset className="admin-product-attributes">
             <legend>Website categories &amp; filters</legend>
-            <p className="field-note">Fabric creates a separate “Shop by Fabric” tile. Weave / Print Technique feeds “Shop by Weave.” Regional tradition, origin and colour help shoppers filter products. Add a value with +, then save.</p>
+            <p className="field-note">Select managed categories. Existing assignments remain until removed; create or organize categories in Category Management.</p>
            <div className="form-row">
-             <ClassificationField label="Fabric" field="fabric" values={draft.fabric} suggestions={classificationSuggestions.fabric} onChange={(values) => change("fabric", values)} placeholder="Search or add a fabric"/>
-             <ClassificationField label="Regional Handloom / Tradition" field="regional-handloom" values={draft.regionalHandloom} suggestions={classificationSuggestions.regionalHandloom} onChange={(values) => change("regionalHandloom", values)} placeholder="Search or add a tradition"/>
+             <TaxonomyAssignmentField label="Fabric" field="fabric" values={draft.fabric} categories={taxonomy} loading={taxonomyLoading} onChange={(values) => change("fabric", values)}/>
+             <TaxonomyAssignmentField label="Regional Handloom / Tradition" field="regionalHandloom" values={draft.regionalHandloom} categories={taxonomy} loading={taxonomyLoading} onChange={(values) => change("regionalHandloom", values)}/>
            </div>
            <div className="form-row">
-             <ClassificationField label="Weave / Print Technique" field="craft-technique" values={draft.craftTechnique} suggestions={classificationSuggestions.craftTechnique} onChange={(values) => change("craftTechnique", values)} placeholder="Search or add a technique"/>
+             <TaxonomyAssignmentField label="Weave / Print Technique" field="craftTechnique" values={draft.craftTechnique} categories={taxonomy} loading={taxonomyLoading} onChange={(values) => change("craftTechnique", values)}/>
              <ClassificationField label="Region of Origin" field="region" values={draft.region} suggestions={classificationSuggestions.region} onChange={(values) => change("region", values)} placeholder="Search or add an origin"/>
            </div>
            <ClassificationField label="Colour" field="colour" values={draft.colour} suggestions={classificationSuggestions.colour} onChange={(values) => change("colour", values)} placeholder="Search or add a colour"/>
@@ -417,6 +488,7 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
   const waitForFirstProductLoad = useRef(Boolean(product && productDetails.isFetching));
   if (waitForFirstProductLoad.current && !productDetails.isFetching) waitForFirstProductLoad.current = false;
   const collectionsQuery = useGetShopifyAdminCollections();
+  const categoriesQuery = useGetAdminCatalogCategories();
   const detailedProduct = productDetails.data?.product ?? product;
   const [error, setError] = useState("");
   const draft: ProductDraft = detailedProduct ? {
@@ -494,7 +566,7 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
   };
   if (product && (productDetails.isLoading || (waitForFirstProductLoad.current && productDetails.isFetching))) return <LoadingPanel/>;
   if (product && productDetails.isError) return <ErrorPanel message={readableError(productDetails.error,"This product could not be loaded.")} retry={()=>{void productDetails.refetch();}}/>;
-  return <ProductModal key={product?.id ?? "new"} initial={draft} onClose={onClose} onSave={save} busy={busy} error={error} allowVariantEdits={!product} currencyCode={currencyCode} existingImage={detailedProduct?.imageUrl} productId={product?.id} collections={collectionsQuery.data?.collections||[]} collectionsLoading={collectionsQuery.isLoading} collectionsError={collectionsQuery.isError?readableError(collectionsQuery.error,""):undefined} classificationSuggestions={classificationSuggestions} productTypeSuggestions={productTypeSuggestions}/>;
+  return <ProductModal key={product?.id ?? "new"} initial={draft} onClose={onClose} onSave={save} busy={busy} error={error} allowVariantEdits={!product} currencyCode={currencyCode} existingImage={detailedProduct?.imageUrl} productId={product?.id} collections={collectionsQuery.data?.collections||[]} collectionsLoading={collectionsQuery.isLoading} collectionsError={collectionsQuery.isError?readableError(collectionsQuery.error,""):undefined} classificationSuggestions={classificationSuggestions} productTypeSuggestions={productTypeSuggestions} taxonomy={categoriesQuery.data?.categories ?? []} taxonomyLoading={categoriesQuery.isLoading}/>;
 }
 
 export function AdminDashboard() {

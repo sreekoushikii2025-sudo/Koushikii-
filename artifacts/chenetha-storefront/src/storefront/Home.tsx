@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
 import { Shell, base } from "./_shared";
 import { getAvailableShopifyCollections, getPremiumCollections, getShopifyAttribute, isNewArrival, ShopifyProductCard, useShopifyCatalog } from "./ShopifyCatalog";
-import { getCustomerNavigationValues, getFabricCategoryOptions, getMegaMenuWeaveOptions, getShopifyAttributeValues, getShopifyRegionalHandloomCategories } from "./shopifyCatalogData";
+import { getShopifyAttributeValues } from "./shopifyCatalogData";
 import { stateNames, statePaths, stateWeaves } from "./_reference";
-import { useGetSiteContent, getGetSiteContentQueryKey, type SiteContentItem } from "@workspace/api-client-react";
-import type { ShopifyProduct } from "@workspace/api-client-react";
+import { useGetSiteContent, getGetSiteContentQueryKey, useGetCatalogCategories, type SiteContentItem } from "@workspace/api-client-react";
+import type { CatalogCategory, ShopifyProduct } from "@workspace/api-client-react";
+import { categoryHref, getCategoryChildren, getCategoryRoots } from "./catalogTaxonomy";
 import { normalizeRegion } from "./_shared/catalog-filter";
 import "./HomeMakingJourney.css";
 import "./Home.css";
@@ -349,6 +350,8 @@ export function Reviews({items}:{items:SiteContentItem[]}){
 export function Home(){
  const siteContent=useGetSiteContent({query:{queryKey:getGetSiteContentQueryKey(),staleTime:60_000}});
   const storefrontCatalog=useShopifyCatalog();
+  const categoryQuery=useGetCatalogCategories();
+  const categories=categoryQuery.data?.categories||[];
   const availableCollections=getAvailableShopifyCollections(storefrontCatalog.data?.products||[]);
   const premiumCollections=getPremiumCollections(storefrontCatalog.data?.products||[]);
   const newArrivalsCollection=availableCollections.find(item=>item.title.trim().toLowerCase()==="new arrivals");
@@ -358,39 +361,53 @@ export function Home(){
   );
   const published=siteContent.data?.items||[];
   const homeTiles=published.filter(item=>item.kind==="home_image"&&item.published) as (SiteContentItem & {placement:HomeTilePlacement|null})[];
-   const fabricNames=getCustomerNavigationValues(getFabricCategoryOptions(storefrontProducts.flatMap(product=>getShopifyAttributeValues(product,"fabric"))));
-  const fabricCards=fabricNames.map(name=>{
-   const normalized=name.toLowerCase();
-    const pattern=name==="Cotton"?"cotton":name==="Silk"?"silk":name==="Cotton-Silk"?"cotton-silk":name==="Others"?"blends":"cotton";
-    const tile=homeTiles.find(item=>item.placement==="fabric_tile"&&item.title.trim().toLowerCase()===normalized);
-    return {name,pattern,tile};
+   const fabricCategories=getCategoryRoots(categories,"fabric");
+   const fabricCards=fabricCategories.map(category=>{
+    const name=category.name;
+    const normalized=name.toLowerCase();
+     const pattern=name==="Cotton"?"cotton":name==="Silk"?"silk":name==="Cotton-Silk"?"cotton-silk":"cotton";
+     const categoryAliases=new Set([category.name,...category.legacyValues].map(value=>value.trim().toLowerCase()));
+     const tile=homeTiles.find(item=>item.placement==="fabric_tile"&&categoryAliases.has(item.title.trim().toLowerCase()));
+     return {name,pattern,tile,category};
   });
-   const regionalHandlooms=getShopifyRegionalHandloomCategories(storefrontProducts);
-   const homeCollectionLinks=regionalHandlooms.map(name=>({key:`regional:${name}`,title:name}));
-    const weavePrints=getMegaMenuWeaveOptions(storefrontProducts);
+    const regionalCategories=getCategoryRoots(categories,"regionalHandloom");
+    const homeCollectionLinks=regionalCategories.map(category=>({key:`regional:${category.id}`,title:category.name,category}));
+     const weaveCategories=getCategoryRoots(categories,"craftTechnique");
  const voices=published.filter(item=>item.kind==="customer_voice"&&item.published&&item.approved&&Boolean(item.body?.trim())).sort((a,b)=>a.sortOrder-b.sortOrder);
+  const renderSubcategoryRows=(roots:CatalogCategory[]):ReactNode=>{
+    const withChildren=roots.map(root=>({root,children:getCategoryChildren(categories,root.id)})).filter(entry=>entry.children.length>0);
+    return withChildren.length?<div className="home-category-subsections">
+      {withChildren.map(({root,children})=><section key={root.id} aria-label={`${root.name} subcategories`}>
+        <h3>{root.name}</h3><div>{children.map(category=><a key={category.id} href={categoryHref(category)}>{category.name}<ArrowRight size={13} aria-hidden="true"/></a>)}</div>
+      </section>)}
+    </div>:null;
+  };
  return <Shell>
   <HomeHeroCarousel/>
 
     <section className="section home-fabric-section" id="fabric"><div className="wrap"><div className="section-head"><div><h2>Shop by Fabric</h2><p>Curated for you.</p></div></div>
       {fabricCards.length?<div className="fabric-grid home-horizontal-track" role="region" aria-label="Shop by Fabric" tabIndex={0}>
-       {fabricCards.map(item=><a className="fabric-card" key={item.name} href={base+"Collections?fabric="+encodeURIComponent(item.name)}>
-         {item.tile?.imageUrl?<img className="dynamic-home-tile-image" src={item.tile.imageUrl} alt={item.tile.altText||item.name} loading="lazy"/>:<Textile pattern={item.pattern} label={item.name}/>}
+        {fabricCards.map(item=><a className="fabric-card" key={item.category.id} href={categoryHref(item.category)}>
+          {item.category.imageUrl||item.tile?.imageUrl?<img className="dynamic-home-tile-image" src={item.category.imageUrl||item.tile?.imageUrl||""} alt={item.tile?.altText||item.name} loading="lazy"/>:<Textile pattern={item.pattern} label={item.name}/>}
          <h3>{item.name}</h3><p data-testid={categoryDescriptionTestId("home-fabric",item.name)}>{item.tile?.body?.trim()||(item.name==="Others"?"Explore other materials and blended fabrics.":`Explore published pieces made with ${item.name.toLowerCase()}.`)}</p><span className="link">Shop {item.name} →</span>
        </a>)}
        </div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading available fabrics…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Fabric categories appear when published products have a fabric value."}</p>}
+      {renderSubcategoryRows(fabricCategories)}
   </div></section>
    <section className="section home-technique-section" id="shop-by-weave"><div className="wrap">
     <div className="section-head"><div><h2>Shop by Weave</h2><p>Discover handwoven traditions from across India.</p></div></div>
     <div className="taxonomy-link-grid technique-link-grid home-horizontal-track" role="region" aria-label="Shop by Weave" tabIndex={0}>
-     {weavePrints.map((name,index)=>{
-       const tile=homeTiles.find(item=>item.placement==="weave_tile"&&item.title.trim().toLowerCase()===name.trim().toLowerCase());
-       return <a key={name} href={base+"Collections?weave="+encodeURIComponent(name)}>
-        {tile?.imageUrl?<img className="dynamic-home-weave-image" src={tile.imageUrl} alt={tile.altText||name} loading="lazy"/>:<Textile pattern={"s"+((index+2)%6+1)} label={name}/>}
+      {weaveCategories.map((category,index)=>{
+        const name=category.name;
+        const categoryAliases=new Set([category.name,...category.legacyValues].map(value=>value.trim().toLowerCase()));
+        const tile=homeTiles.find(item=>item.placement==="weave_tile"&&categoryAliases.has(item.title.trim().toLowerCase()));
+        return <a key={category.id} href={categoryHref(category)}>
+         {category.imageUrl||tile?.imageUrl?<img className="dynamic-home-weave-image" src={category.imageUrl||tile?.imageUrl||""} alt={tile?.altText||name} loading="lazy"/>:<Textile pattern={"s"+((index+2)%6+1)} label={name}/>}
          <span>{name}</span>{tile?.body?.trim()&&<p className="home-weave-description" data-testid={categoryDescriptionTestId("home-weave",name)}>{tile.body.trim()}</p>}<small>Shop {name} →</small>
        </a>;
      })}
     </div>
+     {renderSubcategoryRows(weaveCategories)}
    </div></section>
       <PremiumFeature collections={premiumCollections}/>
       <ProductCarousel title="New Arrivals" copy="Discover the newest pieces in the collection." collection={newArrivalsCollection} products={newArrivalProducts}/>
@@ -399,13 +416,16 @@ export function Home(){
    <Reviews items={voices}/>
     <section className="section home-weave-section" id="shop-by-collection"><div className="wrap"><div className="section-head"><div><h2>Shop by Collection</h2><p>Explore regional weaves from across India.</p></div>{homeCollectionLinks.length>0&&<a href={base+"Collections"} className="link">All collections →</a>}</div>
          {homeCollectionLinks.length?<div className="weave-grid home-collection-track" role="region" aria-label="Shop by Collection" tabIndex={0}>{homeCollectionLinks.map((item,index)=>{
-          const href=base+"Collections?regionalHandloom="+encodeURIComponent(item.title);
-          const tile=homeTiles.find(entry=>entry.placement==="regional_handloom_tile"&&entry.title.trim().toLowerCase()===item.title.trim().toLowerCase());
+           const href=categoryHref(item.category);
+           const category=item.category;
+           const categoryAliases=new Set([category.name,...category.legacyValues].map(value=>value.trim().toLowerCase()));
+           const tile=homeTiles.find(entry=>entry.placement==="regional_handloom_tile"&&categoryAliases.has(entry.title.trim().toLowerCase()));
            return <a key={item.key} className="home-collection-card" href={href}>
             <HomeCollectionTileImage item={tile} index={index}/>
            <h3>{item.title}</h3><span className="eyebrow" style={{fontSize:9}}>Handloom · Shop now →</span>
          </a>;
         })}</div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading regional handlooms…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Real regional handlooms appear here when published products have a tradition value; test and demo values are hidden."}</p>}
+          {renderSubcategoryRows(regionalCategories)}
    </div></section>
       <section className="section" style={{paddingTop:12}}><div className="wrap home-guide-link"><a href={base+"Collections"}><span className="eyebrow">SHOP</span><h3>Find your saree.</h3><p>Browse by fabric, weave, region or colour.</p><span className="link">SHOP THE COLLECTION →</span></a><a href={base+"SareeCare"}><span className="eyebrow">CARE</span><h3>Make it last.</h3><p>Simple care tips for everything from everyday cotton to special-occasion silk.</p><span className="link">READ THE CARE GUIDE →</span></a></div></section>
  </Shell>

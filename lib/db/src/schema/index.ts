@@ -22,3 +22,4 @@ export * from "./storefrontPromotions";
 export * from "./storefrontReturnSettings";
 export * from "./cashfreeCheckout";
 export * from "./returns";
+export * from "./catalogCategories";

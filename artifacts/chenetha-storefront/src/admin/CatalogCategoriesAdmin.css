@@ -1,0 +1,61 @@
+.merchant-app .category-overview { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:0 0 18px; padding:17px 20px; border:1px solid #eadfd4; border-radius:8px; background:#fffaf3; }
+.merchant-app .category-overview p { margin:5px 0 0; color:#786b63; font-size:12px; line-height:1.55; }
+.merchant-app .category-toolbar { display:grid; grid-template-columns:minmax(180px,1fr) minmax(150px,220px) auto; align-items:center; gap:12px; margin:17px 0; }
+.merchant-app .category-toolbar select { min-height:42px; padding:0 11px; border:1px solid #e3d6cc; border-radius:7px; background:#fffdf9; color:#493a35; font:inherit; font-size:12px; }
+.merchant-app .category-toolbar > span { color:#897a75; font-size:11px; white-space:nowrap; }
+.merchant-app .category-tree { display:grid; gap:8px; }
+.merchant-app .category-tree-node details { border:1px solid #eadfd7; border-radius:8px; background:#fffdf9; }
+.merchant-app .category-tree-node summary { display:grid; grid-template-columns:18px minmax(100px,1fr) auto auto auto minmax(160px,auto); align-items:center; gap:10px; min-height:56px; padding:9px 14px; list-style:none; cursor:pointer; }
+.merchant-app .category-tree-node summary::-webkit-details-marker { display:none; }
+.merchant-app .category-tree-node summary > svg { color:#947b72; transition:transform .18s; }
+.merchant-app .category-tree-node details:not([open]) > summary > svg { transform:rotate(-90deg); }
+.merchant-app .category-node-name { color:#49363b; font:700 13px Manrope,sans-serif; }
+.merchant-app .category-type-pill { width:max-content; padding:4px 8px; border-radius:20px; background:#f4ebe3; color:#846d68; font-size:9px; }
+.merchant-app .category-count { color:#80716c; font:10px 'Space Mono',monospace; white-space:nowrap; }
+.merchant-app .category-status { font-size:9px; white-space:nowrap; }
+.merchant-app .category-status.is-active { color:#5c7853; }.merchant-app .category-status.is-inactive { color:#a34a43; }
+.merchant-app .category-node-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; }
+.merchant-app .category-node-actions .text-button { display:inline-flex; align-items:center; gap:4px; font-size:10px; }
+.merchant-app .category-tree-children { display:grid; gap:7px; padding:0 10px 10px calc(21px + var(--category-depth,0) * 14px); }
+.merchant-app .category-tree-children .category-tree-node details { background:#fffaf4; }
+.merchant-app .category-notice { display:flex; align-items:flex-start; gap:9px; margin:14px 0; padding:11px 13px; border-radius:7px; background:#eaf0e5; color:#4e694b; font-size:11px; line-height:1.5; }
+.merchant-app .category-notice > span { display:inline-flex; margin-top:1px; }
+.merchant-app .category-notice button { margin-left:auto; border:0; background:transparent; color:inherit; font:inherit; font-size:18px; line-height:1; }
+.merchant-app .category-notice.is-error { background:#f9eae6; color:#9b4139; }
+.merchant-app .category-empty { display:grid; justify-items:center; gap:9px; padding:36px 18px; border:1px dashed #e2d4ca; border-radius:8px; background:#fffdf9; color:#897874; text-align:center; font-size:12px; }
+.merchant-app .category-empty b { color:#47363d; font:700 15px Manrope,sans-serif; }
+.merchant-app .category-empty p { max-width:500px; margin:0; line-height:1.55; }
+.merchant-app .category-empty.is-error { color:#a34a43; }
+.merchant-app .category-editor-backdrop { position:fixed; z-index:1000; inset:0; display:grid; place-items:center; padding:18px; background:rgba(35,26,30,.46); }
+.merchant-app .category-editor { width:min(100%,660px); max-height:min(92dvh,900px); overflow:auto; padding:22px; border:1px solid #e7dcd3; border-radius:10px; background:#fffdf9; box-shadow:0 22px 70px rgba(35,25,27,.24); }
+.merchant-app .category-editor > header { display:flex; align-items:flex-start; justify-content:space-between; gap:15px; margin-bottom:20px; }
+.merchant-app .category-editor h2 { margin:5px 0 0; color:#47343d; font:700 22px Manrope,sans-serif; }
+.merchant-app .category-editor form { display:grid; gap:13px; }
+.merchant-app .category-editor form > label,.merchant-app .category-form-grid > label { display:grid; gap:6px; color:#55454a; font-size:11px; font-weight:700; }
+.merchant-app .category-editor input:not([type=checkbox]),.merchant-app .category-editor select,.merchant-app .category-editor textarea { width:100%; min-width:0; min-height:41px; padding:9px 11px; border:1px solid #e3d6cc; border-radius:6px; background:#fff; color:#3e3032; font:inherit; font-size:12px; }
+.merchant-app .category-editor textarea { resize:vertical; }
+.merchant-app .category-editor small { color:#8a7973; font-size:10px; font-weight:400; line-height:1.4; }
+.merchant-app .category-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.merchant-app .category-form-toggles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.merchant-app .category-form-toggles .check-line { display:flex; align-items:flex-start; gap:9px; padding:12px; border:1px solid #eadfd6; border-radius:6px; background:#faf4ec; }
+.merchant-app .category-form-toggles .check-line input { width:16px; height:16px; margin:1px 0 0; accent-color:#B22222; }
+.merchant-app .category-form-toggles .check-line span { display:grid; gap:4px; }
+.merchant-app .category-form-toggles .check-line b { color:#514046; font-size:11px; }
+.merchant-app .category-error { margin:0; padding:10px; border-radius:5px; background:#f9eae6; color:#a33f36; font-size:11px; }
+.merchant-app .category-editor footer { display:flex; justify-content:flex-end; gap:8px; padding-top:6px; }
+@media (max-width:900px) {
+  .merchant-app .category-tree-node summary { grid-template-columns:18px minmax(100px,1fr) auto auto; }
+  .merchant-app .category-status { display:none; }
+  .merchant-app .category-node-actions { grid-column:2/-1; justify-content:flex-start; }
+}
+@media (max-width:580px) {
+  .merchant-app .category-overview { align-items:flex-start; flex-direction:column; }
+  .merchant-app .category-toolbar { grid-template-columns:1fr 1fr; }
+  .merchant-app .category-toolbar .search-field { grid-column:1/-1; }
+  .merchant-app .category-tree-node summary { grid-template-columns:18px minmax(0,1fr) auto; gap:7px; padding-inline:10px; }
+  .merchant-app .category-type-pill { grid-column:2; grid-row:2; }
+  .merchant-app .category-count { grid-column:3; grid-row:2; }
+  .merchant-app .category-node-actions { grid-column:2/-1; }
+  .merchant-app .category-form-grid,.merchant-app .category-form-toggles { grid-template-columns:1fr; }
+  .merchant-app .category-editor { padding:17px; }
+}

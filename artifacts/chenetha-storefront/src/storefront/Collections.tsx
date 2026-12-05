@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearch } from "wouter";
+import { useGetCatalogCategories } from "@workspace/api-client-react";
 import { Shell, PageHero } from "./_shared";
 import { defaultFilters, normalizeRegion, regions } from "./_shared/catalog-filter";
 import type { CatalogFilters } from "./_shared/catalog-filter";
@@ -12,6 +13,7 @@ import {
   useShopifyCatalog,
 } from "./ShopifyCatalog";
 import { getCustomerNavigationValues, getMegaMenuFabricOptions, getShopifyClassificationValues, getShopifyFabricValues } from "./shopifyCatalogData";
+import { categoryAncestors, categoryPath, getCategoryChildren, getCategoryProductCount, productMatchesCategory } from "./catalogTaxonomy";
 import "./ShopifyCatalog.css";
 
 type FilterKey = "fabrics" | "regionalHandlooms" | "weaves" | "productTypes" | "regions" | "colours";
@@ -54,6 +56,9 @@ function readPremiumOnly() {
 function readPremiumCategory() {
   return new URLSearchParams(window.location.search).get("premiumCategory") || "";
 }
+function readCategoryIds() {
+  return new URLSearchParams(window.location.search).getAll("categoryId");
+}
 
 function selectedCount(filters: CatalogFilters) {
   return FILTER_GROUPS.reduce((count, group) => count + filters[group.key].length, 0) +
@@ -68,12 +73,19 @@ function filterLabel(key: FilterKey, value: string) {
 
 export function Collections() {
   const catalog = useShopifyCatalog();
+  const categoriesQuery = useGetCatalogCategories();
+  const categories = categoriesQuery.data?.categories ?? [];
   const search = useSearch();
   const [applied, setApplied] = useState<CatalogFilters>(readFilters);
   const [draft, setDraft] = useState<CatalogFilters>(readFilters);
+  const [categoryIds, setCategoryIds] = useState(readCategoryIds);
+  const [draftCategoryIds, setDraftCategoryIds] = useState(readCategoryIds);
   const [premiumOnly, setPremiumOnly] = useState(readPremiumOnly);
   const [premiumCategory, setPremiumCategory] = useState(readPremiumCategory);
   const liveProducts = catalog.data?.products || [];
+  const selectedCategory = categories.find((category) => categoryIds.includes(category.id));
+  const selectedCategoryChildren = selectedCategory ? getCategoryChildren(categories, selectedCategory.id) : [];
+  const draftSelectedCategoryIds = new Set(draftCategoryIds);
   const availableCollections = getAvailableShopifyCollections(liveProducts);
   const availableCollectionHandles = new Set(availableCollections.map(({ handle }) => handle));
 
@@ -93,6 +105,7 @@ export function Collections() {
     if (applied.minPrice) params.set("minPrice", applied.minPrice);
     if (applied.maxPrice) params.set("maxPrice", applied.maxPrice);
     if (applied.collection) params.set("collection", applied.collection);
+    categoryIds.forEach((id) => params.append("categoryId", id));
     if (premiumOnly) params.set("premium", "1");
     if (premiumCategory) params.set("premiumCategory", premiumCategory);
     if (applied.sort !== defaultFilters.sort) params.set("sort", applied.sort);
@@ -101,7 +114,7 @@ export function Collections() {
     if (nextUrl !== window.location.pathname + window.location.search + window.location.hash) {
       window.history.replaceState(null, "", nextUrl);
     }
-  }, [applied, premiumOnly, premiumCategory]);
+  }, [applied, categoryIds, premiumOnly, premiumCategory]);
 
   useEffect(() => {
     const next = readFilters();
@@ -109,6 +122,8 @@ export function Collections() {
     setDraft(next);
     setPremiumOnly(readPremiumOnly());
     setPremiumCategory(readPremiumCategory());
+    setCategoryIds(readCategoryIds());
+    setDraftCategoryIds(readCategoryIds());
   }, [search]);
 
   const fabricOptions = useMemo(() => {
@@ -129,12 +144,32 @@ export function Collections() {
     collection: availableCollectionHandles.has(applied.collection) ? applied.collection : "",
   };
   const filteredProducts = useMemo(() => {
-    const matches = filterShopifyProducts(liveProducts, effectiveFilters);
+    const matchesWithoutSearch = filterShopifyProducts(liveProducts, { ...effectiveFilters, query: "" });
+    const textMatches = applied.query ? filterShopifyProducts(liveProducts, effectiveFilters) : matchesWithoutSearch;
+    const query = applied.query.trim().toLocaleLowerCase();
+    const matchingCategories = query
+      ? categories.filter((category) => [category.name, ...category.legacyValues]
+        .some((value) => value.trim().toLocaleLowerCase().includes(query)))
+      : [];
+    const categorySearchMatches = matchingCategories.length
+      ? matchesWithoutSearch.filter((product) => matchingCategories.some((category) => productMatchesCategory(product, category, categories)))
+      : [];
+    const byId = new Map([...textMatches, ...categorySearchMatches].map((product) => [product.id, product]));
+    const matches = [...byId.values()]
+      .filter((product) => !categoryIds.length || categoryIds.some((id) => {
+        const category = categories.find((candidate) => candidate.id === id);
+        return Boolean(category && productMatchesCategory(product, category, categories));
+      }));
     return matches
       .filter((product) => !premiumOnly || isPremiumProduct(product))
       .filter((product) => !premiumCategory || isInPremiumCategory(product, premiumCategory));
-  }, [liveProducts, applied, premiumOnly, premiumCategory]);
-  const activeCount = selectedCount(applied) + Number(premiumOnly) + Number(Boolean(premiumCategory));
+  }, [liveProducts, applied, categoryIds, categories, premiumOnly, premiumCategory]);
+  const categoryOptions = categories.map((category) => ({
+    category,
+    label: categoryPath(category, categories),
+    count: getCategoryProductCount(liveProducts, category, categories),
+  }));
+  const activeCount = selectedCount(applied) + categoryIds.length + Number(premiumOnly) + Number(Boolean(premiumCategory));
 
   function toggleDraft(key: FilterKey, value: string) {
     setDraft((current) => {
@@ -148,11 +183,14 @@ export function Collections() {
 
   function applyFilters() {
     setApplied({ ...draft });
+    setCategoryIds([...draftCategoryIds]);
   }
 
   function clearAll() {
     setDraft({ ...defaultFilters });
     setApplied({ ...defaultFilters });
+    setDraftCategoryIds([]);
+    setCategoryIds([]);
     setPremiumOnly(false);
     setPremiumCategory("");
   }
@@ -165,6 +203,9 @@ export function Collections() {
     setApplied(update);
     setDraft(update);
   }
+  function toggleCategory(id: string) {
+    setDraftCategoryIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
+  }
 
   const searchParams = new URLSearchParams(window.location.search);
   const legacyEdit = searchParams.get("edit");
@@ -172,10 +213,27 @@ export function Collections() {
   return <Shell>
     <PageHero
       eyebrow="SHOP THE COLLECTION"
-      title={premiumOnly || legacyEdit === "premium" ? "Premium Collection" : legacyEdit === "new" ? "New Arrivals" : "The Drape Archive"}
-      subtitle={premiumOnly ? "Explore premium pieces in the selected collection or regional tradition." : legacyEdit === "premium" || legacyEdit === "new" ? "Explore available pieces. Refine by material, tradition, technique and more." : "Loomed Slowly, Sold Honestly"}
+      title={selectedCategory?.name || (premiumOnly || legacyEdit === "premium" ? "Premium Collection" : legacyEdit === "new" ? "New Arrivals" : "The Drape Archive")}
+      subtitle={selectedCategory?.description || (premiumOnly ? "Explore premium pieces in the selected collection or regional tradition." : legacyEdit === "premium" || legacyEdit === "new" ? "Explore available pieces. Refine by material, tradition, technique and more." : "Loomed Slowly, Sold Honestly")}
     />
     <main className="content wrap">
+      {selectedCategory && <nav className="category-breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a><span aria-hidden="true">›</span>
+        <span>{selectedCategory.categoryType}</span><span aria-hidden="true">›</span>
+        {categoryAncestors(selectedCategory, categories).map((category, index, chain) => <span key={category.id} className="breadcrumb-segment">
+          {index < chain.length - 1 ? <><a href={`/Collections?categoryId=${encodeURIComponent(category.id)}`}>{category.name}</a><span aria-hidden="true">›</span></> : <strong aria-current="page">{category.name}</strong>}
+        </span>)}
+      </nav>}
+      {categoryIds.length > 0 && !selectedCategory && <p className="category-unavailable" role="status">This category is not available right now. Choose another category below or clear filters.</p>}
+      {selectedCategoryChildren.length > 0 && <section className="catalog-category-subnav" aria-labelledby="catalog-category-subnav-title">
+        <div><span className="eyebrow">EXPLORE THE HIERARCHY</span><h2 id="catalog-category-subnav-title">Shop {selectedCategory?.name} by subcategory</h2></div>
+        <div className="catalog-category-subnav-grid">
+          {selectedCategoryChildren.map((category) => <a key={category.id} href={`/Collections?categoryId=${encodeURIComponent(category.id)}`} className="catalog-category-subnav-card">
+            {category.imageUrl ? <img src={category.imageUrl} alt="" loading="lazy"/> : <span className="catalog-category-subnav-pattern" aria-hidden="true"/>}
+            <strong>{category.name}</strong><span>{getCategoryProductCount(liveProducts, category, categories)} pieces</span>
+          </a>)}
+        </div>
+      </section>}
       <div className="catalog-controls">
         <label className="catalog-search">
           <span className="sr-only">Search products</span>
@@ -230,6 +288,15 @@ export function Collections() {
                 </div>
               </details>
             ))}
+            {categoryOptions.length > 0 && <details className="filter-section" open={categoryIds.length > 0}>
+              <summary>Categories<span>{draftCategoryIds.length ? `${draftCategoryIds.length} selected` : ""}</span></summary>
+              <div className="filter-options">
+                {categoryOptions.map(({ category, label, count }) => <label key={category.id} className="filter-option">
+                  <input type="checkbox" checked={draftSelectedCategoryIds.has(category.id)} onChange={() => toggleCategory(category.id)} aria-label={`Filter by category ${label}`}/>
+                  <span>{label}<small className="category-filter-count">{count}</small></span>
+                </label>)}
+              </div>
+            </details>}
             <details className="filter-section" open={false}>
               <summary>Price Range</summary>
               <div className="filter-price-range">
@@ -266,6 +333,14 @@ export function Collections() {
             {title}: {filterLabel(key, value)} <span aria-hidden="true">×</span>
           </button>
         )))}
+        {categoryIds.map((id) => {
+          const category = categories.find((item) => item.id === id);
+          if (!category) return null;
+          return <button type="button" className="filter-chip" key={`category:${id}`} onClick={() => {
+            setCategoryIds((current) => current.filter((item) => item !== id));
+            setDraftCategoryIds((current) => current.filter((item) => item !== id));
+          }}>Category: {categoryPath(category, categories)} <span aria-hidden="true">×</span></button>;
+        })}
         {(applied.minPrice || applied.maxPrice) && (
           <button type="button" className="filter-chip" onClick={() => {
             setApplied((current) => ({ ...current, minPrice: "", maxPrice: "" }));
