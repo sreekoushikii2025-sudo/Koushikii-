@@ -138,14 +138,9 @@ export function matchesShopifyFabricCategory(product: ShopifyProduct, selectedFa
 }
 
 export function getMegaMenuFabricOptions(products: ShopifyProduct[]) {
-  const values = getShopifyFabricValues(products).filter(isCustomerNavigationValue);
-  const available = new Set(values.map(normalizedTag));
-  return [
-    ...STANDARD_FABRIC_CATEGORIES.filter((value) => available.has(normalizedTag(value))),
-    ...(values.some((value) => !STANDARD_FABRIC_KEYS.has(normalizedTag(canonicalFabric(value))))
-      ? ["Others"]
-      : []),
-  ];
+  // Keep custom fabric classifications discoverable in the main navigation,
+  // matching the Shop by Fabric tiles instead of collapsing them into Others.
+  return getFabricCategoryOptions(getShopifyFabricValues(products));
 }
 
 export function getRegionalHandloomOptionsForFabric(products: ShopifyProduct[], fabric: string) {
