@@ -392,7 +392,6 @@ export function Home(){
          <h3>{item.name}</h3><p data-testid={categoryDescriptionTestId("home-fabric",item.name)}>{item.tile?.body?.trim()||(item.name==="Others"?"Explore other materials and blended fabrics.":`Explore published pieces made with ${item.name.toLowerCase()}.`)}</p><span className="link">Shop {item.name} →</span>
        </a>)}
        </div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading available fabrics…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Fabric categories appear when published products have a fabric value."}</p>}
-      {renderSubcategoryRows(fabricCategories)}
   </div></section>
    <section className="section home-technique-section" id="shop-by-weave"><div className="wrap">
     <div className="section-head"><div><h2>Shop by Weave</h2><p>Discover handwoven traditions from across India.</p></div></div>
