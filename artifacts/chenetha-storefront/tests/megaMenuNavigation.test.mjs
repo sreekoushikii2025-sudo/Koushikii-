@@ -34,7 +34,7 @@ function product(id, { fabric = "", regionalHandloom = "", weave = "" } = {}) {
   };
 }
 
-test("mega-menu fabrics only include non-empty standard categories and Others", () => {
+test("mega-menu fabrics include standard categories and each custom fabric", () => {
   const products = [
     product("cotton", { fabric: "Cotton" }),
     product("silk", { fabric: "Silk" }),
@@ -47,7 +47,7 @@ test("mega-menu fabrics only include non-empty standard categories and Others", 
     "Cotton",
     "Silk",
     "Cotton-Silk",
-    "Others",
+    "Linen",
   ]);
   assert.deepEqual(getMegaMenuFabricOptions([product("cotton", { fabric: "Cotton" })]), [
     "Cotton",

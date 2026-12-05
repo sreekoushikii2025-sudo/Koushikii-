@@ -2040,11 +2040,11 @@ test("The Crafts Edit tile uses its assigned Shopify collection and adapts on mo
   await context.close();
 });
 
-test("header groups starter and live product classifications into three taxonomies", async () => {
+test("header shows custom fabric classifications alongside standard categories", async () => {
   const headerProduct = {
     ...productResponse.products[0],
-    tags: ["fabric :Cotton", "weave :Narayanpet"],
-    attributes: { fabric: '["Cotton","Test Fabric"]', regionalHandloom: "Narayanpet", craftTechnique: "Ikkat", region: null, colour: null },
+    tags: ["fabric :Cotton", "weave :Ikkat"],
+    attributes: { fabric: '["Cotton","Handloom cotton"]', regionalHandloom: "Narayanpet", craftTechnique: "Ikkat", region: null, colour: null },
     collections: [{
       id: "gid://shopify/Collection/narayanpet",
       handle: "narayanpet",
@@ -2072,26 +2072,22 @@ test("header groups starter and live product classifications into three taxonomi
     if (viewport.width < 600) await page.getByTestId("button-mobile-menu").click();
     await page.locator(".collection-nav > summary").click();
 
-    const regionalSection = page.locator(".mega-menu > div").nth(0);
-    const fabricSection = page.locator(".mega-menu > div").nth(1);
-    const techniqueSection = page.locator(".mega-menu > div").nth(2);
-    assert.equal(await regionalSection.getByText("Regional Handlooms", { exact: true }).count(), 1);
+    const sections = page.locator(".mega-menu-section");
+    const fabricSection = sections.nth(0);
+    const techniqueSection = sections.nth(1);
+    assert.equal(await sections.count(), 2);
     assert.equal(await fabricSection.getByText("Shop by Fabric", { exact: true }).count(), 1);
     assert.equal(await techniqueSection.getByText("Weave / Print", { exact: true }).count(), 1);
-    assert.equal(await regionalSection.locator(".menu-dynamic-links a").count(), 13);
-    assert.equal(await fabricSection.locator(".menu-dynamic-links a").count(), 4);
-    assert.equal(await techniqueSection.locator(".menu-dynamic-links a").count(), 5);
-    const cotton = fabricSection.getByRole("link", { name: "Cotton", exact: true });
-    const testFabric = fabricSection.getByRole("link", { name: "Test Fabric", exact: true });
-    const narayanpet = regionalSection.getByRole("link", { name: "Narayanpet", exact: true });
+    const cotton = fabricSection.getByRole("button", { name: "Cotton", exact: true });
+    const handloomCotton = fabricSection.getByRole("button", { name: "Handloom cotton", exact: true });
     const ikkat = techniqueSection.getByRole("link", { name: "Ikkat", exact: true });
     await cotton.waitFor();
-    await testFabric.waitFor();
-    await narayanpet.waitFor();
+    await handloomCotton.waitFor();
     await ikkat.waitFor();
-    assert.match(await cotton.getAttribute("href"), /Collections\?fabric=Cotton$/);
-    assert.match(await testFabric.getAttribute("href"), /Collections\?fabric=Test%20Fabric$/);
-    assert.match(await narayanpet.getAttribute("href"), /Collections\?regionalHandloom=Narayanpet$/);
+    await handloomCotton.click();
+    const narayanpet = fabricSection.getByRole("link", { name: "Narayanpet", exact: true });
+    await narayanpet.waitFor();
+    assert.match(await narayanpet.getAttribute("href"), /Collections\?fabric=Handloom%20cotton&regionalHandloom=Narayanpet$/);
     assert.match(await ikkat.getAttribute("href"), /Collections\?weave=Ikkat$/);
     await context.close();
   }
