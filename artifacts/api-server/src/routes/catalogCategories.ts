@@ -135,11 +135,16 @@ async function allCategories() {
 async function categoryValueConflict(productField: string, values: string[], exceptId?: string) {
   const categories = await allCategories();
   const candidates = new Set(values.map(normalized));
-  return categories.find((category) =>
-    category.id !== exceptId &&
-    category.productField === productField &&
-    [category.name, ...category.legacyValues].some((value) => candidates.has(normalized(value))),
-  );
+  for (const category of categories) {
+    if (category.id === exceptId || category.productField !== productField) continue;
+    const value = [category.name, ...category.legacyValues].find((entry) => candidates.has(normalized(entry)));
+    if (value) return { category, value };
+  }
+  return undefined;
+}
+
+function categoryValueConflictMessage(value: string, category: CatalogCategory) {
+  return `"${value}" is already used by "${category.name}" for this Shopify product field. Rename the category or choose a different value; no changes were saved.`;
 }
 
 function isSafeImageUrl(value: string | null | undefined) {
@@ -357,7 +362,7 @@ router.post("/shopify/admin/categories", requireMerchantAdmin, async (req, res):
   }
   const conflict = await categoryValueConflict(parent?.productField ?? input.productField, [name]);
   if (conflict) {
-    res.status(409).json({ error: `"${name}" is already used by another category for this product field. Category assignments use Shopify's existing text values, so names must remain unambiguous.` });
+    res.status(409).json({ error: categoryValueConflictMessage(name, conflict.category) });
     return;
   }
   if (!isSafeImageUrl(input.imageUrl)) {
@@ -422,12 +427,8 @@ router.patch("/shopify/admin/categories/:categoryId", requireMerchantAdmin, asyn
     res.status(400).json({ error: "Choose an active parent category." });
     return;
   }
-  if (parent && parent.productField !== current.productField) {
-    res.status(400).json({ error: "A category cannot move between Shopify product fields. Create a new category in the correct field instead." });
-    return;
-  }
-  if (input.productField && input.productField !== current.productField) {
-    res.status(400).json({ error: "A category's Shopify product field cannot be changed after creation. Create a new category in the correct field instead." });
+  if (!parent && input.productField && input.productField !== current.productField) {
+    res.status(400).json({ error: "A category's Shopify product field cannot be changed after creation. Create a new category in the correct field instead; no changes were saved." });
     return;
   }
 
@@ -448,7 +449,15 @@ router.patch("/shopify/admin/categories/:categoryId", requireMerchantAdmin, asyn
   const nextProductField = parent?.productField ?? input.productField ?? current.productField;
   const conflict = await categoryValueConflict(nextProductField, legacyValues, current.id);
   if (conflict) {
-    res.status(409).json({ error: `"${nextName}" or one of its previous names is already used by another category for this product field.` });
+    res.status(409).json({ error: categoryValueConflictMessage(conflict.value, conflict.category) });
+    return;
+  }
+  if (parent && parent.productField !== current.productField) {
+    res.status(400).json({ error: "A category cannot move between Shopify product fields. Create a new category in the correct field instead; no changes were saved." });
+    return;
+  }
+  if (nextProductField !== current.productField) {
+    res.status(400).json({ error: "A category's Shopify product field cannot be changed after creation. Create a new category in the correct field instead; no changes were saved." });
     return;
   }
   if (input.imageUrl !== undefined && !isSafeImageUrl(input.imageUrl)) {
