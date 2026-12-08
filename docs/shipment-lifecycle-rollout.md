@@ -1,5 +1,10 @@
 # Shipment lifecycle rollout
 
+> **Historical operational record.** This file records a November 2026 rollout
+> and provider responses at that time. It is not a live order/shipment status
+> report. Later support actions may supersede its shipment notes; verify current
+> Shopify, Shiprocket, and Railway state before taking any operational action.
+
 ## Safety review — 2026-11-09
 
 The migration `lib/db/migrations/20261109_checkout_shipment_lifecycle.sql`

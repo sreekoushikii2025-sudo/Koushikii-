@@ -1,45 +1,49 @@
-# [Project name]
+# Chenetha by Koushikii
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A handloom storefront and merchant workroom backed by Shopify.
+
+## Instructions and context
+
+- Read `AGENTS.md` before coding.
+- Read the relevant sections of `docs/PROJECT_CONTEXT.md` and check
+  `docs/IMPLEMENTATION_STATUS.md` before changing existing behavior.
+- Inspect the current code and task board; historical rollout notes may be
+  stale.
+- Preserve Shopify as the commerce source of truth and keep production data and
+  provider actions protected.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `pnpm --filter @workspace/chenetha-storefront run dev` — storefront preview
+- `pnpm --filter @workspace/api-server run dev` — API service
+- `pnpm run typecheck` — typecheck workspace packages
+- `pnpm run build:railway` — build the combined Railway application
+- `pnpm --filter @workspace/api-server run test:returns` — returns integration tests
+  using the isolated development database only
+- Production serves `https://koushikii.com`; verify Railway status and
+  `/api/readyz` after deployment.
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- pnpm workspaces, Node.js 24, TypeScript
+- Storefront: React, Vite, Wouter, Clerk
+- API: Express 5, Clerk, Zod
+- Data: PostgreSQL, Drizzle ORM, Shopify, Cashfree, Shiprocket, Cloudflare R2
+- OpenAPI source and generated clients: `lib/api-spec`, `lib/api-zod`,
+  `lib/api-client-react`
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
-
-## Architecture decisions
-
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
-
-## Product
-
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
-
-## Gotchas
-
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- `artifacts/chenetha-storefront/` — public pages and merchant UI
+- `artifacts/api-server/` — API, integrations, authorization, webhooks
+- `lib/db/` — schema and migrations
+- `docs/PROJECT_CONTEXT.md` — detailed project and business context
+- `docs/IMPLEMENTATION_STATUS.md` — current verified status and blockers
+- `.agents/memory/` — durable decision notes; consult relevant topic files
 
 ## Pointers
 
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- Run `pnpm run typecheck` and the focused tests before reporting completion.
+- Do not run real payments, refunds, shipment booking, AWB assignment, or
+  production migrations without explicit authorization.
+- See `AGENTS.md` for required business rules and development safeguards.

@@ -1,0 +1,111 @@
+# Implementation status
+
+**Snapshot date:** 2026-12-08  
+**Scope:** Repository state plus the currently available conversation and
+project memory. This file does not claim that every provider flow was exercised
+in production.
+
+## Completed and verified
+
+- **Railway storefront/API deployment:** custom domain
+  `https://koushikii.com` serves the combined app. On 2026-12-08 the active
+  deployment completed successfully; the homepage and `/api/readyz` returned
+  HTTP 200, with no Railway service issues.
+- **Category order correction:** mega-menu fabric, weave, and regional category
+  lists render vertically in saved order. The current Cotton list was checked
+  against live category data in a browser; taxonomy/navigation tests and the
+  category archive browser test passed. The production deployment includes
+  this correction.
+- **Category-management implementation:** admin category APIs, database
+  hierarchy, archive safety, product classification mapping, and storefront
+  consumers are present in the repository. The archived-category browser test
+  verifies that an unused category leaves shopper navigation without removing
+  other categories.
+- **Build checks for the deployed category change:** storefront/API typechecks
+  and `pnpm run build:railway` passed. A non-blocking Vite sourcemap warning
+  appeared during the build; production health checks succeeded.
+
+## Implemented, but production verification is incomplete
+
+- **Damage/defect returns:** shopper request/timeline UI, merchant queue and
+  checklist, return shipment and Cashfree refund workflows, database schema,
+  and API tests exist. Policy is limited to damage in transit and defects on
+  arrival. The available release notes say return migrations were applied to
+  development, not production; verify production schema before deployment.
+- **Checkout and payments:** Shopify cart, Shiprocket quotes, Cashfree payment
+  session, server verification, and webhook reconciliation are implemented.
+  Current checkout supports INR only. Sandbox behavior does not prove live
+  payment readiness.
+- **Media uploads:** R2 signing, private media access, and upload code exist.
+  A live merchant upload was reported interrupted. The available history does
+  not record a successful retry after the Cloudflare policy change.
+- **Merchant Shopify access:** Clerk account resolution was reported, but a
+  previous Shopify workspace load issue was not followed by a recorded
+  successful live retest. Shopify Admin scopes are independent of Clerk auth.
+- **Shipment lifecycle:** quote, booking controls, tracking callback, and
+  return-shipment code exist. Real carrier acceptance is not established by a
+  quote or sandbox test.
+
+## In progress
+
+No active implementation item can be confirmed from the repository snapshot
+alone. The live Replit task board is the authority for mutable task status;
+check it before treating proposed items as started or completed.
+
+## Pending
+
+- Re-test an image upload from the live merchant page and verify R2 CORS for
+  the exact production origin.
+- Re-test merchant product/admin access with the intended account and verify
+  the installed Shopify app's actual scopes.
+- Obtain explicit approval and verify the correct production database before
+  applying return-related migrations or enabling live refund/reverse-shipment
+  flags.
+- Verify international export documents, Shiprocket account readiness, and
+  HSN/product classification per item before enabling international checkout.
+- Review the current Replit project task board before choosing additional work;
+  proposed tasks are mutable and are not duplicated here as a fixed backlog.
+
+## Blocked or gated
+
+- Live Cashfree checkout stays gated by `CHECKOUT_LIVE_ENABLED` and Cashfree
+  production readiness. Do not assume the account's International Cards
+  confirmation enables the app's non-INR path.
+- Live outbound booking stays gated by `SHIPROCKET_LIVE_BOOKING_ENABLED`.
+- Live return pickups and production refunds stay gated by
+  `RETURN_LIVE_SHIPMENTS_ENABLED` and `RETURN_LIVE_REFUNDS_ENABLED`.
+- International checkout is gated on the merchant's export setup and verified
+  product classifications; HSN 5007 is for one representative saree only.
+
+## Known issues and cautions
+
+- **R2 upload:** signed upload URL does not prove the browser can `PUT` to R2.
+  Check the correct Cloudflare account/bucket, production CORS origin, and
+  preflight result.
+- **Shopify merchant permissions:** released app scopes and the scopes granted
+  to the installed app are separate. A restart cannot grant missing scopes.
+- **Shiprocket warehouse mapping:** an available rate does not prove the
+  carrier can assign an AWB. Investigate existing references first; never
+  create a duplicate shipment to bypass an ambiguous result.
+- **Return notifications:** shopper updates are in-app. Email/WhatsApp contact
+  remains a manual merchant action; opening a contact link does not send or
+  confirm delivery.
+- **Historical rollout documents:** shipment and migration files are dated
+  records, not live provider or order state. Check the current database and
+  providers before any operational action.
+
+## Verification commands
+
+```sh
+pnpm run typecheck
+pnpm run build:railway
+pnpm --filter @workspace/chenetha-storefront run test:catalog-taxonomy
+pnpm --filter @workspace/chenetha-storefront run test:mega-menu-navigation
+pnpm --filter @workspace/chenetha-storefront run test:catalog-category-archive-browser
+pnpm --filter @workspace/api-server run test:returns
+```
+
+`test:returns` uses the isolated development Neon connection, fixture providers,
+and uniquely labelled records. Never point it at production. After a Railway
+push, verify the deployed commit/status and smoke-test the storefront and
+`/api/readyz`; a successful Git push alone is not release verification.

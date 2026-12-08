@@ -1,5 +1,12 @@
 # Railway migration and handover
 
+> **Historical migration guide.** The migration is complete. As of 2026-12-08,
+> Railway serves the storefront and API at `https://koushikii.com`, and the
+> Replit copy remains available for development/preview. The generated-hostname
+> setup sequence and “connect the custom domain later” instructions below are
+> historical; use `docs/PROJECT_CONTEXT.md` and
+> `docs/IMPLEMENTATION_STATUS.md` for current state.
+
 ## Scope and safety
 
 One Railway Node service serves the built React/Vite storefront and `/api` on the
@@ -7,9 +14,9 @@ same generated Railway URL. Neon holds Postgres data; a **private** R2 bucket ho
 merchant-uploaded site images/videos. Shopify remains authoritative for products,
 discounts, inventory, orders, payments, shipping, and checkout.
 
-Do not attach the business's custom domain, change DNS, or stop Replit yet.
-Use the Railway-generated URL for testing. Connect the custom domain only after
-the owner explicitly requests it and accepts the verification results.
+Do not change the connected custom domain or stop Replit as part of routine
+development. Any future domain/origin change requires explicit approval and
+end-to-end auth, API, media, checkout, and health verification.
 
 **Accounts:** the owner approved new independent Clerk accounts. Replit-managed
 Clerk users and private profile/address/wishlist metadata are not exported by
@@ -187,10 +194,11 @@ Railway also incurs Railway outbound traffic even though R2 itself has no egress
 fee. Consider authenticated short-lived delivery/CDN optimization only as a
 separate reviewed change that preserves draft privacy.
 
-Later, after explicit approval: connect the custom domain, update `APP_ORIGIN`,
-Clerk instance/domain and redirect settings, the R2 CORS origin, and any Shopify
-storefront links. Rebuild and repeat auth/admin/cart/checkout checks. Do not treat
-changing one Railway hostname as completing the whole domain migration.
+The custom domain is already connected. If its canonical origin or Railway
+hostname changes, update `APP_ORIGIN`, Clerk redirect settings, the R2 CORS
+origin, and any Shopify storefront links together. Rebuild and repeat
+auth/admin/cart/checkout checks. Do not treat changing one hostname as
+completing the full origin migration.
 
 For rollback, leave Replit and its data intact throughout testing. Keep its old
 Shopify publication and users while verification is in progress. If Railway
