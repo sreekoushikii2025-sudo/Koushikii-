@@ -220,14 +220,14 @@ test("archiving an unused leaf removes only that category from admin and shopper
     assert.equal(await navigation.getByRole("link", { name: "Shop all →" }).getAttribute("href"), "/Collections?categoryId=cotton-root");
     const subcategoryList = navigation.locator('[aria-label="Cotton subcategories"]');
     assert.equal(await subcategoryList.evaluate((element) => getComputedStyle(element).display), "grid");
-    assert.deepEqual(await subcategoryList.locator(":scope > a").allTextContents(), ["Handloom Cotton", "Kala Cotton"]);
+    assert.deepEqual(await subcategoryList.locator(":scope > .menu-tree-item > .menu-tree-row > a").allTextContents(), ["Handloom Cotton", "Kala Cotton"]);
 
     await navigation.setViewportSize({ width: 390, height: 844 });
     await navigation.reload();
     await openFabricMenu();
     await navigation.getByRole("link", { name: "Handloom Cotton", exact: true }).waitFor();
     assert.equal(await navigation.getByRole("link", { name: "Unused Cotton", exact: true }).count(), 0);
-    assert.deepEqual(await navigation.locator('[aria-label="Cotton subcategories"] > a').allTextContents(), ["Handloom Cotton", "Kala Cotton"]);
+    assert.deepEqual(await navigation.locator('[aria-label="Cotton subcategories"] > .menu-tree-item > .menu-tree-row > a').allTextContents(), ["Handloom Cotton", "Kala Cotton"]);
     assert.equal(await navigation.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "the mobile navigation must not cause horizontal overflow");
     assert.ok(await navigation.getByRole("button", { name: "Cotton", exact: true }).evaluate((element) => element.getBoundingClientRect().height >= 44), "mobile category buttons must have touch-sized targets");
     assert.ok(adminCategoryReads >= 3, "the admin list should be fetched again after refresh");
@@ -242,16 +242,24 @@ test("archiving an unused leaf removes only that category from admin and shopper
   }
 });
 
-test("collection menu balances Cotton links and discloses regional subcategories", async () => {
+test("collection menu preserves nested category levels and discloses regional subcategories", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const regional = { categoryType: "Regional Handlooms", productField: "regionalHandloom" };
   const categories = [
     category("cotton-root", "Cotton"),
-    category("cotton-one", "Handloom Cotton", "cotton-root", 0),
-    category("cotton-two", "Kala Cotton", "cotton-root", 1),
-    category("cotton-three", "Organic Cotton", "cotton-root", 2),
-    category("cotton-four", "Comb Cotton", "cotton-root", 3),
-    category("cotton-five", "Fine Cotton", "cotton-root", 4),
+    category("cotton-one", "Mercerized cotton", "cotton-root", 0),
+    category("cotton-two", "Handloom Cotton", "cotton-root", 1),
+    category("cotton-three", "Kala Cotton", "cotton-root", 2),
+    category("cotton-four", "Kota Cottons", "cotton-root", 3),
+    category("cotton-five", "Mul Mul cotton", "cotton-root", 4),
+    category("mercerized-one", "Ikkat mercerized", "cotton-one", 0),
+    category("mercerized-two", "Naaryanpet mercerized", "cotton-one", 1),
+    category("handloom-one", "Kanchi Cottons", "cotton-two", 0),
+    category("handloom-two", "Managalagiri Handloom", "cotton-two", 1),
+    category("handloom-three", "Narayanpet Handloom", "cotton-two", 2),
+    category("handloom-four", "Paithani Cotton", "cotton-two", 3),
+    category("handloom-five", "Uppada Cotton", "cotton-two", 4),
+    category("handloom-six", "Venkatagiri Handloom", "cotton-two", 5),
     category("narayanpet-root", "Narayanpet", null, 0, regional),
     category("narayanpet-one", "Narayanpet Cotton", "narayanpet-root", 0, regional),
     category("narayanpet-two", "Narayanpet Silk", "narayanpet-root", 1, regional),
@@ -286,12 +294,23 @@ test("collection menu balances Cotton links and discloses regional subcategories
     const cottonLinks = page.locator('[aria-label="Cotton subcategories"]');
     await cottonLinks.waitFor();
     assert.equal(await cottonLinks.evaluate((element) => getComputedStyle(element).display), "grid");
-    assert.equal(await cottonLinks.evaluate((element) => getComputedStyle(element).gridAutoFlow), "column");
-    assert.equal(await cottonLinks.evaluate((element) => getComputedStyle(element).gridTemplateRows.split(" ").length), 3);
     assert.equal(await page.getByRole("button", { name: "Cotton", exact: true }).evaluate((element) => getComputedStyle(element).borderBottomWidth), "0px");
-    assert.deepEqual(await cottonLinks.locator(":scope > a").allTextContents(), [
-      "Handloom Cotton", "Kala Cotton", "Organic Cotton", "Comb Cotton", "Fine Cotton",
+    assert.deepEqual(await cottonLinks.locator(":scope > .menu-tree-item > .menu-tree-row > a").allTextContents(), [
+      "Mercerized cotton", "Handloom Cotton", "Kala Cotton", "Kota Cottons", "Mul Mul cotton",
     ]);
+    assert.equal(await page.getByRole("link", { name: "Ikkat mercerized", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("link", { name: "Kanchi Cottons", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "Show Handloom Cotton subcategories" }).click();
+    const handloomChildren = page.locator('[aria-label="Handloom Cotton subcategories"]');
+    assert.deepEqual(await handloomChildren.getByRole("link").allTextContents(), [
+      "Kanchi Cottons", "Managalagiri Handloom", "Narayanpet Handloom",
+      "Paithani Cotton", "Uppada Cotton", "Venkatagiri Handloom",
+    ]);
+    await page.getByRole("button", { name: "Show Mercerized cotton subcategories" }).click();
+    assert.deepEqual(
+      await page.locator('[aria-label="Mercerized cotton subcategories"]').getByRole("link").allTextContents(),
+      ["Ikkat mercerized", "Naaryanpet mercerized"],
+    );
 
     const rootLink = page.getByRole("link", { name: "Narayanpet", exact: true });
     assert.equal(await rootLink.getAttribute("href"), "/Collections?categoryId=narayanpet-root");
@@ -307,7 +326,7 @@ test("collection menu balances Cotton links and discloses regional subcategories
     assert.equal(await expandedDisclosure.getAttribute("aria-expanded"), "true");
     const regionalLinks = page.locator('[aria-label="Narayanpet subcategories"]');
     await regionalLinks.waitFor();
-    assert.deepEqual(await regionalLinks.locator(":scope > a").allTextContents(), [
+    assert.deepEqual(await regionalLinks.locator(":scope > .menu-tree-item > .menu-tree-row > a").allTextContents(), [
       "Narayanpet Cotton", "Narayanpet Silk", "Narayanpet Checks",
     ]);
     await expandedDisclosure.click();
@@ -316,12 +335,16 @@ test("collection menu balances Cotton links and discloses regional subcategories
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await openCollections();
+    await page.getByRole("button", { name: "Cotton", exact: true }).click();
+    await page.getByRole("button", { name: "Show Handloom Cotton subcategories" }).waitFor();
+    await page.getByRole("button", { name: "Show Handloom Cotton subcategories" }).click();
+    await page.getByRole("link", { name: "Kanchi Cottons", exact: true }).waitFor();
     const mobileDisclosure = page.getByRole("button", { name: "Show Narayanpet subcategories" });
     assert.equal(await mobileDisclosure.getAttribute("aria-expanded"), "false");
     assert.ok(await mobileDisclosure.evaluate((element) => element.getBoundingClientRect().height >= 44));
     await mobileDisclosure.click();
     await page.getByRole("link", { name: "Narayanpet Cotton", exact: true }).waitFor();
-    assert.ok(await page.locator('[aria-label="Narayanpet subcategories"] > a').first().evaluate((element) => element.getBoundingClientRect().height >= 44));
+    assert.ok(await page.locator('[aria-label="Narayanpet subcategories"] a').first().evaluate((element) => element.getBoundingClientRect().height >= 44));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "the mobile menu must not cause horizontal overflow");
   } finally {
     await page.close();
