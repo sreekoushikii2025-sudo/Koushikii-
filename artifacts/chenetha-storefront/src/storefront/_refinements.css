@@ -34,17 +34,23 @@
 .kq .head-actions .optional{display:inline-flex}
 .kq .mobile-menu{display:none}
 .kq .collection-nav>summary{display:flex;align-items:center;gap:5px;padding:12px 0}
-.kq .mega-menu{left:50%;transform:translateX(-50%);width:min(1040px,calc(100vw - 48px));grid-template-columns:minmax(0,1.2fr) minmax(0,.85fr) minmax(0,.85fr);gap:24px;padding:26px;background:#fbf6ed}
+.kq .mega-menu{left:50%;transform:translateX(-50%);width:min(1040px,calc(100vw - 48px));max-height:calc(100dvh - 112px);overflow:auto;grid-template-columns:minmax(0,1.2fr) minmax(0,.85fr) minmax(0,.85fr);gap:24px;padding:26px;background:#fbf6ed}
 .kq .mega-menu strong{font-size:24px}
 .kq .mega-menu a{font-size:12px}
 .kq .menu-dynamic-links{display:flex;flex-direction:column;gap:2px;min-width:0}
 .kq .menu-dynamic-links a{min-width:0;overflow-wrap:anywhere}
 .kq .mega-menu>div{min-width:0}
 .kq .mega-menu>div+div{border-left:1px solid var(--line);padding-left:22px}
-.kq .mega-menu .menu-dynamic-links{max-height:55dvh;overflow:auto}
-.kq .mega-menu .menu-fabric-trigger{display:flex;align-items:center;justify-content:space-between;width:100%;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kq .mega-menu .menu-dynamic-links{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kq .mega-menu .menu-fabric-links,.kq .mega-menu .menu-root-groups,.kq .mega-menu .menu-subcategory-grid{max-height:min(48dvh,520px);overflow:auto;overscroll-behavior:contain}
+.kq .mega-menu .menu-subcategory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:2px 12px}
+.kq .mega-menu .menu-category-link{min-width:0;overflow-wrap:anywhere;padding-top:6px;padding-bottom:6px}
+.kq .mega-menu .menu-category-group{padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+.kq .mega-menu .menu-category-root{display:block;padding:6px 0;color:var(--red);font-weight:600}
+.kq .mega-menu .menu-fabric-trigger{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:40px;padding:8px;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .kq .mega-menu .menu-fabric-trigger[aria-pressed=true]{color:var(--red);font-weight:600}
-.kq .mega-menu .menu-fabric-trigger svg{flex:none;transition:transform .18s ease}
+.kq .mega-menu .menu-fabric-trigger:hover,.kq .mega-menu .menu-category-link:hover,.kq .mega-menu .menu-category-root:hover{background:#f2e9d9;color:var(--red)}
+.kq .mega-menu .menu-fabric-trigger svg{flex:none}
 .kq .mega-menu .menu-fabric-trigger[aria-pressed=true] svg{transform:rotate(90deg)}
 .kq .mega-menu .menu-regional-panel{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .kq .mega-menu .menu-regional-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:6px;color:var(--muted);font-size:11px;font-weight:600}
@@ -82,6 +88,9 @@
  .kq .collection-nav{width:100%}
   .kq .mega-menu{position:static;left:auto;transform:none;width:100%;grid-template-columns:1fr;margin:4px 0 12px;box-shadow:none}
   .kq .mega-menu>div+div{border-left:0;border-top:1px solid var(--line);padding:16px 0 0}
+  .kq .mega-menu .menu-root-groups,.kq .mega-menu .menu-fabric-links{max-height:32dvh}
+  .kq .mega-menu .menu-subcategory-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:36dvh}
+  .kq .mega-menu .menu-fabric-trigger{min-height:46px}
   .kq .head-actions{gap:7px}
   .kq .head-icon-group{gap:7px}
  .kq .head-actions .optional{display:none}
@@ -230,7 +239,8 @@
 @media(max-width:767px){
  .kq .mega-menu{grid-template-columns:1fr;width:100%}
  .kq .mega-menu>div+div{border-left:0;border-top:1px solid var(--line);padding:18px 0 0}
- .kq .mega-menu .menu-dynamic-links{max-height:32dvh}
+ .kq .mega-menu .menu-dynamic-links{max-height:none}
+ .kq .mega-menu .menu-fabric-links{max-height:32dvh}
  .kq .taxonomy-link-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .kq .taxonomy-link-grid>a{grid-template-columns:52px minmax(0,1fr);column-gap:8px;padding:8px}
  .kq .taxonomy-link-grid>a>.textile{width:52px;height:58px}

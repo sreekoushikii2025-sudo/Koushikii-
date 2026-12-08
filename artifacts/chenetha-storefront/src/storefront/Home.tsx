@@ -362,10 +362,10 @@ export function Home(){
   const published=siteContent.data?.items||[];
   const homeTiles=published.filter(item=>item.kind==="home_image"&&item.published) as (SiteContentItem & {placement:HomeTilePlacement|null})[];
    const fabricCategories=getCategoryRoots(categories,"fabric");
-   const fabricCards=fabricCategories.map(category=>{
+   const fabricCards=fabricCategories.map((category,index)=>{
     const name=category.name;
-    const normalized=name.toLowerCase();
-     const pattern=name==="Cotton"?"cotton":name==="Silk"?"silk":name==="Cotton-Silk"?"cotton-silk":"cotton";
+     const patterns=["cotton","silk","cotton-silk","s1","s2","s3"];
+     const pattern=patterns[index%patterns.length];
      const categoryAliases=new Set([category.name,...category.legacyValues].map(value=>value.trim().toLowerCase()));
      const tile=homeTiles.find(item=>item.placement==="fabric_tile"&&categoryAliases.has(item.title.trim().toLowerCase()));
      return {name,pattern,tile,category};
@@ -389,7 +389,7 @@ export function Home(){
       {fabricCards.length?<div className="fabric-grid home-horizontal-track" role="region" aria-label="Shop by Fabric" tabIndex={0}>
         {fabricCards.map(item=><a className="fabric-card" key={item.category.id} href={categoryHref(item.category)}>
           {item.category.imageUrl||item.tile?.imageUrl?<img className="dynamic-home-tile-image" src={item.category.imageUrl||item.tile?.imageUrl||""} alt={item.tile?.altText||item.name} loading="lazy"/>:<Textile pattern={item.pattern} label={item.name}/>}
-         <h3>{item.name}</h3><p data-testid={categoryDescriptionTestId("home-fabric",item.name)}>{item.tile?.body?.trim()||(item.name==="Others"?"Explore other materials and blended fabrics.":`Explore published pieces made with ${item.name.toLowerCase()}.`)}</p><span className="link">Shop {item.name} →</span>
+         <h3>{item.name}</h3><p data-testid={categoryDescriptionTestId("home-fabric",item.name)}>{item.tile?.body?.trim()||item.category.description?.trim()||"Explore published pieces in this category."}</p><span className="link">Shop {item.name} →</span>
        </a>)}
        </div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading available fabrics…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Fabric categories appear when published products have a fabric value."}</p>}
   </div></section>

@@ -44,3 +44,22 @@ test("visible navigation roots and direct children are sorted from managed data"
   assert.deepEqual(getCategoryRoots(categories, "fabric").map(({ id }) => id), ["fabric"]);
   assert.deepEqual(getCategoryChildren(categories, "fabric").map(({ id }) => id), ["handloom"]);
 });
+
+test("independent classification groups keep their own roots and product matches", () => {
+  const mixed = [
+    ...categories,
+    { ...categories[0], id: "regional", name: "Narayanpet", slug: "narayanpet", productField: "regionalHandloom", categoryType: "Regional Handlooms", parentId: null, legacyValues: ["Narayanpet"] },
+    { ...categories[0], id: "weave", name: "Ikat", slug: "ikat", productField: "craftTechnique", categoryType: "Weave / Print", parentId: null, legacyValues: ["Ikat"] },
+  ];
+  const classified = {
+    id: "classified",
+    attributes: { fabric: "Handloom cotton", regionalHandloom: "Narayanpet", craftTechnique: "Ikat" },
+  };
+
+  assert.deepEqual(getCategoryRoots(mixed, "fabric").map(({ id }) => id), ["fabric"]);
+  assert.deepEqual(getCategoryRoots(mixed, "regionalHandloom").map(({ id }) => id), ["regional"]);
+  assert.deepEqual(getCategoryRoots(mixed, "craftTechnique").map(({ id }) => id), ["weave"]);
+  assert.equal(productMatchesCategory(classified, mixed[0], mixed), true);
+  assert.equal(productMatchesCategory(classified, mixed[4], mixed), true);
+  assert.equal(productMatchesCategory(classified, mixed[5], mixed), true);
+});

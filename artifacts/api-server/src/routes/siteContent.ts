@@ -11,8 +11,8 @@ import {
   UpdateSiteContentParams,
   UpdateSiteContentResponse,
 } from "@workspace/api-zod";
-import { db, siteContentTable, type SiteContent } from "@workspace/db";
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { db, catalogCategoriesTable, siteContentTable, type SiteContent } from "@workspace/db";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { pipeline } from "node:stream/promises";
 import { requireMerchantAdmin } from "../middlewares/merchantAdminAuth";
@@ -206,8 +206,11 @@ async function removeUnreferencedAssets(candidates: Array<string | null>) {
     mobileImageUrl: siteContentTable.mobileImageUrl,
     mediaUrl: siteContentTable.mediaUrl,
   }).from(siteContentTable);
+  const categoryImages = await db.select({ imageUrl: catalogCategoriesTable.imageUrl })
+    .from(catalogCategoriesTable)
+    .where(isNull(catalogCategoriesTable.archivedAt));
   const usedIds = new Set(
-    remaining.flatMap((row) => [row.imageUrl, row.mobileImageUrl, row.mediaUrl])
+    [...remaining.flatMap((row) => [row.imageUrl, row.mobileImageUrl, row.mediaUrl]), ...categoryImages.map((row) => row.imageUrl)]
       .map(siteContentAssetIdFromUrl)
       .filter((id): id is string => Boolean(id)),
   );
@@ -344,7 +347,28 @@ async function hasPublishedMediaReference(assetId: string) {
       ),
     ))
     .limit(1);
-  return Boolean(row && (row.kind !== "customer_voice" || row.approved));
+  if (row && (row.kind !== "customer_voice" || row.approved)) return true;
+  const categories = await db.select().from(catalogCategoriesTable)
+    .where(and(
+      eq(catalogCategoriesTable.imageUrl, mediaUrl),
+      eq(catalogCategoriesTable.active, true),
+      eq(catalogCategoriesTable.visible, true),
+      isNull(catalogCategoriesTable.archivedAt),
+    ));
+  if (!categories.length) return false;
+  const activeCategories = await db.select().from(catalogCategoriesTable)
+    .where(isNull(catalogCategoriesTable.archivedAt));
+  const byId = new Map(activeCategories.map((category) => [category.id, category]));
+  return categories.some((category) => {
+    let current: typeof category | undefined = category;
+    const seen = new Set<string>();
+    while (current) {
+      if (!current.active || !current.visible || current.archivedAt || seen.has(current.id)) return false;
+      seen.add(current.id);
+      current = current.parentId ? byId.get(current.parentId) : undefined;
+    }
+    return true;
+  });
 }
 
 async function authorizeSiteMedia(

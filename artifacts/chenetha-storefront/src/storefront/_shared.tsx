@@ -88,13 +88,17 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
         {category,depth},
         ...getMenuDescendants(category.id,depth+1),
       ]);
-    const getMenuTree=(roots:typeof categories):Array<{category:typeof categories[number];depth:number}>=>
-      roots.flatMap(category=>[{category,depth:0},...getMenuDescendants(category.id)]);
     const activeCategoryLinks=activeCategory?getMenuDescendants(activeCategory.id):[];
-    const weaveMenuLinks=getMenuTree(weaveCategories);
-    const regionalMenuLinks=getMenuTree(regionalCategories);
     const renderCategoryLinks=(items:Array<{category:typeof categories[number];depth:number}>)=>
-      items.map(({category,depth})=><a key={category.id} href={categoryHref(category)} style={depth?{paddingLeft:depth*10}:undefined}>{category.name}</a>);
+      items.map(({category,depth})=><a key={category.id} className="menu-category-link" href={categoryHref(category)} style={depth?{paddingLeft:depth*10}:undefined}>{category.name}</a>);
+    const renderCategoryGroups=(roots:typeof categories)=>
+      roots.map(category=>{
+        const descendants=getMenuDescendants(category.id);
+        return <div className="menu-category-group" key={category.id}>
+          <a className="menu-category-root" href={categoryHref(category)}>{category.name}</a>
+          {descendants.length>0&&<div className="menu-subcategory-grid" role="group" aria-label={`${category.name} subcategories`}>{renderCategoryLinks(descendants)}</div>}
+        </div>;
+      });
   const shopifyCart=useShopifyCartMeta();
   const currentCart=useShopifyCart(shopifyCart?.id);
    const promotions=useGetShopifyStorefrontPromotions({query:{queryKey:getGetShopifyStorefrontPromotionsQueryKey(),staleTime:60_000}});
@@ -134,7 +138,7 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
               {activeCategory&&<div className="menu-regional-panel" id="menu-category-children" aria-live="polite">
                 <div className="menu-regional-heading"><span>{activeCategory.name}</span><a href={categoryHref(activeCategory)}>Shop all →</a></div>
                  {activeCategoryLinks.length?
-                   <div className="menu-dynamic-links" aria-label={`${activeCategory.name} subcategories`}>
+                   <div className="menu-dynamic-links menu-subcategory-grid" role="group" aria-label={`${activeCategory.name} subcategories`}>
                       {renderCategoryLinks(activeCategoryLinks)}
                   </div>
                   : <p className="menu-empty-state">Explore the published pieces in {activeCategory.name}.</p>}
@@ -143,13 +147,13 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
             <div className="mega-menu-section">
               <strong>Weave / Print</strong>
               {weaveCategories.length?
-                  <div className="menu-dynamic-links" aria-label="Weave / Print">{renderCategoryLinks(weaveMenuLinks)}</div>
+                  <div className="menu-root-groups" aria-label="Weave / Print">{renderCategoryGroups(weaveCategories)}</div>
                 : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No weave or print categories are available yet."}</p>}
             </div>
             <div className="mega-menu-section">
               <strong>Regional Handlooms</strong>
               {regionalCategories.length?
-                  <div className="menu-dynamic-links" aria-label="Regional Handlooms">{renderCategoryLinks(regionalMenuLinks)}</div>
+                  <div className="menu-root-groups" aria-label="Regional Handlooms">{renderCategoryGroups(regionalCategories)}</div>
                 : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No regional handlooms are available yet."}</p>}
             </div>
             {catalog.isLoading&&!catalog.data&&<p className="mega-menu-state" role="status">Loading published product categories…</p>}

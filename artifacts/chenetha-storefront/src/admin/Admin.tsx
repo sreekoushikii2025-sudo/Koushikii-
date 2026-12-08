@@ -42,8 +42,6 @@ import {
   isCustomerNavigationValue,
   parseClassificationValues,
   serializeClassificationValues,
-  REGIONAL_HANDLOOMS,
-  WEAVE_PRINTS,
 } from "../storefront/shopifyCatalogData";
 
 type ProductDraft = {
@@ -388,7 +386,7 @@ function ProductModal({ initial, onClose, onSave, busy, error, allowVariantEdits
   initial: ProductDraft; onClose: () => void; onSave: (draft: ProductDraft) => void; busy: boolean; error?: string;
   allowVariantEdits: boolean; currencyCode?: string; existingImage?: string | null; productId?: string;
   collections: ShopifyAdminCollection[]; collectionsLoading: boolean; collectionsError?: string;
-  classificationSuggestions: Record<"fabric" | "regionalHandloom" | "craftTechnique" | "region" | "colour", string[]>;
+  classificationSuggestions: Pick<Record<"fabric" | "regionalHandloom" | "craftTechnique" | "region" | "colour", string[]>, "region" | "colour">;
   productTypeSuggestions: string[];
   taxonomy: CatalogCategory[];
   taxonomyLoading: boolean;
@@ -506,9 +504,6 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
   } : blankProduct;
   const productList = catalogProducts.data?.products ?? [];
   const classificationSuggestions = {
-    fabric: uniqueValues([...productList.flatMap((item) => parseClassificationValues(item.fabric)), "Cotton", "Pure Cotton", "Silk", "Pure Silk", "Cotton-Silk"]),
-    regionalHandloom: uniqueValues([...REGIONAL_HANDLOOMS, ...productList.flatMap((item) => parseClassificationValues(item.regionalHandloom))]),
-    craftTechnique: uniqueValues([...WEAVE_PRINTS, ...productList.flatMap((item) => parseClassificationValues(item.craftTechnique))]),
     region: uniqueValues(productList.flatMap((item) => parseClassificationValues(item.region))),
     colour: uniqueValues(productList.flatMap((item) => parseClassificationValues(item.colour))),
   };

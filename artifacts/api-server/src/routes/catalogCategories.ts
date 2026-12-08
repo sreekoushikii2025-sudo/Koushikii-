@@ -149,6 +149,7 @@ function categoryValueConflictMessage(value: string, category: CatalogCategory) 
 
 function isSafeImageUrl(value: string | null | undefined) {
   if (!value) return true;
+  if (/^\/api\/site-content\/media\/[0-9a-f-]{36}$/i.test(value)) return true;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && !url.username && !url.password;

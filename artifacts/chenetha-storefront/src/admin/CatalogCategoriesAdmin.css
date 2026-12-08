@@ -35,6 +35,11 @@
 .merchant-app .category-editor input:not([type=checkbox]),.merchant-app .category-editor select,.merchant-app .category-editor textarea { width:100%; min-width:0; min-height:41px; padding:9px 11px; border:1px solid #e3d6cc; border-radius:6px; background:#fff; color:#3e3032; font:inherit; font-size:12px; }
 .merchant-app .category-editor textarea { resize:vertical; }
 .merchant-app .category-editor small { color:#8a7973; font-size:10px; font-weight:400; line-height:1.4; }
+.merchant-app .category-thumbnail-field { display:grid; grid-template-columns:minmax(0,1fr) 110px; gap:8px 12px; align-items:start; }
+.merchant-app .category-thumbnail-field>label { display:grid; grid-column:1/-1; gap:6px; color:#55454a; font-size:11px; font-weight:700; }
+.merchant-app .category-thumbnail-field>img,.merchant-app .category-thumbnail-empty { display:grid; width:110px; height:82px; place-items:center; border:1px solid #e3d6cc; background:#faf4ec; color:#8a7973; object-fit:cover; font-size:10px; }
+.merchant-app .category-thumbnail-field>div { display:grid; justify-items:start; gap:5px; }
+.merchant-app .category-thumbnail-field .button { min-height:36px; }
 .merchant-app .category-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .merchant-app .category-form-toggles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .merchant-app .category-form-toggles .check-line { display:flex; align-items:flex-start; gap:9px; padding:12px; border:1px solid #eadfd6; border-radius:6px; background:#faf4ec; }

@@ -207,6 +207,9 @@ test("archiving an unused leaf removes only that category from admin and shopper
     navigation.on("pageerror", (error) => console.error("[category-navigation-page-error]", error.message));
     await navigation.goto(`${origin}/tests/browser/fixture.html?screen=category-navigation`);
     const openFabricMenu = async () => {
+      if (await navigation.locator(".mobile-menu").isVisible()) {
+        await navigation.locator(".mobile-menu").click();
+      }
       await navigation.locator(".collection-nav > summary").click();
       await navigation.getByRole("button", { name: "Cotton", exact: true }).waitFor();
       await navigation.getByRole("button", { name: "Cotton", exact: true }).click();
@@ -214,15 +217,19 @@ test("archiving an unused leaf removes only that category from admin and shopper
     await openFabricMenu();
     await navigation.getByRole("link", { name: "Handloom Cotton", exact: true }).waitFor();
     assert.equal(await navigation.getByRole("link", { name: "Unused Cotton", exact: true }).count(), 0);
+    assert.equal(await navigation.getByRole("link", { name: "Shop all →" }).getAttribute("href"), "/Collections?categoryId=cotton-root");
     const subcategoryList = navigation.locator('[aria-label="Cotton subcategories"]');
-    assert.equal(await subcategoryList.evaluate((element) => getComputedStyle(element).flexDirection), "column");
+    assert.equal(await subcategoryList.evaluate((element) => getComputedStyle(element).display), "grid");
     assert.deepEqual(await subcategoryList.locator(":scope > a").allTextContents(), ["Handloom Cotton", "Kala Cotton"]);
 
+    await navigation.setViewportSize({ width: 390, height: 844 });
     await navigation.reload();
     await openFabricMenu();
     await navigation.getByRole("link", { name: "Handloom Cotton", exact: true }).waitFor();
     assert.equal(await navigation.getByRole("link", { name: "Unused Cotton", exact: true }).count(), 0);
     assert.deepEqual(await navigation.locator('[aria-label="Cotton subcategories"] > a').allTextContents(), ["Handloom Cotton", "Kala Cotton"]);
+    assert.equal(await navigation.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "the mobile navigation must not cause horizontal overflow");
+    assert.ok(await navigation.getByRole("button", { name: "Cotton", exact: true }).evaluate((element) => element.getBoundingClientRect().height >= 44), "mobile category buttons must have touch-sized targets");
     assert.ok(adminCategoryReads >= 3, "the admin list should be fetched again after refresh");
     assert.ok(publicCategoryReads >= 2, "the public menu should reload visible categories after refresh");
     assert.deepEqual(categories.find((entry) => entry.id === "handloom-cotton-sibling"), categoriesBefore.find((entry) => entry.id === "handloom-cotton-sibling"));
@@ -231,6 +238,79 @@ test("archiving an unused leaf removes only that category from admin and shopper
     await navigation.close();
   } finally {
     await admin.close();
+    await context.close();
+  }
+});
+
+test("merchant can upload and save a category thumbnail", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const categories = [category("cotton-root", "Cotton")];
+  const assetUrl = "/api/site-content/media/00000000-0000-4000-8000-000000000501";
+  const savedCategory = [];
+  let uploadRequests = 0;
+  await context.route("**/api/shopify/admin/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories }),
+  }));
+  await context.route("**/api/shopify/admin/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ currencyCode: "INR", products: [] }),
+  }));
+  await context.route("**/api/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories }),
+  }));
+  await context.route("**/api/site-content/uploads", async (route) => {
+    uploadRequests += 1;
+    const body = route.request().postDataJSON();
+    assert.equal(body.contentType, "image/png");
+    assert.ok(body.size > 0);
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        uploadUrl: "https://upload.example.test/signed",
+        objectPath: "/objects/uploads/00000000-0000-4000-8000-000000000501",
+        assetUrl,
+      }),
+    });
+  });
+  await context.route("https://upload.example.test/signed", (route) => route.fulfill({ status: 200, body: "" }));
+  await context.route("**/api/shopify/admin/categories/cotton-root", async (route) => {
+    assert.equal(route.request().method(), "PATCH");
+    const body = route.request().postDataJSON();
+    savedCategory.push(body);
+    categories[0] = { ...categories[0], ...body };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ category: categories[0] }),
+    });
+  });
+
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}/tests/browser/fixture.html?screen=category-admin`);
+    await page.getByRole("heading", { name: "Category management" }).waitFor();
+    await page.getByTestId("category-node-cotton-root").getByRole("button", { name: "Edit" }).click();
+    const dialog = page.getByRole("dialog");
+    const fileChooser = page.locator('.category-editor input[type="file"]');
+    await fileChooser.setInputFiles({
+      name: "cotton-thumbnail.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("small image fixture"),
+    });
+    await dialog.getByRole("img", { name: "Category thumbnail preview" }).waitFor();
+    await dialog.getByRole("button", { name: "Save category" }).click();
+    await page.getByText("Category changes saved.", { exact: true }).waitFor();
+    assert.equal(uploadRequests, 1);
+    assert.equal(savedCategory.length, 1);
+    assert.equal(savedCategory[0].imageUrl, assetUrl);
+  } finally {
+    await page.close();
     await context.close();
   }
 });

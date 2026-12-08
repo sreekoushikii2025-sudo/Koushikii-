@@ -8,11 +8,12 @@ import {
   useGetAdminCatalogCategories,
   useGetShopifyAdminProducts,
   useImportCatalogCategories,
+  useRequestSiteContentUpload,
   useUpdateCatalogCategory,
   type CatalogCategory,
   type CatalogCategoryInput,
 } from "@workspace/api-client-react";
-import { Check, ChevronDown, CircleAlert, FolderTree, LoaderCircle, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, FolderTree, ImagePlus, LoaderCircle, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { AdminLayout } from "./Admin";
 import { parseClassificationValues } from "../storefront/shopifyCatalogData";
 import "./CatalogCategoriesAdmin.css";
@@ -42,6 +43,18 @@ function slugify(value: string) {
 }
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message.replace(/^HTTP \d+ [^:]*:\s*/, "") : "Please try again.";
+}
+function putUploadedFile(file: File, uploadUrl: string) {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", uploadUrl);
+    request.setRequestHeader("Content-Type", file.type);
+    request.onload = () => request.status >= 200 && request.status < 300
+      ? resolve()
+      : reject(new Error(`Upload failed (${request.status}).`));
+    request.onerror = () => reject(new Error("Upload interrupted. Please try again."));
+    request.send(file);
+  });
 }
 function productFieldValues(product: { fabric: string; regionalHandloom: string; craftTechnique: string }, field: CatalogCategory["productField"]) {
   return parseClassificationValues(product[field]);
@@ -105,12 +118,42 @@ function CategoryEditor({
   } : blankDraft);
   const [slugEdited, setSlugEdited] = useState(Boolean(initial));
   const [error, setError] = useState("");
+  const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
+  const [thumbnailPreview, setThumbnailPreview] = useState(initial?.imageUrl ?? preset?.imageUrl ?? null);
+  const thumbnailInput = useRef<HTMLInputElement>(null);
   const create = useCreateCatalogCategory();
   const update = useUpdateCatalogCategory();
+  const requestUpload = useRequestSiteContentUpload();
   const parentOptions = categories.filter((category) => category.active && category.id !== initial?.id && !descendantIds(initial?.id ?? "", categories).has(category.id));
   const parent = draft.parentId ? categories.find((category) => category.id === draft.parentId) : undefined;
-  const busy = create.isPending || update.isPending;
+  const busy = create.isPending || update.isPending || requestUpload.isPending || uploadingThumbnail;
   const set = <K extends keyof CategoryDraft>(key: K, value: CategoryDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
+  useEffect(() => () => {
+    if (thumbnailPreview?.startsWith("blob:")) URL.revokeObjectURL(thumbnailPreview);
+  }, [thumbnailPreview]);
+  const uploadThumbnail = async (file?: File) => {
+    if (!file) return;
+    const acceptedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!acceptedTypes.includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setError("Choose a JPEG, PNG or WebP image up to 10 MB.");
+      return;
+    }
+    setError("");
+    setUploadingThumbnail(true);
+    try {
+      const result = await requestUpload.mutateAsync({
+        data: { name: file.name, size: file.size, contentType: file.type as "image/jpeg" | "image/png" | "image/webp" },
+      });
+      await putUploadedFile(file, result.uploadUrl);
+      const preview = URL.createObjectURL(file);
+      setThumbnailPreview(preview);
+      set("imageUrl", result.assetUrl);
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setUploadingThumbnail(false);
+    }
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -131,12 +174,15 @@ function CategoryEditor({
       return;
     }
     if (payload.imageUrl) {
-      try {
-        const url = new URL(payload.imageUrl);
-        if (url.protocol !== "https:" || url.username || url.password) throw new Error();
-      } catch {
-        setError("Use a secure https:// image URL, or leave the image blank.");
-        return;
+      const appMediaUrl = /^\/api\/site-content\/media\/[0-9a-f-]{36}$/i.test(payload.imageUrl);
+      if (!appMediaUrl) {
+        try {
+          const url = new URL(payload.imageUrl);
+          if (url.protocol !== "https:" || url.username || url.password) throw new Error();
+        } catch {
+          setError("Use a secure https:// image URL, or upload a category thumbnail.");
+          return;
+        }
       }
     }
     const options = { onSuccess: onSaved, onError: (reason: Error) => setError(errorMessage(reason)) };
@@ -144,7 +190,7 @@ function CategoryEditor({
     else create.mutate({ data: payload }, options);
   };
 
-  return <div className="category-editor-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  return <div className="category-editor-backdrop" role="presentation" onMouseDown={(event) => { if (!busy && event.target === event.currentTarget) onClose(); }}>
     <section className="category-editor" role="dialog" aria-modal="true" aria-labelledby="category-editor-title">
       <header><div><span className="eyebrow">{initial ? "EDIT HIERARCHY" : "NEW ENTRY"}</span><h2 id="category-editor-title">{initial ? "Edit category" : draft.parentId ? "Add subcategory" : "Add category"}</h2></div><button className="button button-quiet" type="button" onClick={onClose}>Close</button></header>
       <form onSubmit={submit}>
@@ -159,7 +205,14 @@ function CategoryEditor({
         </div>}
         <label>URL slug<input required maxLength={120} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={draft.slug} onChange={(event) => { setSlugEdited(true); set("slug", slugify(event.target.value)); }} placeholder="handloom-cotton"/></label>
         <label>Description<textarea maxLength={1000} rows={3} value={draft.description ?? ""} onChange={(event) => set("description", event.target.value || null)} placeholder="A short description for shoppers."/></label>
-        <label>Image / thumbnail URL<input type="url" value={draft.imageUrl ?? ""} onChange={(event) => set("imageUrl", event.target.value || null)} placeholder="https://…"/><small>Optional. Provide an https image link.</small></label>
+        <div className="category-thumbnail-field">
+          <label htmlFor="category-thumbnail-url">Image / thumbnail URL<input id="category-thumbnail-url" type="url" value={draft.imageUrl ?? ""} onChange={(event) => { set("imageUrl", event.target.value || null); setThumbnailPreview(event.target.value || null); }} placeholder="https://…"/></label>
+          {thumbnailPreview ? <img src={thumbnailPreview} alt="Category thumbnail preview"/> : <span className="category-thumbnail-empty"><ImagePlus size={20}/>No thumbnail selected</span>}
+          <div><input ref={thumbnailInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void uploadThumbnail(file); }}/>
+            <button type="button" className="button button-quiet" onClick={() => thumbnailInput.current?.click()} disabled={busy}><Upload size={15}/>{uploadingThumbnail ? "Uploading…" : "Upload thumbnail"}</button>
+            <small>Optional · JPEG, PNG or WebP up to 10 MB. Secure image URLs are also accepted.</small>
+          </div>
+        </div>
         <label>Display order<input type="number" min="0" max="10000" value={draft.displayOrder} onChange={(event) => set("displayOrder", Number(event.target.value))}/></label>
         <div className="category-form-toggles">
           <label className="check-line"><input type="checkbox" checked={draft.visible} onChange={(event) => set("visible", event.target.checked)}/><span><b>Visible</b><small>Shown to shoppers when active.</small></span></label>
