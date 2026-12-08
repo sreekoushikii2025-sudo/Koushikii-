@@ -9,20 +9,21 @@ in production.
 
 - **Railway storefront/API deployment:** custom domain
   `https://koushikii.com` serves the combined app. On 2026-12-08 the active
-  deployment completed successfully; the homepage and `/api/readyz` returned
-  HTTP 200, with no Railway service issues.
-- **Category order correction:** mega-menu fabric, weave, and regional category
-  lists render vertically in saved order. The current Cotton list was checked
-  against live category data in a browser; taxonomy/navigation tests and the
-  category archive browser test passed. The production deployment includes
-  this correction.
+  deployment from commit `6a74577c012691f1f296434959523df195105fe0` completed
+  successfully. The homepage, `/api/readyz`, and `/api/categories` returned
+  HTTP 200; Railway reported the service online with no active issues.
+- **Category navigation and thumbnail updates:** the production build includes
+  the dynamic Collections mega menu, responsive subcategory layout, category
+  thumbnail upload support, and category media visibility checks. Live
+  `/api/categories` returned 34 categories after deployment. Browser, API,
+  taxonomy, and navigation tests passed before release.
 - **Category-management implementation:** admin category APIs, database
   hierarchy, archive safety, product classification mapping, and storefront
   consumers are present in the repository. The archived-category browser test
   verifies that an unused category leaves shopper navigation without removing
   other categories.
-- **Build checks for the deployed category change:** storefront/API typechecks
-  and `pnpm run build:railway` passed. A non-blocking Vite sourcemap warning
+- **Build checks for the deployed category change:** workspace typechecks and
+  `pnpm run build:railway` passed. A non-blocking Vite sourcemap warning
   appeared during the build; production health checks succeeded.
 
 ## Implemented, but production verification is incomplete
