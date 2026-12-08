@@ -18,6 +18,12 @@ in production.
   support, and category media visibility checks. Live `/api/categories`
   returned 34 categories after deployment. Browser, API, taxonomy, and
   navigation tests passed before release.
+- **Nested Collections navigation:** direct categories and expanded descendant
+  levels are live on Railway. The production API returned the expected 34
+  categories and child counts; the Cotton, Mercerized cotton, Handloom Cotton,
+  and Narayanpet paths passed live browser checks. Deployed on 2026-12-08 from
+  commit `4e8b045fbe2661cce2c621cab15844a5e566d2b6`; no production category data
+  was changed.
 - **Category-management implementation:** admin category APIs, database
   hierarchy, archive safety, product classification mapping, and storefront
   consumers are present in the repository. The archived-category browser test
@@ -29,13 +35,6 @@ in production.
 
 ## Implemented, but production verification is incomplete
 
-- **Nested Collections navigation:** Replit development now renders the supplied
-  category hierarchy one level at a time, including nested Cotton branches and
-  expandable Regional Handlooms. All 34 supplied category records are present in
-  the isolated Replit development database; existing product classifications
-  were preserved. The pre-existing Kanchipuram root was not in the supplied list
-  and remains unchanged. Browser tests cover the three-level flow. This update
-  is not deployed to Railway.
 - **Damage/defect returns:** shopper request/timeline UI, merchant queue and
   checklist, return shipment and Cashfree refund workflows, database schema,
   and API tests exist. Policy is limited to damage in transit and defects on
