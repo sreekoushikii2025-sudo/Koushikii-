@@ -31,10 +31,11 @@ in production.
 
 - **Nested Collections navigation:** Replit development now renders the supplied
   category hierarchy one level at a time, including nested Cotton branches and
-  expandable Regional Handlooms. Browser tests cover the three-level flow. This
-  update is not deployed to Railway; the current Replit development API returns
-  only Cotton and Handloom Cotton, so the full supplied category tree is not
-  present in development data.
+  expandable Regional Handlooms. All 34 supplied category records are present in
+  the isolated Replit development database; existing product classifications
+  were preserved. The pre-existing Kanchipuram root was not in the supplied list
+  and remains unchanged. Browser tests cover the three-level flow. This update
+  is not deployed to Railway.
 - **Damage/defect returns:** shopper request/timeline UI, merchant queue and
   checklist, return shipment and Cashfree refund workflows, database schema,
   and API tests exist. Policy is limited to damage in transit and defects on
