@@ -9,14 +9,15 @@ in production.
 
 - **Railway storefront/API deployment:** custom domain
   `https://koushikii.com` serves the combined app. On 2026-12-08 the active
-  deployment from commit `6a74577c012691f1f296434959523df195105fe0` completed
+  deployment from commit `48af98a8b3f2a8f8ec0ec26a447114a511d66647` completed
   successfully. The homepage, `/api/readyz`, and `/api/categories` returned
   HTTP 200; Railway reported the service online with no active issues.
 - **Category navigation and thumbnail updates:** the production build includes
-  the dynamic Collections mega menu, responsive subcategory layout, category
-  thumbnail upload support, and category media visibility checks. Live
-  `/api/categories` returned 34 categories after deployment. Browser, API,
-  taxonomy, and navigation tests passed before release.
+  the dynamic Collections mega menu, balanced Cotton subcategory columns,
+  collapsed Regional Handlooms subcategories, category thumbnail upload
+  support, and category media visibility checks. Live `/api/categories`
+  returned 34 categories after deployment. Browser, API, taxonomy, and
+  navigation tests passed before release.
 - **Category-management implementation:** admin category APIs, database
   hierarchy, archive safety, product classification mapping, and storefront
   consumers are present in the repository. The archived-category browser test
