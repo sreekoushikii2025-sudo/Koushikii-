@@ -30,9 +30,9 @@ in production.
   browser test and storefront typecheck pass.
 - **Saree Care image management:** Admin upload controls and the public Care
   Guide rendering are implemented using the existing protected site-media
-  flow. The development Neon enum migration is prepared but not applied; the
-  preview upload path is not operational until that migration is approved and
-  applied. No production database changes were made.
+  flow. The development Neon enum migration (`care_image`) is applied and
+  verified on `NEON_DEV_DATABASE_URL`; production Neon remains untouched until
+  explicitly approved for release.
 - **Category-management implementation:** admin category APIs, database
   hierarchy, archive safety, product classification mapping, and storefront
   consumers are present in the repository. The archived-category browser test

@@ -17,4 +17,4 @@ As observed on 2026-12-09, the connected Neon MCP project `Koushikii` exposed on
 
 **Why:** The app's `NEON_DEV_DATABASE_URL` is external, and the connected Neon integration can be scoped to a different project or branch than the preview connection.
 
-**How to apply:** Before any preview migration, reconcile the Neon integration's branch list with the actual preview database. If only production appears, stop and reconnect the correct project; never create the preview migration branch from production by assumption.
+**How to apply:** Before any preview migration, reconcile the Neon integration's branch list with the actual preview database. If the Neon integration exposes only production, verify separation by comparing `pg_control_system().system_identifier` between `NEON_DEV_DATABASE_URL` and the Neon production branch (without printing connection strings). Once distinct clusters are confirmed and the user has approved a development-only migration, apply the SQL migration directly via `NEON_DEV_DATABASE_URL` and verify production remains unchanged.
