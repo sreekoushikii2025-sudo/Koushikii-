@@ -442,6 +442,78 @@ test("merchant can upload and publish a matching Shop by Weave tile image", asyn
   await context.close();
 });
 
+test("merchant can upload and publish a Saree Care fabric image", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  const uploads = [];
+  const savedItems = [];
+  await page.route("**/api/shopify/admin/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ currencyCode: "INR", products: [] }),
+  }));
+  await page.route("**/api/shopify/admin/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories: [] }),
+  }));
+  await page.route("**/api/site-content/uploads", async (route) => {
+    uploads.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        uploadUrl: `${origin}/mock-care-image-upload`,
+        assetUrl: "https://cdn.example.test/care-cotton.webp",
+      }),
+    });
+  });
+  await page.route("**/mock-care-image-upload", async (route) => {
+    assert.equal(route.request().method(), "PUT");
+    await route.fulfill({ status: 200, body: "" });
+  });
+  await page.route("**/api/site-content", async (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
+    }
+    const body = route.request().postDataJSON();
+    savedItems.push(body);
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...body,
+        id: "care-cotton-image",
+        createdAt: "2026-12-09T00:00:00.000Z",
+        updatedAt: "2026-12-09T00:00:00.000Z",
+      }),
+    });
+  });
+  await page.goto(`${origin}/tests/browser/fixture.html?screen=care-image-editor`);
+  await page.getByRole("dialog").waitFor();
+  await page.getByLabel("Fabric").selectOption("Cotton");
+  await page.locator('.content-media-field input[type="file"]').setInputFiles({
+    name: "cotton-weave.webp",
+    mimeType: "image/webp",
+    buffer: Buffer.from("test-image"),
+  });
+  await page.getByAltText("Selected content preview").waitFor();
+  await page.getByRole("textbox", { name: "Image description" }).fill("Close-up of the cotton weave");
+  await page.getByRole("checkbox", { name: /Publish/ }).check();
+  await page.getByRole("button", { name: "Save content" }).click();
+  await page.getByTestId("care-image-editor-closed").waitFor();
+
+  assert.equal(uploads.length, 1);
+  assert.equal(uploads[0].contentType, "image/webp");
+  assert.equal(savedItems.length, 1);
+  assert.equal(savedItems[0].kind, "care_image");
+  assert.equal(savedItems[0].title, "Cotton");
+  assert.equal(savedItems[0].imageUrl, "https://cdn.example.test/care-cotton.webp");
+  assert.equal(savedItems[0].altText, "Close-up of the cotton weave");
+  assert.equal(savedItems[0].published, true);
+  await context.close();
+});
+
 test("merchant can publish fabric or weave descriptions without an image", async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();

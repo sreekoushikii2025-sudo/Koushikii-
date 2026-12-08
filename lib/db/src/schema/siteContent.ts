@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 export const siteContentKindEnum = pgEnum("site_content_kind", [
   "hero_slide",
   "home_image",
+  "care_image",
   "customer_voice",
   "video_post",
 ]);

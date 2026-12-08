@@ -30,6 +30,7 @@ const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+const CARE_FABRICS = ["Cotton", "Silk", "Cotton-silk", "Wool & other blends"] as const;
 
 function toResponseItem(row: SiteContent) {
   return {
@@ -62,14 +63,28 @@ function toResponseItem(row: SiteContent) {
 function invalidContentMessage(input: {
   kind: string;
   placement: string | null;
+  title: string;
   body: string | null;
   imageUrl: string | null;
   mediaUrl: string | null;
+  altText: string | null;
   ctaLabel: string | null;
   ctaUrl: string | null;
   published: boolean;
   approved: boolean;
 }) {
+  if (
+    input.kind === "care_image" &&
+    !CARE_FABRICS.some((fabric) => fabric.toLowerCase() === input.title.trim().toLowerCase())
+  ) {
+    return "Choose one of the supported Saree Care fabrics.";
+  }
+  if (input.kind === "care_image" && !input.imageUrl) {
+    return "Upload an image before saving this Saree Care fabric.";
+  }
+  if (input.kind === "care_image" && !input.altText?.trim()) {
+    return "Add an image description before saving this Saree Care fabric.";
+  }
   if (
     (input.kind === "hero_slide" || (input.kind === "home_image" && input.placement === "regional_handloom_tile")) &&
     !input.imageUrl
@@ -154,7 +169,7 @@ async function normalizeMediaUrl(
 
 async function prepareInput(
   input: {
-    kind: "hero_slide" | "home_image" | "customer_voice" | "video_post";
+    kind: "hero_slide" | "home_image" | "care_image" | "customer_voice" | "video_post";
     placement: "fabric_tile" | "weave_tile" | "regional_handloom_tile" | null;
     title: string;
     eyebrow: string | null;
@@ -184,7 +199,9 @@ async function prepareInput(
   const mediaUrl = await normalizeMediaUrl(input.mediaUrl, "video", ownerId);
   return {
     ...input,
-    title: input.title.trim(),
+    title: input.kind === "care_image"
+      ? CARE_FABRICS.find((fabric) => fabric.toLowerCase() === input.title.trim().toLowerCase())!
+      : input.title.trim(),
     eyebrow: input.eyebrow?.trim() || null,
     body: input.body?.trim() || null,
     imageUrl,
@@ -196,6 +213,15 @@ async function prepareInput(
     linkedProductId: input.linkedProductId?.trim() || null,
     approved: input.kind === "customer_voice" && input.approved,
   };
+}
+
+async function careImageTitleInUse(title: string, exceptId?: string) {
+  const matches = await db.select({ id: siteContentTable.id }).from(siteContentTable)
+    .where(and(
+      eq(siteContentTable.kind, "care_image"),
+      sql`lower(${siteContentTable.title}) = ${title.trim().toLowerCase()}`,
+    ));
+  return matches.some((item) => item.id !== exceptId);
 }
 
 async function removeUnreferencedAssets(candidates: Array<string | null>) {
@@ -265,6 +291,9 @@ router.post("/site-content", requireMerchantAdmin, async (req, res) => {
   const ownerId = getAuth(req).userId;
   if (!ownerId) return res.status(401).json({ error: "Sign in with a merchant account to continue." });
   try {
+    if (parsed.data.kind === "care_image" && await careImageTitleInUse(parsed.data.title)) {
+      return res.status(409).json({ error: "This fabric already has a Saree Care image. Edit its existing entry instead." });
+    }
     if (parsed.data.kind === "home_image" && parsed.data.placement) {
       const [existing] = await db.select({ id: siteContentTable.id }).from(siteContentTable).where(and(
         eq(siteContentTable.kind, "home_image"),
@@ -299,6 +328,12 @@ router.put("/site-content/:id", requireMerchantAdmin, async (req, res) => {
     const [previous] = await db.select().from(siteContentTable)
       .where(eq(siteContentTable.id, params.data.id));
     if (!previous) return res.status(404).json({ error: "This content item no longer exists." });
+    if (
+      parsed.data.kind === "care_image" &&
+      await careImageTitleInUse(parsed.data.title, params.data.id)
+    ) {
+      return res.status(409).json({ error: "This fabric already has a Saree Care image. Edit its existing entry instead." });
+    }
     const input = await prepareInput(parsed.data, ownerId);
     const [row] = await db.update(siteContentTable)
       .set({ ...input, updatedAt: new Date() })

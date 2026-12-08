@@ -1,6 +1,6 @@
 # Chenetha by Koushikii — project context
 
-**Last checked:** 2026-12-08. This document combines repository inspection,
+**Last checked:** 2026-12-09. This document combines repository inspection,
 current project memory, the available conversation context, and the attached
 requirements for dynamic categories and damage claims. It does not reconstruct
 conversation history that is no longer available.
@@ -64,8 +64,8 @@ Important routes include:
 The app database stores operational/editorial data, not a replacement Shopify
 catalog:
 
-- `site_content_items`: hero, tile, video, and other editorial content, including
-  publication/approval controls.
+- `site_content_items`: hero, tile, Saree Care fabric images, video, and other
+  editorial content, including publication/approval controls.
 - `storefront_discount_promotions`: presentation/marketing metadata tied to
   Shopify discount identifiers.
 - `storefront_return_settings`: return-claim policy settings.
@@ -250,8 +250,10 @@ provider contract and migration/test cautions.
 ## 13. Admin panel
 
 The protected single-store workroom provides overview, product/variant/media
-management, discounts, category management, editorial content, returns, and
-store settings. Shopify remains the place for payment-provider configuration,
+management, discounts, category management, editorial content (including
+Saree Care fabric images), returns, and store settings. Saree Care images use
+the existing protected site-media upload flow and appear publicly only when
+published. Shopify remains the place for payment-provider configuration,
 shipping setup, and broader store operations.
 
 Merchant API authorization must remain server-side. A Clerk session alone does

@@ -127,6 +127,7 @@
 .kq .care-panel{background:#faf5e9;border:1px solid var(--line);border-top:0;padding:34px;margin-bottom:46px}
 .kq .care-panel-heading{display:grid;grid-template-columns:72px 1fr;gap:24px;align-items:center;margin-bottom:22px}
 .kq .care-swatch{width:72px;height:90px;min-height:0}
+.kq .care-swatch-image{object-fit:cover;background:var(--cream)}
 .kq .care-panel h2{font-size:38px}
 .kq .care-panel-heading p{margin-bottom:0}
 .kq .care-rules{display:grid;grid-template-columns:1fr 1fr;gap:0 35px}

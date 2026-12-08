@@ -83,6 +83,15 @@ export function ContentPreview({
             </div>
           </section>}
 
+          {draft.kind === "care_image" && <section className="care-panel" aria-label="Saree Care image preview">
+            <div className="care-panel-heading">
+              {item.imageUrl
+                ? <img className="textile care-swatch care-swatch-image" src={item.imageUrl} alt={item.altText || `${item.title} fabric detail`}/>
+                : <PreviewNeedsMedia>Upload an image to preview this fabric tab.</PreviewNeedsMedia>}
+              <div><span className="eyebrow">CARE BY FABRIC</span><h2>{item.title}</h2><p className="muted">{item.altText || "Image description will appear here for accessibility."}</p></div>
+            </div>
+          </section>}
+
           {draft.kind === "customer_voice" && (item.body?.trim()
             ? <Reviews items={[item]}/>
             : <PreviewNeedsMedia>Add the exact customer-approved words to see the quote preview.</PreviewNeedsMedia>)}

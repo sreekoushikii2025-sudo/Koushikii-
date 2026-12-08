@@ -1,6 +1,6 @@
 # Implementation status
 
-**Snapshot date:** 2026-12-08  
+**Snapshot date:** 2026-12-09
 **Scope:** Repository state plus the currently available conversation and
 project memory. This file does not claim that every provider flow was exercised
 in production.
@@ -28,6 +28,11 @@ in production.
   saved border details and design/pattern values from the existing Shopify
   product-details metafield. Blank optional values remain hidden; the focused
   browser test and storefront typecheck pass.
+- **Saree Care image management:** Admin upload controls and the public Care
+  Guide rendering are implemented using the existing protected site-media
+  flow. The development Neon enum migration is prepared but not applied; the
+  preview upload path is not operational until that migration is approved and
+  applied. No production database changes were made.
 - **Category-management implementation:** admin category APIs, database
   hierarchy, archive safety, product classification mapping, and storefront
   consumers are present in the repository. The archived-category browser test

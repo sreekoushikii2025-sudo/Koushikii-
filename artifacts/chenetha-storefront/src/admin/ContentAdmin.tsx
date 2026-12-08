@@ -16,6 +16,7 @@ import "./ContentAdmin.css";
 type Kind = SiteContentInput["kind"];
 type Placement = "fabric_tile" | "weave_tile" | "regional_handloom_tile";
 type Draft = SiteContentInput & { placement: Placement | null };
+const careFabricOptions = ["Cotton", "Silk", "Cotton-silk", "Wool & other blends"];
 const emptyDraft = (kind: Kind = "hero_slide"): Draft => ({
   kind, title: "", eyebrow: null, body: null, imageUrl: null, mobileImageUrl: null,
   imageFit: "cover", desktopImageAspectRatio: "4:3", mobileImageAspectRatio: "5:4", mediaUrl: null,
@@ -32,7 +33,7 @@ const draftFromItem = (item: SiteContentItem): Draft => ({
   placement: (item as SiteContentItem & { placement?: Placement | null }).placement || null,
   sortOrder: item.sortOrder, published: item.published, approved: item.approved,
 });
-const labels: Record<Kind, string> = { hero_slide: "Hero slides", home_image: "Home category content", customer_voice: "Customer voices", video_post: "Video posts" };
+const labels: Record<Kind, string> = { hero_slide: "Hero slides", home_image: "Home category content", care_image: "Saree Care images", customer_voice: "Customer voices", video_post: "Video posts" };
 const acceptedImage = ["image/jpeg", "image/png", "image/webp"];
 const acceptedVideo = ["video/mp4", "video/webm"];
 const readable = (error: unknown) => error instanceof Error ? error.message.replace(/^HTTP \d+ [^:]*:\s*/, "") : "Please try again.";
@@ -98,6 +99,21 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
     if (!item) setTargetItem(undefined);
     setDraft(current => ({ ...current, title }));
   };
+  const chooseCareFabric = (title: string) => {
+    const existing = existingItems.find(candidate =>
+      candidate.kind === "care_image" &&
+      candidate.title.trim().toLowerCase() === title.trim().toLowerCase(),
+    );
+    setError("");
+    setPreviews({});
+    if (existing) {
+      setTargetItem(existing);
+      setDraft(draftFromItem(existing));
+      return;
+    }
+    setTargetItem(undefined);
+    setDraft(current => ({ ...current, title, placement: null }));
+  };
   useEffect(() => () => localPreviewUrls.current.forEach(URL.revokeObjectURL), []);
   useEffect(() => {
     if (previewOpen) {
@@ -139,6 +155,8 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError("");
+    if (kind === "care_image" && !draft.imageUrl) return setError("Upload an image before saving this Saree Care fabric.");
+    if (kind === "care_image" && !draft.altText?.trim()) return setError("Add an image description before saving this Saree Care fabric.");
     if ((kind === "hero_slide" || (kind === "home_image" && draft.placement === "regional_handloom_tile")) && !draft.imageUrl) return setError("Upload an image before saving.");
     if (kind === "home_image" && !draft.placement) return setError("Choose a homepage placement for this image.");
     if (kind === "video_post" && !draft.mediaUrl) return setError("Upload an MP4 or WebM video before saving.");
@@ -161,15 +179,17 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
     <section className="admin-modal content-editor" role="dialog" aria-modal="true" aria-hidden={previewOpen} aria-labelledby="content-editor-title">
       <header className="modal-head"><div><span className="eyebrow">STOREFRONT CONTENT</span><h2 id="content-editor-title">{targetItem ? "Edit" : "Add"} {labels[kind].replace(/s$/, "").toLowerCase()}</h2></div><button className="icon-button" type="button" disabled={busy} onClick={onClose} aria-label="Close"><X size={18}/></button></header>
       <form className="admin-form" onSubmit={submit}>
-         {kind === "home_image" && <label>Homepage row<select required value={draft.placement || ""} onChange={event => {const placement=(event.target.value||null) as Placement|null;if(!item)setTargetItem(undefined);setDraft(current=>({...current,placement,title:""}));}}><option value="">Choose a homepage row</option><option value="fabric_tile">Shop by Fabric</option><option value="weave_tile">Shop by Weave</option><option value="regional_handloom_tile">Shop by Collection</option></select><span className="field-note">Fabric and weave descriptions can be added without an image. Collection tiles still require an image.</span></label>}
+          {kind === "home_image" && <label>Homepage row<select required value={draft.placement || ""} onChange={event => {const placement=(event.target.value||null) as Placement|null;if(!item)setTargetItem(undefined);setDraft(current=>({...current,placement,title:""}));}}><option value="">Choose a homepage row</option><option value="fabric_tile">Shop by Fabric</option><option value="weave_tile">Shop by Weave</option><option value="regional_handloom_tile">Shop by Collection</option></select><span className="field-note">Fabric and weave descriptions can be added without an image. Collection tiles still require an image.</span></label>}
          {kind === "home_image"
             ? <label>Category<select required value={draft.title} onChange={event => chooseHomeCategory(event.target.value)} disabled={!draft.placement || availableHomeImageOptions.length === 0}><option value="">Choose a category</option>{availableHomeImageOptions.map(value => {const exists=existingItems.some(existing=>existing.kind==="home_image"&&existing.placement===draft.placement&&existing.title.trim().toLowerCase()===value.trim().toLowerCase());return <option key={value} value={value}>{value}{exists?" · edit existing":""}</option>;})}</select><span className="field-note" data-testid="category-options-status">{availableHomeImageOptions.length ? "Categories come from Category Management; existing content can be selected and edited." : taxonomyQuery.isLoading ? "Loading managed categories…" : "No parent categories exist for this row yet. Add one in Category Management."}</span>{draft.placement && availableHomeImageOptions.length === 0 && !taxonomyQuery.isLoading && <button className="text-button" type="button" onClick={() => void taxonomyQuery.refetch()}>Retry loading categories</button>}</label>
+            : kind === "care_image"
+              ? <label>Fabric<select required value={draft.title} disabled={Boolean(targetItem)} onChange={event => chooseCareFabric(event.target.value)}><option value="">Choose a fabric</option>{careFabricOptions.map(value => {const exists=existingItems.some(existing=>existing.kind==="care_image"&&existing.title.trim().toLowerCase()===value.toLowerCase());return <option key={value} value={value}>{value}{exists?" · edit existing":""}</option>;})}</select><span className="field-note">This image appears beside the selected fabric’s care notes.</span></label>
            : <label>Title<input required maxLength={180} value={draft.title} onChange={event => set("title", event.target.value)} placeholder="A clear working title"/></label>}
         {(kind === "hero_slide" || kind === "video_post") && <label>Eyebrow <span className="label-hint">Optional</span><input maxLength={120} value={draft.eyebrow || ""} onChange={event => set("eyebrow", event.target.value || null)} placeholder="A short introduction"/></label>}
          {kind === "home_image" && (draft.placement === "fabric_tile" || draft.placement === "weave_tile") && <label>Category description <span className="label-hint">Optional</span><textarea data-testid="input-category-description" rows={3} maxLength={500} value={draft.body || ""} onChange={event => set("body", event.target.value || null)} placeholder="e.g. Light, breathable sarees for every day."/><span className="field-note">Shown below this fabric or weave name on the homepage.</span></label>}
          {(kind === "hero_slide" || kind === "video_post") && <label>{kind === "video_post" ? "Caption" : "Supporting copy"}<textarea rows={3} maxLength={3000} value={draft.body || ""} onChange={event => set("body", event.target.value || null)} placeholder="Optional supporting text"/></label>}
         {kind === "customer_voice" && <label>Exact customer-supplied quote<textarea required rows={5} maxLength={3000} value={draft.body || ""} onChange={event => set("body", event.target.value || null)} placeholder="Paste the approved quote exactly as supplied"/></label>}
-          {kind !== "video_post" ? <MediaField label="Image" url={previews.imageUrl || draft.imageUrl} required={kind === "hero_slide" || (kind === "home_image" && draft.placement === "regional_handloom_tile")} accept="image/jpeg,image/png,image/webp" onFile={file => void upload(file, "imageUrl")} onUrl={url => { set("imageUrl", url || null); if ((kind === "hero_slide" || (kind === "home_image" && draft.placement === "regional_handloom_tile")) && url !== draft.imageUrl) setDraft(current => ({ ...current, focalPointX: null, focalPointY: null })); if (!url) setPreviews(current => ({ ...current, imageUrl: undefined })); }}/> :
+          {kind !== "video_post" ? <MediaField label="Image" url={previews.imageUrl || draft.imageUrl} required={kind === "hero_slide" || kind === "care_image" || (kind === "home_image" && draft.placement === "regional_handloom_tile")} accept="image/jpeg,image/png,image/webp" onFile={file => void upload(file, "imageUrl")} onUrl={url => { set("imageUrl", url || null); if ((kind === "hero_slide" || (kind === "home_image" && draft.placement === "regional_handloom_tile")) && url !== draft.imageUrl) setDraft(current => ({ ...current, focalPointX: null, focalPointY: null })); if (!url) setPreviews(current => ({ ...current, imageUrl: undefined })); }}/> :
           <><MediaField label="Video file" url={previews.mediaUrl || draft.mediaUrl} required accept="video/mp4,video/webm" video onFile={file => void upload(file, "mediaUrl")} onUrl={url => { set("mediaUrl", url || null); if (!url) setPreviews(current => ({ ...current, mediaUrl: undefined })); }}/><MediaField label="Poster image" url={previews.imageUrl || draft.imageUrl} accept="image/jpeg,image/png,image/webp" onFile={file => void upload(file, "imageUrl")} onUrl={url => { set("imageUrl", url || null); if (!url) setPreviews(current => ({ ...current, imageUrl: undefined })); }}/></>}
          {kind === "home_image" && draft.placement === "regional_handloom_tile" && <>
            <MediaField label="Mobile image" url={previews.mobileImageUrl || draft.mobileImageUrl} accept="image/jpeg,image/png,image/webp" onFile={file => void upload(file, "mobileImageUrl")} onUrl={url => { set("mobileImageUrl", url || null); if (!url) setPreviews(current => ({ ...current, mobileImageUrl: undefined })); }}/>
@@ -181,7 +201,7 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
            />
          </>}
         {kind === "hero_slide" && <FocalPointField imageUrl={previews.imageUrl || draft.imageUrl} x={draft.focalPointX} y={draft.focalPointY} onChange={(x, y) => setDraft(current => ({ ...current, focalPointX: x, focalPointY: y }))} onReset={() => setDraft(current => ({ ...current, focalPointX: null, focalPointY: null }))}/>}
-        {(kind === "hero_slide" || kind === "home_image") && <label>Image description <span className="label-hint">For accessibility</span><input maxLength={500} value={draft.altText || ""} onChange={event => set("altText", event.target.value || null)} placeholder="Describe the image"/></label>}
+         {(kind === "hero_slide" || kind === "home_image" || kind === "care_image") && <label>Image description <span className="label-hint">For accessibility</span><input required={kind === "care_image"} maxLength={500} value={draft.altText || ""} onChange={event => set("altText", event.target.value || null)} placeholder="Describe the image"/></label>}
         {kind === "hero_slide" && <div className="form-row"><label>Button label<input maxLength={80} value={draft.ctaLabel || ""} onChange={event => set("ctaLabel", event.target.value || null)} placeholder="Explore the collection"/></label><label>Button destination<input maxLength={2048} value={draft.ctaUrl || ""} onChange={event => set("ctaUrl", event.target.value || null)} placeholder="/Collections"/></label></div>}
         {kind === "video_post" && <label>Link to a live Shopify product <span className="label-hint">Optional</span><select value={draft.linkedProductId || ""} onChange={event => set("linkedProductId", event.target.value || null)}><option value="">No linked product</option>{(shopify.data?.products || []).filter(product => product.status === "ACTIVE").map(product => <option key={product.id} value={product.id}>{product.title}</option>)}</select></label>}
         {kind === "customer_voice" && <label className="check-line"><input type="checkbox" checked={draft.approved} onChange={event => set("approved", event.target.checked)}/><span><b>Quote approved for publication</b><small>Only publish the exact quote supplied and approved by the customer.</small></span></label>}
@@ -348,7 +368,7 @@ export function AdminContent() {
     setNotice("");
     remove.mutate({ id: item.id }, { onSuccess: () => { void client.invalidateQueries({ queryKey: getGetAdminSiteContentQueryKey() }); void client.invalidateQueries({ queryKey: getGetSiteContentQueryKey() }); setNotice("Content removed."); }, onError: error => setNotice(readable(error)) });
   };
-  const icon = kind === "hero_slide" ? <ImagePlus size={19}/> : kind === "home_image" ? <ImagePlus size={19}/> : kind === "customer_voice" ? <MessageSquareQuote size={19}/> : <Film size={19}/>;
+  const icon = kind === "hero_slide" || kind === "home_image" || kind === "care_image" ? <ImagePlus size={19}/> : kind === "customer_voice" ? <MessageSquareQuote size={19}/> : <Film size={19}/>;
   return <AdminLayout title="Storefront content" eyebrow="THE PUBLIC STOREFRONT" action={<button className="button button-primary" onClick={() => setCreating(true)}><Plus size={16}/> Add {labels[kind].replace(/s$/, "").toLowerCase()}</button>}>
      <div className="content-intro"><div className="content-intro-mark">{icon}</div><div><b>Shape what shoppers see.</b><p>Manage published stories, category descriptions, images and video across the storefront. Drafts remain private to this workroom.</p></div></div>
     <div className="content-tabs" role="tablist" aria-label="Content type">{(Object.keys(labels) as Kind[]).map(value => <button key={value} role="tab" aria-selected={kind === value} className={kind === value ? "active" : ""} onClick={() => setKind(value)}>{labels[value]}<span>{content.data?.items.filter(item => item.kind === value).length ?? "—"}</span></button>)}</div>

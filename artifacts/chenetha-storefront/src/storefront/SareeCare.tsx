@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { getGetSiteContentQueryKey, useGetSiteContent } from "@workspace/api-client-react";
 import { Shell, PageHero, base } from "./_shared";
 
 const care = [
@@ -32,6 +33,10 @@ const care = [
 export function SareeCare() {
  const [selected, setSelected] = useState(0);
  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+ const content = useGetSiteContent({query:{queryKey:getGetSiteContentQueryKey(),staleTime:60_000}});
+ const careImages = new Map((content.data?.items ?? [])
+  .filter(item => item.kind === "care_image" && item.imageUrl)
+  .map(item => [item.title.toLowerCase(), {url:item.imageUrl!, alt:item.altText || `${item.title} fabric detail`}]));
  return <Shell>
   <PageHero eyebrow="Saree care guide" title="Good care. Lasting drapes." subtitle="Simple care tips for your sarees and dupattas, from everyday cotton to your special-occasion silk."/>
   <main className="wrap content">
@@ -46,7 +51,9 @@ export function SareeCare() {
     e.preventDefault();setSelected(next);tabs.current[next]?.focus();
    }}>{tab.name}</button>)}</div>
    {care.map((item,index)=><section key={item.name} hidden={selected!==index} className="care-panel" role="tabpanel" id={"care-panel-"+index} aria-labelledby={"care-tab-"+index} tabIndex={0}>
-    <div className="care-panel-heading"><span className={"textile care-swatch "+item.swatch} aria-hidden="true"/><div><h2>{item.title}</h2><p className="muted">{item.intro}</p></div></div>
+     <div className="care-panel-heading">{careImages.has(item.name.toLowerCase())
+       ? <img className="textile care-swatch care-swatch-image" src={careImages.get(item.name.toLowerCase())!.url} alt={careImages.get(item.name.toLowerCase())!.alt}/>
+       : <span className={"textile care-swatch "+item.swatch} aria-hidden="true"/>}<div><h2>{item.title}</h2><p className="muted">{item.intro}</p></div></div>
     <div className="care-rules">{item.rules.map(([title,copy],i)=><article className="care-rule" key={title}><span className="eyebrow">0{i+1} / {item.name}</span><h3 style={{marginTop:8}}>{title}</h3><p>{copy}</p></article>)}</div>
     <div className="guide-warning"><strong>A note of caution.</strong> {item.caution}</div>
    </section>)}

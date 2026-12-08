@@ -4209,7 +4209,7 @@ components:
           format: uuid
         kind:
           type: string
-          enum: [hero_slide, home_image, customer_voice, video_post]
+          enum: [hero_slide, home_image, care_image, customer_voice, video_post]
         placement:
           type: ["string", "null"]
           enum: [fabric_tile, weave_tile, regional_handloom_tile, null]
@@ -4292,7 +4292,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [hero_slide, home_image, customer_voice, video_post]
+          enum: [hero_slide, home_image, care_image, customer_voice, video_post]
         placement:
           type: ["string", "null"]
           enum: [fabric_tile, weave_tile, regional_handloom_tile, null]

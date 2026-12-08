@@ -251,6 +251,23 @@ async function openCustomerCare(returnWindowDays) {
   return { context, page };
 }
 
+async function openSareeCare(items) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 800 } });
+  const page = await context.newPage();
+  await page.route("**/api/site-content", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ items }),
+  }));
+  await page.route("https://cdn.example.test/care-cotton.webp", (route) => route.fulfill({
+    status: 200,
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="90"><rect width="72" height="90" fill="#b22222"/></svg>',
+  }));
+  await page.goto(`${origin}${fixtureUrl}?screen=saree-care`);
+  return { context, page };
+}
+
 test("product trust banner uses the configured return window", async () => {
   const { context, page } = await openProduct({ returnSettings: { returnWindowDays: 7 } });
   const banner = page.getByTestId("banner-product-trust");
@@ -309,6 +326,47 @@ test("customer care explains the damaged-saree claim process", async () => {
   await page.getByText("अगर मेरी साड़ी क्षतिग्रस्त पहुँचे तो क्या करें?", { exact: true }).waitFor();
   await page.getByText("हम हर साड़ी को भेजने से पहले अच्छी तरह गुणवत्ता जाँचते हैं। अगर आपकी साड़ी क्षतिग्रस्त पहुँचे या आपको कोई दोष दिखे, तो डिलीवरी के 4 दिनों के भीतर WhatsApp पर 7981614119 पर अपना दावा भेजें।", { exact: true }).waitFor();
   await page.getByText("डिलीवरी के 1 या 2 दिनों के भीतर पूरा, बिना एडिट किया हुआ वीडियो हमारे WhatsApp नंबर पर भेजें। आपके दावे की समीक्षा के लिए यह वीडियो ज़रूरी है।", { exact: true }).waitFor();
+  await context.close();
+});
+
+test("Saree Care uses published Admin images and keeps its fabric fallback", async () => {
+  const imageAlt = "Close-up of the cotton weave";
+  const { context, page } = await openSareeCare([{
+    id: "00000000-0000-4000-8000-000000000901",
+    kind: "care_image",
+    placement: null,
+    title: "Cotton",
+    eyebrow: null,
+    body: null,
+    imageUrl: "https://cdn.example.test/care-cotton.webp",
+    mobileImageUrl: null,
+    imageFit: "cover",
+    desktopImageAspectRatio: "4:3",
+    mobileImageAspectRatio: "5:4",
+    mediaUrl: null,
+    altText: imageAlt,
+    focalPointX: null,
+    focalPointY: null,
+    ctaLabel: null,
+    ctaUrl: null,
+    linkedProductId: null,
+    sortOrder: 0,
+    published: true,
+    approved: false,
+    createdAt: "2026-12-09T00:00:00.000Z",
+    updatedAt: "2026-12-09T00:00:00.000Z",
+  }]);
+  const cottonImage = page.getByRole("img", { name: imageAlt });
+  await cottonImage.waitFor();
+  await page.waitForFunction(() => {
+    const image = document.querySelector(".care-panel-heading img.care-swatch-image");
+    return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+  });
+  assert.equal(await cottonImage.getAttribute("src"), "https://cdn.example.test/care-cotton.webp");
+
+  await page.getByRole("tab", { name: "Silk", exact: true }).click();
+  await page.locator("#care-panel-1 span.care-swatch.silk").waitFor();
+  assert.equal(await page.locator("#care-panel-1 img.care-swatch-image").count(), 0);
   await context.close();
 });
 

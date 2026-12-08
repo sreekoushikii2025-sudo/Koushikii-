@@ -12,6 +12,7 @@ export type SiteContentItemKind = typeof SiteContentItemKind[keyof typeof SiteCo
 export const SiteContentItemKind = {
   hero_slide: 'hero_slide',
   home_image: 'home_image',
+  care_image: 'care_image',
   customer_voice: 'customer_voice',
   video_post: 'video_post',
 } as const;

@@ -14,6 +14,7 @@ import { Cart } from "../../src/storefront/Cart";
 import { Checkout } from "../../src/storefront/Checkout";
 import { Confirmation } from "../../src/storefront/Confirmation";
 import { CustomerCare } from "../../src/storefront/CustomerCare";
+import { SareeCare } from "../../src/storefront/SareeCare";
 import { StorefrontReturnSettingsForm } from "../../src/admin/StorefrontSettings";
 import { ShipmentTrackingProgress } from "../../src/storefront/ShipmentTrackingProgress";
 import { ReturnsFixture } from "./ReturnsFixture";
@@ -34,6 +35,7 @@ function Fixture() {
   if (screen === "returns") return <ReturnsFixture />;
   if (screen === "return-settings") return <main className="merchant-app"><StorefrontReturnSettingsForm/></main>;
   if (screen === "customer-care") return <CustomerCare />;
+  if (screen === "saree-care") return <SareeCare />;
   if (screen === "shipment-progress") {
     const paymentConfirmed = new URLSearchParams(window.location.search).get("paid") !== "0";
     const shipment: ShopifyOrderTrackingShipment = {

@@ -14,6 +14,7 @@ import { Router as WouterRouter } from "wouter";
 import { CatalogCategoriesAdmin } from "../../src/admin/CatalogCategoriesAdmin";
 import { Header } from "../../src/storefront/_shared";
 import { ShopperPreferencesProvider } from "../../src/storefront/ShopperPreferences";
+import { SareeCare } from "../../src/storefront/SareeCare";
 
 const browserFixtureClerk = {
   loaded: true,
@@ -225,6 +226,9 @@ function Fixture() {
   if (screen === "home-image-editor") return closed
     ? <p data-testid="home-image-editor-closed">Home image editor closed</p>
     : <main className="merchant-app"><ContentEditor kind="home_image" existingItems={params.get("existing") === "1" ? [existingHomeImage] : []} onClose={() => setClosed(true)}/></main>;
+  if (screen === "care-image-editor") return closed
+    ? <p data-testid="care-image-editor-closed">Care image editor closed</p>
+    : <main className="merchant-app"><ContentEditor kind="care_image" onClose={() => setClosed(true)}/></main>;
   if (screen === "product") return <ShopifyProductRoute handle="fixture-saree" />;
   if (screen === "cart") return <Cart />;
   if (screen === "checkout") return <Checkout />;

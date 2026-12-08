@@ -12,3 +12,9 @@ The Neon MCP prepare/complete migration pair defaults to `main` and has no targe
 **Why:** A preview-only migration was completed against the default branch because the helper did not accept a branch selector.
 
 **How to apply:** For preview-only schema changes, test on a temporary branch forked from `cashfree-checkout-dev`, then use `runSqlTransaction` with that branch's explicit ID after user approval. Verify both preview and live branch schemas before reporting; never assume the prepared migration follows the app's database URL.
+
+As observed on 2026-12-09, the connected Neon MCP project `Koushikii` exposed only its `production` branch; it did not show `cashfree-checkout-dev`.
+
+**Why:** The app's `NEON_DEV_DATABASE_URL` is external, and the connected Neon integration can be scoped to a different project or branch than the preview connection.
+
+**How to apply:** Before any preview migration, reconcile the Neon integration's branch list with the actual preview database. If only production appears, stop and reconnect the correct project; never create the preview migration branch from production by assumption.
