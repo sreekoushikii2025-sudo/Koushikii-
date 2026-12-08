@@ -72,16 +72,3 @@ export function getCategoryChildren(categories: CatalogCategory[], parentId: str
   return categories.filter((category) => category.parentId === parentId && category.active && category.visible)
     .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
 }
-
-export function splitMenuItemsIntoColumns<T>(items: T[], columnCount = 2) {
-  if (!Number.isInteger(columnCount) || columnCount < 1) {
-    throw new RangeError("Menu column count must be a positive integer.");
-  }
-  if (items.length === 0) return [];
-
-  const itemsPerColumn = Math.ceil(items.length / columnCount);
-  return Array.from(
-    { length: Math.ceil(items.length / itemsPerColumn) },
-    (_, index) => items.slice(index * itemsPerColumn, (index + 1) * itemsPerColumn),
-  );
-}

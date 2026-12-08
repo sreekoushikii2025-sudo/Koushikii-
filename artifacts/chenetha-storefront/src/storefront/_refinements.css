@@ -37,8 +37,7 @@
 .kq .mega-menu{left:50%;transform:translateX(-50%);width:min(1040px,calc(100vw - 48px));grid-template-columns:minmax(0,1.2fr) minmax(0,.85fr) minmax(0,.85fr);gap:24px;padding:26px;background:#fbf6ed}
 .kq .mega-menu strong{font-size:24px}
 .kq .mega-menu a{font-size:12px}
-.kq .menu-dynamic-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px;align-items:start}
-.kq .menu-dynamic-column{display:flex;min-width:0;flex-direction:column;gap:2px}
+.kq .menu-dynamic-links{display:flex;flex-direction:column;gap:2px;min-width:0}
 .kq .menu-dynamic-links a{min-width:0;overflow-wrap:anywhere}
 .kq .mega-menu>div{min-width:0}
 .kq .mega-menu>div+div{border-left:1px solid var(--line);padding-left:22px}

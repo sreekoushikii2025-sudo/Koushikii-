@@ -61,7 +61,7 @@ after(async () => {
   }
 });
 
-function category(id, name, parentId = null) {
+function category(id, name, parentId = null, displayOrder = 0) {
   return {
     id,
     name,
@@ -71,7 +71,7 @@ function category(id, name, parentId = null) {
     parentId,
     description: null,
     imageUrl: null,
-    displayOrder: 0,
+    displayOrder,
     visible: true,
     active: true,
     legacyValues: [name],
@@ -85,8 +85,9 @@ test("archiving an unused leaf removes only that category from admin and shopper
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const categories = [
     category("cotton-root", "Cotton"),
-    category("unused-cotton-leaf", "Unused Cotton", "cotton-root"),
-    category("handloom-cotton-sibling", "Handloom Cotton", "cotton-root"),
+    category("unused-cotton-leaf", "Unused Cotton", "cotton-root", 2),
+    category("handloom-cotton-sibling", "Handloom Cotton", "cotton-root", 0),
+    category("cotton-kala-sibling", "Kala Cotton", "cotton-root", 1),
   ];
   const products = [{
     id: "gid://shopify/Product/handloom-cotton-sibling",
@@ -177,7 +178,7 @@ test("archiving an unused leaf removes only that category from admin and shopper
   try {
     await admin.goto(`${origin}/tests/browser/fixture.html?screen=category-admin`);
     await admin.getByRole("heading", { name: "Category management" }).waitFor();
-    await admin.getByText("3 categories", { exact: true }).waitFor();
+    await admin.getByText("4 categories", { exact: true }).waitFor();
     await admin.getByTestId("category-node-unused-cotton-leaf").waitFor();
     assert.equal(await admin.getByTestId("category-node-handloom-cotton-sibling").locator(".category-count").textContent(), "0 subcategories · 1 products");
 
@@ -189,16 +190,16 @@ test("archiving an unused leaf removes only that category from admin and shopper
     });
     await admin.getByRole("button", { name: "Archive Unused Cotton" }).click();
     await admin.getByText("Unused Cotton was archived.", { exact: false }).waitFor();
-    await admin.getByText("2 categories", { exact: true }).waitFor();
+    await admin.getByText("3 categories", { exact: true }).waitFor();
     await admin.getByTestId("category-node-unused-cotton-leaf").waitFor({ state: "detached" });
     assert.equal(confirmationShown, true);
     assert.deepEqual(deleteRequests, ["unused-cotton-leaf"]);
-    assert.equal(await admin.getByTestId("category-node-cotton-root").locator(":scope > details > summary .category-count").textContent(), "1 subcategories · 1 products");
+    assert.equal(await admin.getByTestId("category-node-cotton-root").locator(":scope > details > summary .category-count").textContent(), "2 subcategories · 1 products");
     assert.equal(await admin.getByTestId("category-node-handloom-cotton-sibling").locator(".category-count").textContent(), "0 subcategories · 1 products");
 
     await admin.reload();
     await admin.getByRole("heading", { name: "Category management" }).waitFor();
-    await admin.getByText("2 categories", { exact: true }).waitFor();
+    await admin.getByText("3 categories", { exact: true }).waitFor();
     assert.equal(await admin.getByTestId("category-node-unused-cotton-leaf").count(), 0);
     assert.equal(await admin.getByTestId("category-node-handloom-cotton-sibling").count(), 1);
 
@@ -213,11 +214,15 @@ test("archiving an unused leaf removes only that category from admin and shopper
     await openFabricMenu();
     await navigation.getByRole("link", { name: "Handloom Cotton", exact: true }).waitFor();
     assert.equal(await navigation.getByRole("link", { name: "Unused Cotton", exact: true }).count(), 0);
+    const subcategoryList = navigation.locator('[aria-label="Cotton subcategories"]');
+    assert.equal(await subcategoryList.evaluate((element) => getComputedStyle(element).flexDirection), "column");
+    assert.deepEqual(await subcategoryList.locator(":scope > a").allTextContents(), ["Handloom Cotton", "Kala Cotton"]);
 
     await navigation.reload();
     await openFabricMenu();
     await navigation.getByRole("link", { name: "Handloom Cotton", exact: true }).waitFor();
     assert.equal(await navigation.getByRole("link", { name: "Unused Cotton", exact: true }).count(), 0);
+    assert.deepEqual(await navigation.locator('[aria-label="Cotton subcategories"] > a').allTextContents(), ["Handloom Cotton", "Kala Cotton"]);
     assert.ok(adminCategoryReads >= 3, "the admin list should be fetched again after refresh");
     assert.ok(publicCategoryReads >= 2, "the public menu should reload visible categories after refresh");
     assert.deepEqual(categories.find((entry) => entry.id === "handloom-cotton-sibling"), categoriesBefore.find((entry) => entry.id === "handloom-cotton-sibling"));

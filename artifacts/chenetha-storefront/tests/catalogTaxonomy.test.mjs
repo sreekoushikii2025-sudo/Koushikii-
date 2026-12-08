@@ -8,7 +8,6 @@ import {
   getCategoryProductCount,
   getCategoryRoots,
   productMatchesCategory,
-  splitMenuItemsIntoColumns,
 } from "../src/storefront/catalogTaxonomy.ts";
 
 const categories = [
@@ -44,16 +43,4 @@ test("parent categories include product assignments made to nested or legacy val
 test("visible navigation roots and direct children are sorted from managed data", () => {
   assert.deepEqual(getCategoryRoots(categories, "fabric").map(({ id }) => id), ["fabric"]);
   assert.deepEqual(getCategoryChildren(categories, "fabric").map(({ id }) => id), ["handloom"]);
-});
-
-test("mega-menu columns preserve display order from top to bottom", () => {
-  const items = ["Cotton", "Silk", "Linen", "Cotton-Silk", "Other blends"];
-  const columns = splitMenuItemsIntoColumns(items);
-
-  assert.deepEqual(columns, [
-    ["Cotton", "Silk", "Linen"],
-    ["Cotton-Silk", "Other blends"],
-  ]);
-  assert.deepEqual(columns.flat(), items);
-  assert.deepEqual(splitMenuItemsIntoColumns([]), []);
 });
