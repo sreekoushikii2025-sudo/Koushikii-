@@ -132,12 +132,13 @@ data instead of hardcoded category names.
 
 Fabric, Weave / Print, and Regional Handlooms are distinct product fields.
 Shopify collection membership is a separate optional product grouping and must
-not be mistaken for a fabric/tradition assignment. Fabric and Weave / Print
-categories feed their homepage tiles; all category types feed the header, browse
-filters, and product navigation. Do not add a separate Regional Handlooms /
-“Shop by Collection” card section to Home. Hiding preserves product assignments.
-A category cannot be archived while it has children or assigned Shopify
-products; move or reassign first.
+not be mistaken for a fabric/tradition assignment. Category changes feed the
+home tiles, header, browse filters, and product navigation. Keep the homepage
+“Shop by Collection” regional handloom cards, but omit the boxed regional
+subcategory strip beneath them (regional subcategories stay in the mega-menu
+and Collections page). Hiding preserves product assignments. A category cannot
+be archived while it has children or assigned Shopify products; move or
+reassign first.
 
 The current mega-menu renders its category links in a single vertical sequence
 sorted by saved display order (then name). The 2026-12-08 version was verified

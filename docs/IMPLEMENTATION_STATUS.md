@@ -59,11 +59,11 @@ in production.
 - **Merchant Shopify access:** Clerk account resolution was reported, but a
   previous Shopify workspace load issue was not followed by a recorded
   successful live retest. Shopify Admin scopes are independent of Clerk auth.
-- **Homepage regional handloom cards:** the separate “Shop by Collection”
-  section was removed from Home; regional categories remain in the header and
-  Collections experience. The focused browser test confirms it remains absent
-  when product and homepage image data are present. The Replit preview change
-  is not yet deployed to Railway.
+- **Homepage Shop by Collection section:** keeps the “Shop by Collection”
+  regional handloom cards on Home and removes only the boxed regional
+  subcategory strip beneath them; regional subcategories remain in the header
+  mega-menu and Collections experience. The focused browser test confirms the
+  cards render without the subcategory strip.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.

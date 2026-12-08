@@ -2651,7 +2651,7 @@ test("delivery progress never exposes tracking for an unpaid order", async () =>
   await context.close();
 });
 
-test("home omits the separate regional handloom collection section", async () => {
+test("Shop by Collection cards keep their image ratios and phone carousel peek without regional subcategory boxes", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
   const page = await context.newPage();
   const products = ["Narayanpet", "Pochampally"].map((tradition, index) => ({
@@ -2685,6 +2685,17 @@ test("home omits the separate regional handloom collection section", async () =>
     published: true,
     sortOrder: index,
   }));
+  await page.route("**/api/categories", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      categories: [
+        { id: "cat-narayanpet", name: "Narayanpet", slug: "narayanpet", categoryType: "Regional Handlooms", productField: "regionalHandloom", parentId: null, displayOrder: 0, active: true, visible: true, archivedAt: null, description: null, imageUrl: null, legacyValues: ["Narayanpet"] },
+        { id: "cat-narayanpet-cottons", name: "Cottons", slug: "narayanpet-cottons", categoryType: "Regional Handlooms", productField: "regionalHandloom", parentId: "cat-narayanpet", displayOrder: 0, active: true, visible: true, archivedAt: null, description: null, imageUrl: null, legacyValues: ["Narayanpet Cottons"] },
+        { id: "cat-pochampally", name: "Pochampally", slug: "pochampally", categoryType: "Regional Handlooms", productField: "regionalHandloom", parentId: null, displayOrder: 1, active: true, visible: true, archivedAt: null, description: null, imageUrl: null, legacyValues: ["Pochampally"] },
+      ],
+    }),
+  }));
   await page.route("**/api/shopify/products", route => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -2696,13 +2707,73 @@ test("home omits the separate regional handloom collection section", async () =>
     body: JSON.stringify({ items: contentItems }),
   }));
   await page.goto(`${origin}${fixtureUrl}?screen=home`);
-  await page.getByRole("heading", { name: "Shop by Fabric", exact: true }).waitFor();
-  assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
-  assert.equal(await page.locator("#shop-by-collection").count(), 0);
-  assert.equal(await page.locator(".home-collection-track").count(), 0);
-  await page.getByRole("heading", { name: "Shop by Weave", exact: true }).waitFor();
-  await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
-  assert.equal(await page.locator("#shop-by-collection").count(), 0);
+  await page.getByRole("heading", { name: "Shop by Collection", exact: true }).waitFor();
+  const track = page.locator(".home-collection-track");
+  const cards = track.locator("> a");
+  await cards.first().waitFor();
+  assert.equal(await cards.count(), 2);
+  assert.equal(await page.locator("#shop-by-collection .home-category-subsections").count(), 0);
+
+  for (const width of [360, 375, 390, 430, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await track.evaluate(element => {
+      const trackRect = element.getBoundingClientRect();
+      const cards = [...element.querySelectorAll(":scope > a")].map(card => {
+        const image = card.querySelector(".home-collection-image");
+        const imageRect = image.getBoundingClientRect();
+        const img = image.querySelector("img");
+        const imageStyle = getComputedStyle(img);
+        return {
+          cardRect: card.getBoundingClientRect().toJSON(),
+          imageRect: imageRect.toJSON(),
+          ratio: imageRect.width / imageRect.height,
+          objectFit: imageStyle.objectFit,
+          objectPosition: imageStyle.objectPosition,
+          mobileImage: image.querySelector("source")?.getAttribute("srcset"),
+          titleVisible: Boolean(card.querySelector("h3")?.textContent?.trim()),
+          ctaVisible: Boolean(card.querySelector(".eyebrow")?.textContent?.trim()),
+        };
+      });
+      return {
+        trackRect: trackRect.toJSON(),
+        trackScrollWidth: element.scrollWidth,
+        trackClientWidth: element.clientWidth,
+        overflowX: getComputedStyle(element).overflowX,
+        cards,
+      };
+    });
+    assert.equal(dimensions.cards.every(card => card.titleVisible && card.ctaVisible), true, `${width}px cards should keep their full titles and links`);
+    assert.equal(dimensions.cards[0].objectFit, "cover");
+    assert.equal(dimensions.cards[1].objectFit, "contain");
+    assert.equal(dimensions.cards[0].mobileImage, "https://cdn.example.test/collection-0-mobile.jpg");
+    if (width <= 767) {
+      assert.equal(dimensions.overflowX, "auto");
+      assert.ok(dimensions.trackScrollWidth > dimensions.trackClientWidth, `${width}px collection cards should scroll horizontally`);
+      assert.ok(Math.abs(dimensions.cards[0].ratio - 1.25) < 0.03, `${width}px mobile card image should use 5:4 framing`);
+      assert.ok(dimensions.cards[1].cardRect.x < dimensions.trackRect.right, `${width}px should reveal part of the next card`);
+      assert.ok(dimensions.cards[1].cardRect.x > dimensions.trackRect.x, `${width}px next card should begin after the first card`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px page should not gain horizontal overflow`);
+    } else {
+      assert.ok(Math.abs(dimensions.cards[0].ratio - 4 / 3) < 0.03, `${width}px desktop card image should use 4:3 framing`);
+      assert.ok(Math.abs(dimensions.cards[0].cardRect.width - dimensions.cards[1].cardRect.width) < 1, `${width}px desktop cards should be balanced in two columns`);
+      assert.ok(Math.abs(dimensions.cards[0].cardRect.y - dimensions.cards[1].cardRect.y) < 1, `${width}px desktop cards should share a row`);
+      assert.ok(dimensions.cards[0].cardRect.width <= 360, `${width}px desktop collection cards should stay compact`);
+      assert.ok(Math.abs(dimensions.cards[0].cardRect.x - dimensions.trackRect.x) < 2, `${width}px desktop cards should stay aligned to the collection section`);
+      assert.ok(dimensions.trackScrollWidth <= dimensions.trackClientWidth + 1, `${width}px desktop cards should wrap instead of overflowing`);
+    }
+  }
+
+  await page.setViewportSize({ width: 1024, height: 900 });
+  const extraCollectionLayout = await track.evaluate(element => {
+    const extraCard = element.querySelector(":scope > a").cloneNode(true);
+    extraCard.dataset.testCollectionCard = "additional";
+    element.append(extraCard);
+    const trackRect = element.getBoundingClientRect();
+    const cards = [...element.querySelectorAll(":scope > a")].map(card => card.getBoundingClientRect());
+    extraCard.remove();
+    return { trackRect: trackRect.toJSON(), cards: cards.map(rect => rect.toJSON()) };
+  });
+  assert.ok(extraCollectionLayout.cards[2].y > extraCollectionLayout.cards[0].y, "additional collections should flow onto a new row when the current row is full");
+  assert.ok(Math.abs(extraCollectionLayout.cards[2].x - extraCollectionLayout.trackRect.x) < 2, "new collection rows should remain left-aligned");
   await context.close();
 });

@@ -140,11 +140,11 @@ Product classifications, search tags and collections serve different purposes. A
 
 **How to apply:** Derive fabric tiles, header links, filters and thumbnail choices from live product fabric values. Explain in the merchant form that Fabric creates a tile, tags are keywords, and collections group products.
 
-Do not show a separate Regional Handlooms / “Shop by Collection” card section on the homepage. Keep regional categories available in the header navigation and Collections experience.
+The homepage's “Shop by Collection” browse row lists regional handloom cards only; do not render the regional subcategory box strip underneath those cards.
 
-**Why:** On December 8, 2026, after reviewing the homepage preview, the user asked to remove the separate regional handloom cards from Home; this supersedes the earlier request to show that row.
+**Why:** On December 8–9, 2026, the user clarified that the “Shop by Collection” cards should stay on Home, and only the boxed subcategory strip below them (Narayanpet/Pochampally child links) should be removed.
 
-**How to apply:** Keep regional categories in the mega-menu and Collections page, but do not render regional-handloom cards or their subcategory rows as a separate homepage section.
+**How to apply:** Keep the “Shop by Collection” regional handloom cards on Home, omit `renderSubcategoryRows(regionalCategories)` beneath them, and keep regional subcategories in the header mega-menu and Collections page.
 
 Homepage New Arrivals uses the `new arrival` tag. The green Premium Collection panel lists Shopify collections and regional-handloom categories that contain premium items; each link filters to premium products in that category. Premium status comes from the `premium` tag or membership in Shopify's Premium Collection; `featured` is not a premium marker.
 
