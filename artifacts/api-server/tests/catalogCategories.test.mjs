@@ -354,3 +354,18 @@ test("archiving an unused leaf preserves siblings and their Shopify assignments"
   assert.ok(state.shopifyQueries.length >= 2);
   assert.ok(state.shopifyQueries.every(({ query }) => query.includes("query CategoryClassifications")));
 });
+
+test("uploaded site media thumbnail URLs are accepted while unsafe image URLs are rejected", async (t) => {
+  const initial = [category(categoryId, "Cotton")];
+  store.reset(initial);
+  const base = await startServer(t);
+
+  const mediaUrl = "/api/site-content/media/00000000-0000-4000-8000-000000000501";
+  const okResponse = await updateCategory(base, { imageUrl: mediaUrl });
+  assert.equal(okResponse.status, 200);
+  assert.equal((await okResponse.json()).category.imageUrl, mediaUrl);
+
+  const badResponse = await updateCategory(base, { imageUrl: "javascript:alert(1)" });
+  assert.equal(badResponse.status, 400);
+  assert.match((await badResponse.json()).error, /https image URL/i);
+});

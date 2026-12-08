@@ -365,9 +365,10 @@ async function hasPublishedMediaReference(assetId: string) {
     while (current) {
       if (!current.active || !current.visible || current.archivedAt || seen.has(current.id)) return false;
       seen.add(current.id);
-      current = current.parentId ? byId.get(current.parentId) : undefined;
+      if (!current.parentId) return true;
+      current = byId.get(current.parentId);
     }
-    return true;
+    return false;
   });
 }
 

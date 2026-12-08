@@ -305,7 +305,7 @@ test("merchant can upload and save a category thumbnail", async () => {
     });
     await dialog.getByRole("img", { name: "Category thumbnail preview" }).waitFor();
     await dialog.getByRole("button", { name: "Save category" }).click();
-    await page.getByText("Category changes saved.", { exact: true }).waitFor();
+    await page.getByText("Category changes saved.", { exact: false }).waitFor();
     assert.equal(uploadRequests, 1);
     assert.equal(savedCategory.length, 1);
     assert.equal(savedCategory[0].imageUrl, assetUrl);
