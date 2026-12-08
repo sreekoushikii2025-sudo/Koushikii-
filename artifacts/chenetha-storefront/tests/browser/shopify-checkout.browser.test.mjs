@@ -299,7 +299,16 @@ test("customer care explains the damaged-saree claim process", async () => {
   await page.getByText("We thoroughly quality-check every saree before shipping. If your saree arrives damaged or you notice a defect, please submit your claim on WhatsApp at 7981614119 within 4 days of delivery.", { exact: true }).waitFor();
   const bullets = page.locator("details:has(summary:text-is('WHAT IF MY SAREE ARRIVES DAMAGED?')) ul li");
   assert.equal(await bullets.count(), 3);
+  await page.getByText("Send the full, unedited video to our WhatsApp number within 1 or 2 days of delivery. We require the video to review your claim.", { exact: true }).waitFor();
   await page.getByText("We’ll review the video and check the saree’s original condition and folds before getting in touch about any applicable remedy.", { exact: true }).waitFor();
+  await page.getByTestId("select-language").selectOption("te");
+  await page.getByText("నా చీర దెబ్బతిన్న స్థితిలో వస్తే ఏమి చేయాలి?", { exact: true }).waitFor();
+  await page.getByText("ప్రతి చీరను పంపే ముందు నాణ్యతను జాగ్రత్తగా తనిఖీ చేస్తాము. మీ చీర దెబ్బతిన్న స్థితిలో వస్తే లేదా లోపం కనిపిస్తే, డెలివరీ అయిన 4 రోజుల్లోపు WhatsAppలో 7981614119కు మీ క్లెయిమ్‌ను పంపండి.", { exact: true }).waitFor();
+  await page.getByText("డెలివరీ అయిన 1 లేదా 2 రోజుల్లోపు పూర్తి, ఎడిట్ చేయని వీడియోను మా WhatsApp నంబర్‌కు పంపండి. మీ క్లెయిమ్‌ను పరిశీలించడానికి ఈ వీడియో అవసరం.", { exact: true }).waitFor();
+  await page.getByTestId("select-language").selectOption("hi");
+  await page.getByText("अगर मेरी साड़ी क्षतिग्रस्त पहुँचे तो क्या करें?", { exact: true }).waitFor();
+  await page.getByText("हम हर साड़ी को भेजने से पहले अच्छी तरह गुणवत्ता जाँचते हैं। अगर आपकी साड़ी क्षतिग्रस्त पहुँचे या आपको कोई दोष दिखे, तो डिलीवरी के 4 दिनों के भीतर WhatsApp पर 7981614119 पर अपना दावा भेजें।", { exact: true }).waitFor();
+  await page.getByText("डिलीवरी के 1 या 2 दिनों के भीतर पूरा, बिना एडिट किया हुआ वीडियो हमारे WhatsApp नंबर पर भेजें। आपके दावे की समीक्षा के लिए यह वीडियो ज़रूरी है।", { exact: true }).waitFor();
   await context.close();
 });
 
@@ -464,7 +473,7 @@ test("renders only known piece details, supports gallery selection, wishlist, an
       fabricComposition: "100% cotton",
       sareeLength: "6.2 metres",
       blousePieceLength: "70 cm",
-      borderDetails: "",
+      borderDetails: "Traditional gap border",
       designPattern: "Small geometric motifs",
       washCareInstructions: "Gentle hand wash separately.",
       additionalInformation: "Slight colour variation may occur due to screen settings.",
@@ -591,10 +600,32 @@ test("renders only known piece details, supports gallery selection, wishlist, an
     "Material: Cotton",
     "Blouse: Blouse Piece Included",
     "Length of saree: 6.2 metres · blouse piece: 70 cm",
+    "Border details: Traditional gap border",
+    "Design & pattern: Small geometric motifs",
     "Wash & Care: Gentle hand wash separately.",
     "Note: Slight colour variation may occur due to screen settings.",
   ]);
-  assert.doesNotMatch(detailCopy, /100% cotton|Regional handloom|Narayanpet:|Small geometric motifs|Border details|Colour:/);
+  const languageSelect = page.getByTestId("select-language");
+  await languageSelect.selectOption("te");
+  assert.equal(
+    await detailsDrawer.locator(".shopify-details-list li").nth(3).innerText(),
+    "అంచు వివరాలు: Traditional gap border",
+  );
+  assert.equal(
+    await detailsDrawer.locator(".shopify-details-list li").nth(4).innerText(),
+    "డిజైన్ మరియు నమూనా: Small geometric motifs",
+  );
+  await languageSelect.selectOption("hi");
+  assert.equal(
+    await detailsDrawer.locator(".shopify-details-list li").nth(3).innerText(),
+    "बॉर्डर का विवरण: Traditional gap border",
+  );
+  assert.equal(
+    await detailsDrawer.locator(".shopify-details-list li").nth(4).innerText(),
+    "डिज़ाइन और पैटर्न: Small geometric motifs",
+  );
+  await languageSelect.selectOption("en");
+  assert.doesNotMatch(detailCopy, /100% cotton|Regional handloom|Narayanpet:|Colour:/);
   assert.equal(await page.getByText("Pure", { exact: true }).count(), 0);
   assert.equal(await page.locator(".shopify-attribute-strip dd").allTextContents().then((items) => items.includes("")), false);
   await page.keyboard.press("Escape");
@@ -1505,60 +1536,6 @@ test("collection query changes update products immediately on desktop and mobile
   }
 });
 
-test("homepage collection links start at the top and browser back restores listing position", async () => {
-  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
-    const context = await browser.newContext({
-      viewport,
-      isMobile: viewport.width < 600,
-      hasTouch: viewport.width < 600,
-    });
-    const page = await context.newPage();
-    await page.route("**/api/shopify/products", (route) => route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ products: liveCollectionProducts }),
-    }));
-    await page.route("**/api/site-content", (route) => route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ items: [] }),
-    }));
-    await page.goto(`${origin}${fixtureUrl}?screen=home`);
-    const collectionLink = page.locator(".home-weave-section .weave-grid > a").filter({
-      has: page.getByRole("heading", { name: "Cotton Collection", exact: true }),
-    });
-    await collectionLink.waitFor();
-    await page.evaluate(() => window.scrollTo(0, 700));
-    await page.waitForFunction(() => window.scrollY > 0);
-    await collectionLink.click();
-    await page.waitForURL(/\/Collections\?collection=cotton-collection/);
-    await page.getByTestId("card-shopify-cotton-fixture").waitFor();
-    await page.waitForFunction(() => window.scrollY === 0);
-
-    const savedListingScroll = await page.evaluate(async () => {
-      window.scrollTo(0, 250);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      return window.scrollY;
-    });
-    assert.ok(savedListingScroll > 0, "listing page should have a restorable scroll position");
-    await page.getByTestId("card-shopify-cotton-fixture").getByRole("link").first().click();
-    await page.waitForURL(/\/Product\?/);
-    await page.goBack();
-    await page.waitForURL(/\/Collections\?collection=cotton-collection/);
-    await page.getByTestId("card-shopify-cotton-fixture").waitFor();
-    await page.waitForFunction((expected) => Math.abs(window.scrollY - expected) < 2, savedListingScroll);
-    if (viewport.width < 600) {
-      await page.getByTestId("button-mobile-menu").click();
-      await page.locator(".collection-nav summary").click();
-      await page.locator(".collection-nav").getByRole("link", { name: "Narayanpet", exact: true }).click();
-      await page.waitForURL(/\/Collections\?regionalHandloom=Narayanpet/);
-      await page.getByTestId("card-shopify-narayanpet-fixture").waitFor();
-      await page.waitForFunction(() => window.scrollY === 0);
-    }
-    await context.close();
-  }
-});
-
 test("all published products appear without collections and dynamic filters use Shopify data", async () => {
   const unassignedProduct = {
     id: "gid://shopify/Product/unassigned-runner",
@@ -1743,7 +1720,7 @@ test("homepage shows authored fabric and weave descriptions without images", asy
   await context.close();
 });
 
-test("The Crafts Edit tile uses its assigned Shopify collection and adapts on mobile", async () => {
+test("homepage keeps Shopify collections out of the removed regional card section", async () => {
   const tileProduct = {
     ...productResponse.products[0],
     images: [{
@@ -1789,13 +1766,10 @@ test("The Crafts Edit tile uses its assigned Shopify collection and adapts on mo
   const withoutCollection = await openHome({ width: 1280, height: 900 }, [productResponse.products[0]]);
   await withoutCollection.page.getByRole("heading", { name: "Shop by Fabric" }).waitFor();
   await assertNoProviderBrandInPublicCopy(withoutCollection.page);
-  assert.equal(await withoutCollection.page.locator(".home-fabric-section .fabric-card").count(), 3);
-  await withoutCollection.page.getByRole("heading", { name: "Shop by Collection", exact: true }).waitFor();
+  assert.equal(await withoutCollection.page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
+  assert.equal(await withoutCollection.page.locator(".home-weave-section").count(), 0);
   assert.equal(await withoutCollection.page.locator(".home-regional-section").count(), 0);
-  assert.equal(await withoutCollection.page.locator(".home-weave-section .weave-grid > a").count(), 13);
   await withoutCollection.page.getByRole("heading", { name: "Shop by Weave", exact: true }).waitFor();
-  await assertHorizontalTrack(withoutCollection.page.locator(".home-technique-section .home-horizontal-track"));
-  await assertHorizontalTrack(withoutCollection.page.locator(".home-weave-section .home-horizontal-track"));
   assert.equal(await withoutCollection.page.getByRole("heading", { name: "The Crafts Edit", exact: true }).count(), 0);
   await withoutCollection.page.getByRole("heading", { name: "New Arrivals", exact: true }).waitFor();
   assert.equal(await withoutCollection.page.getByRole("heading", { name: "Kanchipuram silk saree", exact: true }).count(), 1);
@@ -1971,18 +1945,10 @@ test("The Crafts Edit tile uses its assigned Shopify collection and adapts on mo
     const { context, page } = await openHome(viewport, [tileProduct]);
     if (viewport.width < 600) await assertHorizontalTrack(page.locator(".home-fabric-section .home-horizontal-track"));
     await assertHorizontalTrack(page.locator(".home-technique-section .home-horizontal-track"));
-    await assertHorizontalTrack(page.locator(".home-weave-section .home-horizontal-track"));
-    const tile = page.locator(".home-weave-section").getByRole("link", { name: /The Crafts Edit/ });
-    await tile.waitFor();
-    assert.equal(await page.locator(".home-fabric-section").getByRole("link", { name: /The Crafts Edit/ }).count(), 0);
-    assert.match(await tile.getAttribute("href"), /Collections\?collection=the-crafts-edit/);
-    const bounds = await tile.boundingBox();
-    assert.ok(bounds && bounds.width > 0 && bounds.height > 0);
-    if (viewport.width < 600) {
-      assert.ok(bounds.width > 120, "mobile collection tile should remain readable");
-      assert.ok(bounds.x + bounds.width <= viewport.width + 1, "mobile collection tile should not overflow the viewport");
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "mobile home should not scroll horizontally");
-    }
+    assert.equal(await page.locator(".home-weave-section").count(), 0);
+    assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("heading", { name: "The Crafts Edit", exact: true }).count(), 0);
+    if (viewport.width < 600) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "mobile home should not scroll horizontally");
     await context.close();
   }
 
@@ -1997,10 +1963,8 @@ test("The Crafts Edit tile uses its assigned Shopify collection and adapts on mo
   };
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const { context, page } = await openHome(viewport, [narayanpetProduct]);
-    const collectionGrid = page.locator(".home-weave-section .weave-grid");
-    const narayanpet = collectionGrid.getByRole("link", { name: /Narayanpet/ });
-    assert.equal(await narayanpet.count(), 1, "Narayanpet should appear only once when both a collection and regional value exist");
-    assert.match(await narayanpet.getAttribute("href"), /Collections\?collection=narayanpet$/);
+    assert.equal(await page.locator(".home-weave-section").count(), 0);
+    assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
     assert.equal(await page.locator(".home-regional-section").count(), 0);
     await context.close();
   }
@@ -2629,7 +2593,7 @@ test("delivery progress never exposes tracking for an unpaid order", async () =>
   await context.close();
 });
 
-test("Shop by Collection cards keep their image ratios and phone carousel peek", async () => {
+test("home omits the separate regional handloom collection section", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
   const page = await context.newPage();
   const products = ["Narayanpet", "Pochampally"].map((tradition, index) => ({
@@ -2674,71 +2638,13 @@ test("Shop by Collection cards keep their image ratios and phone carousel peek",
     body: JSON.stringify({ items: contentItems }),
   }));
   await page.goto(`${origin}${fixtureUrl}?screen=home`);
-  await page.getByRole("heading", { name: "Shop by Collection", exact: true }).waitFor();
-  const track = page.locator(".home-collection-track");
-  const cards = track.locator("> a");
-  assert.equal(await cards.count(), 2);
-
-  for (const width of [360, 375, 390, 430, 1366, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    const dimensions = await track.evaluate(element => {
-      const trackRect = element.getBoundingClientRect();
-      const cards = [...element.querySelectorAll(":scope > a")].map(card => {
-        const image = card.querySelector(".home-collection-image");
-        const imageRect = image.getBoundingClientRect();
-        const img = image.querySelector("img");
-        const imageStyle = getComputedStyle(img);
-        return {
-          cardRect: card.getBoundingClientRect().toJSON(),
-          imageRect: imageRect.toJSON(),
-          ratio: imageRect.width / imageRect.height,
-          objectFit: imageStyle.objectFit,
-          objectPosition: imageStyle.objectPosition,
-          mobileImage: image.querySelector("source")?.getAttribute("srcset"),
-          titleVisible: Boolean(card.querySelector("h3")?.textContent?.trim()),
-          ctaVisible: Boolean(card.querySelector(".eyebrow")?.textContent?.trim()),
-        };
-      });
-      return {
-        trackRect: trackRect.toJSON(),
-        trackScrollWidth: element.scrollWidth,
-        trackClientWidth: element.clientWidth,
-        overflowX: getComputedStyle(element).overflowX,
-        cards,
-      };
-    });
-    assert.equal(dimensions.cards.every(card => card.titleVisible && card.ctaVisible), true, `${width}px cards should keep their full titles and links`);
-    assert.equal(dimensions.cards[0].objectFit, "cover");
-    assert.equal(dimensions.cards[1].objectFit, "contain");
-    assert.equal(dimensions.cards[0].mobileImage, "https://cdn.example.test/collection-0-mobile.jpg");
-    if (width <= 767) {
-      assert.equal(dimensions.overflowX, "auto");
-      assert.ok(dimensions.trackScrollWidth > dimensions.trackClientWidth, `${width}px collection cards should scroll horizontally`);
-      assert.ok(Math.abs(dimensions.cards[0].ratio - 1.25) < 0.03, `${width}px mobile card image should use 5:4 framing`);
-      assert.ok(dimensions.cards[1].cardRect.x < dimensions.trackRect.right, `${width}px should reveal part of the next card`);
-      assert.ok(dimensions.cards[1].cardRect.x > dimensions.trackRect.x, `${width}px next card should begin after the first card`);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px page should not gain horizontal overflow`);
-    } else {
-      assert.ok(Math.abs(dimensions.cards[0].ratio - 4 / 3) < 0.03, `${width}px desktop card image should use 4:3 framing`);
-      assert.ok(Math.abs(dimensions.cards[0].cardRect.width - dimensions.cards[1].cardRect.width) < 1, `${width}px desktop cards should be balanced in two columns`);
-      assert.ok(Math.abs(dimensions.cards[0].cardRect.y - dimensions.cards[1].cardRect.y) < 1, `${width}px desktop cards should share a row`);
-      assert.ok(dimensions.cards[0].cardRect.width <= 360, `${width}px desktop collection cards should stay compact`);
-      assert.ok(Math.abs(dimensions.cards[0].cardRect.x - dimensions.trackRect.x) < 2, `${width}px desktop cards should stay aligned to the collection section`);
-      assert.ok(dimensions.trackScrollWidth <= dimensions.trackClientWidth + 1, `${width}px desktop cards should wrap instead of overflowing`);
-    }
-  }
-
-  await page.setViewportSize({ width: 1024, height: 900 });
-  const extraCollectionLayout = await track.evaluate(element => {
-    const extraCard = element.querySelector(":scope > a").cloneNode(true);
-    extraCard.dataset.testCollectionCard = "additional";
-    element.append(extraCard);
-    const trackRect = element.getBoundingClientRect();
-    const cards = [...element.querySelectorAll(":scope > a")].map(card => card.getBoundingClientRect());
-    extraCard.remove();
-    return { trackRect: trackRect.toJSON(), cards: cards.map(rect => rect.toJSON()) };
-  });
-  assert.ok(extraCollectionLayout.cards[2].y > extraCollectionLayout.cards[0].y, "additional collections should flow onto a new row when the current row is full");
-  assert.ok(Math.abs(extraCollectionLayout.cards[2].x - extraCollectionLayout.trackRect.x) < 2, "new collection rows should remain left-aligned");
+  await page.getByRole("heading", { name: "Shop by Fabric", exact: true }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
+  assert.equal(await page.locator("#shop-by-collection").count(), 0);
+  assert.equal(await page.locator(".home-collection-track").count(), 0);
+  await page.getByRole("heading", { name: "Shop by Weave", exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
+  assert.equal(await page.locator("#shop-by-collection").count(), 0);
   await context.close();
 });

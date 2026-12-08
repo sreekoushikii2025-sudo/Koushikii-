@@ -471,6 +471,8 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     ["Material", clean(product.attributes?.fabric)],
     ["Blouse", isSareeProductType(product.productType) ? blouseAvailabilityText : ""],
     ["Length of saree", combinedLength],
+    ["Border details", clean(product.productDetails?.borderDetails)],
+    ["Design & pattern", clean(product.productDetails?.designPattern)],
     ["Wash & Care", clean(product.productDetails?.washCareInstructions)],
     ["Note", clean(product.productDetails?.additionalInformation)],
   ].filter(([, value]) => value);

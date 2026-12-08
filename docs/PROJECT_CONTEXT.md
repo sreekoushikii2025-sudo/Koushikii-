@@ -132,10 +132,12 @@ data instead of hardcoded category names.
 
 Fabric, Weave / Print, and Regional Handlooms are distinct product fields.
 Shopify collection membership is a separate optional product grouping and must
-not be mistaken for a fabric/tradition assignment. Category changes feed the
-home tiles, header, browse filters, and product navigation. Hiding preserves
-product assignments. A category cannot be archived while it has children or
-assigned Shopify products; move or reassign first.
+not be mistaken for a fabric/tradition assignment. Fabric and Weave / Print
+categories feed their homepage tiles; all category types feed the header, browse
+filters, and product navigation. Do not add a separate Regional Handlooms /
+“Shop by Collection” card section to Home. Hiding preserves product assignments.
+A category cannot be archived while it has children or assigned Shopify
+products; move or reassign first.
 
 The current mega-menu renders its category links in a single vertical sequence
 sorted by saved display order (then name). The 2026-12-08 version was verified
@@ -219,6 +221,9 @@ The enforced policy is **damage in transit and defects on arrival only**, not
 general returns or exchanges. The evidence window is configurable (four days
 by default). Shoppers submit continuous unboxing evidence manually through the
 existing WhatsApp handoff; clicking the link does not confirm receipt.
+The Customer Care FAQ asks shoppers to send the full, unedited video within
+1 or 2 days of delivery; this wording does not change the backend's configured
+claim eligibility window.
 
 Shopper routes include `/Orders`, `/Orders/:orderRef`, and a private return
 timeline. Merchant actions are in `/admin/returns`. Return APIs include

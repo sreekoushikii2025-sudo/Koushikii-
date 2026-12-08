@@ -24,6 +24,10 @@ in production.
   and Narayanpet paths passed live browser checks. Deployed on 2026-12-08 from
   commit `4e8b045fbe2661cce2c621cab15844a5e566d2b6`; no production category data
   was changed.
+- **Product-specific specifications:** the product details drawer now displays
+  saved border details and design/pattern values from the existing Shopify
+  product-details metafield. Blank optional values remain hidden; the focused
+  browser test and storefront typecheck pass.
 - **Category-management implementation:** admin category APIs, database
   hierarchy, archive safety, product classification mapping, and storefront
   consumers are present in the repository. The archived-category browser test
@@ -50,6 +54,11 @@ in production.
 - **Merchant Shopify access:** Clerk account resolution was reported, but a
   previous Shopify workspace load issue was not followed by a recorded
   successful live retest. Shopify Admin scopes are independent of Clerk auth.
+- **Homepage regional handloom cards:** the separate “Shop by Collection”
+  section was removed from Home; regional categories remain in the header and
+  Collections experience. The focused browser test confirms it remains absent
+  when product and homepage image data are present. The Replit preview change
+  is not yet deployed to Railway.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.

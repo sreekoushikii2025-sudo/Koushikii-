@@ -7,6 +7,9 @@ exchanges policy. The existing store setting controls the evidence window
 (four days by default). Eligibility uses verified carrier delivery dates, not
 Shopify's “fulfilled” label. Shoppers send continuous unboxing evidence manually
 to the existing support WhatsApp number; opening the link does not confirm receipt.
+The Customer Care FAQ asks shoppers to send the full, unedited video within
+1 or 2 days of delivery. This public copy does not change the backend's
+configurable claim eligibility window.
 
 ## Screens and APIs
 

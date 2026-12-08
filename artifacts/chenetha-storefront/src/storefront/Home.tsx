@@ -370,9 +370,7 @@ export function Home(){
      const tile=homeTiles.find(item=>item.placement==="fabric_tile"&&categoryAliases.has(item.title.trim().toLowerCase()));
      return {name,pattern,tile,category};
   });
-    const regionalCategories=getCategoryRoots(categories,"regionalHandloom");
-    const homeCollectionLinks=regionalCategories.map(category=>({key:`regional:${category.id}`,title:category.name,category}));
-     const weaveCategories=getCategoryRoots(categories,"craftTechnique");
+    const weaveCategories=getCategoryRoots(categories,"craftTechnique");
  const voices=published.filter(item=>item.kind==="customer_voice"&&item.published&&item.approved&&Boolean(item.body?.trim())).sort((a,b)=>a.sortOrder-b.sortOrder);
   const renderSubcategoryRows=(roots:CatalogCategory[]):ReactNode=>{
     const withChildren=roots.map(root=>({root,children:getCategoryChildren(categories,root.id)})).filter(entry=>entry.children.length>0);
@@ -413,19 +411,6 @@ export function Home(){
     <section className="section" id="making-process" style={{scrollMarginTop:110}}><div className="wrap"><div className="section-head"><div><span className="eyebrow">From yarn to you</span><h2>What it takes to weave a master piece</h2><p>Follow the journey of a handwoven piece in these steps, from preparing the yarn to weaving on the loom. Each fibre, region and weaver has their own way of doing it.</p></div></div><MakingJourney/></div></section>
    <IndiaWeaves products={storefrontProducts}/>
    <Reviews items={voices}/>
-    <section className="section home-weave-section" id="shop-by-collection"><div className="wrap"><div className="section-head"><div><h2>Shop by Collection</h2><p>Explore regional weaves from across India.</p></div>{homeCollectionLinks.length>0&&<a href={base+"Collections"} className="link">All collections →</a>}</div>
-         {homeCollectionLinks.length?<div className="weave-grid home-collection-track" role="region" aria-label="Shop by Collection" tabIndex={0}>{homeCollectionLinks.map((item,index)=>{
-           const href=categoryHref(item.category);
-           const category=item.category;
-           const categoryAliases=new Set([category.name,...category.legacyValues].map(value=>value.trim().toLowerCase()));
-           const tile=homeTiles.find(entry=>entry.placement==="regional_handloom_tile"&&categoryAliases.has(entry.title.trim().toLowerCase()));
-           return <a key={item.key} className="home-collection-card" href={href}>
-            <HomeCollectionTileImage item={tile} index={index}/>
-           <h3>{item.title}</h3><span className="eyebrow" style={{fontSize:9}}>Handloom · Shop now →</span>
-         </a>;
-        })}</div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading regional handlooms…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Real regional handlooms appear here when published products have a tradition value; test and demo values are hidden."}</p>}
-          {renderSubcategoryRows(regionalCategories)}
-   </div></section>
       <section className="section" style={{paddingTop:12}}><div className="wrap home-guide-link"><a href={base+"Collections"}><span className="eyebrow">SHOP</span><h3>Find your saree.</h3><p>Browse by fabric, weave, region or colour.</p><span className="link">SHOP THE COLLECTION →</span></a><a href={base+"SareeCare"}><span className="eyebrow">CARE</span><h3>Make it last.</h3><p>Simple care tips for everything from everyday cotton to special-occasion silk.</p><span className="link">READ THE CARE GUIDE →</span></a></div></section>
  </Shell>
 }
