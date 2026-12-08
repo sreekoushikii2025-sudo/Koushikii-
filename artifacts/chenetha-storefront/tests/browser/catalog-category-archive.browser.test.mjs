@@ -61,13 +61,13 @@ after(async () => {
   }
 });
 
-function category(id, name, parentId = null, displayOrder = 0) {
+function category(id, name, parentId = null, displayOrder = 0, { categoryType = "Fabric", productField = "fabric" } = {}) {
   return {
     id,
     name,
     slug: name.toLowerCase().replaceAll(" ", "-"),
-    categoryType: "Fabric",
-    productField: "fabric",
+    categoryType,
+    productField,
     parentId,
     description: null,
     imageUrl: null,
@@ -238,6 +238,93 @@ test("archiving an unused leaf removes only that category from admin and shopper
     await navigation.close();
   } finally {
     await admin.close();
+    await context.close();
+  }
+});
+
+test("collection menu balances Cotton links and discloses regional subcategories", async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const regional = { categoryType: "Regional Handlooms", productField: "regionalHandloom" };
+  const categories = [
+    category("cotton-root", "Cotton"),
+    category("cotton-one", "Handloom Cotton", "cotton-root", 0),
+    category("cotton-two", "Kala Cotton", "cotton-root", 1),
+    category("cotton-three", "Organic Cotton", "cotton-root", 2),
+    category("cotton-four", "Comb Cotton", "cotton-root", 3),
+    category("cotton-five", "Fine Cotton", "cotton-root", 4),
+    category("narayanpet-root", "Narayanpet", null, 0, regional),
+    category("narayanpet-one", "Narayanpet Cotton", "narayanpet-root", 0, regional),
+    category("narayanpet-two", "Narayanpet Silk", "narayanpet-root", 1, regional),
+    category("narayanpet-three", "Narayanpet Checks", "narayanpet-root", 2, regional),
+  ];
+  await context.route("**/api/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories }),
+  }));
+  await context.route("**/api/shopify/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ currencyCode: "INR", products: [] }),
+  }));
+  await context.route("**/api/shopify/storefront/promotions", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ promotions: [] }),
+  }));
+
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}/tests/browser/fixture.html?screen=category-navigation`);
+    const openCollections = async () => {
+      if (await page.locator(".mobile-menu").isVisible()) await page.locator(".mobile-menu").click();
+      await page.locator(".collection-nav > summary").click();
+    };
+    await openCollections();
+    await page.getByRole("button", { name: "Cotton", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Cotton", exact: true }).click();
+    const cottonLinks = page.locator('[aria-label="Cotton subcategories"]');
+    await cottonLinks.waitFor();
+    assert.equal(await cottonLinks.evaluate((element) => getComputedStyle(element).display), "grid");
+    assert.equal(await cottonLinks.evaluate((element) => getComputedStyle(element).gridAutoFlow), "column");
+    assert.equal(await cottonLinks.evaluate((element) => getComputedStyle(element).gridTemplateRows.split(" ").length), 3);
+    assert.equal(await page.getByRole("button", { name: "Cotton", exact: true }).evaluate((element) => getComputedStyle(element).borderBottomWidth), "0px");
+    assert.deepEqual(await cottonLinks.locator(":scope > a").allTextContents(), [
+      "Handloom Cotton", "Kala Cotton", "Organic Cotton", "Comb Cotton", "Fine Cotton",
+    ]);
+
+    const rootLink = page.getByRole("link", { name: "Narayanpet", exact: true });
+    assert.equal(await rootLink.getAttribute("href"), "/Collections?categoryId=narayanpet-root");
+    const disclosure = page.getByRole("button", { name: "Show Narayanpet subcategories" });
+    assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
+    const controlledChildrenId = await disclosure.getAttribute("aria-controls");
+    assert.ok(controlledChildrenId);
+    assert.equal(await page.locator(`#${controlledChildrenId}`).evaluate((element) => element.hidden), true);
+    assert.equal(await page.getByRole("link", { name: "Narayanpet Cotton", exact: true }).count(), 0);
+    await disclosure.focus();
+    await page.keyboard.press("Enter");
+    const expandedDisclosure = page.getByRole("button", { name: "Hide Narayanpet subcategories" });
+    assert.equal(await expandedDisclosure.getAttribute("aria-expanded"), "true");
+    const regionalLinks = page.locator('[aria-label="Narayanpet subcategories"]');
+    await regionalLinks.waitFor();
+    assert.deepEqual(await regionalLinks.locator(":scope > a").allTextContents(), [
+      "Narayanpet Cotton", "Narayanpet Silk", "Narayanpet Checks",
+    ]);
+    await expandedDisclosure.click();
+    assert.equal(await page.getByRole("link", { name: "Narayanpet Cotton", exact: true }).count(), 0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await openCollections();
+    const mobileDisclosure = page.getByRole("button", { name: "Show Narayanpet subcategories" });
+    assert.equal(await mobileDisclosure.getAttribute("aria-expanded"), "false");
+    assert.ok(await mobileDisclosure.evaluate((element) => element.getBoundingClientRect().height >= 44));
+    await mobileDisclosure.click();
+    await page.getByRole("link", { name: "Narayanpet Cotton", exact: true }).waitFor();
+    assert.ok(await page.locator('[aria-label="Narayanpet subcategories"] > a').first().evaluate((element) => element.getBoundingClientRect().height >= 44));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "the mobile menu must not cause horizontal overflow");
+  } finally {
+    await page.close();
     await context.close();
   }
 });

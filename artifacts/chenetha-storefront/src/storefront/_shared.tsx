@@ -71,7 +71,7 @@ function LanguageSelect({language,onChange}:{language:StoreLanguage;onChange:(la
  </label>
 }
 export function Header({language,onLanguageChange}:{language:StoreLanguage;onLanguageChange:(language:StoreLanguage)=>void}){
-  const [menu,setMenu]=useState(false),[search,setSearch]=useState(false),[selectedCategoryId,setSelectedCategoryId]=useState("");
+  const [menu,setMenu]=useState(false),[search,setSearch]=useState(false),[selectedCategoryId,setSelectedCategoryId]=useState(""),[expandedRegionalCategoryId,setExpandedRegionalCategoryId]=useState("");
    const [copiedOfferCode,setCopiedOfferCode]=useState("");
   const [,setLocation]=useLocation();
  const cart=useStore("kq-cart"),wish=useStore("kq-wish");
@@ -91,12 +91,28 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
     const activeCategoryLinks=activeCategory?getMenuDescendants(activeCategory.id):[];
     const renderCategoryLinks=(items:Array<{category:typeof categories[number];depth:number}>)=>
       items.map(({category,depth})=><a key={category.id} className="menu-category-link" href={categoryHref(category)} style={depth?{paddingLeft:depth*10}:undefined}>{category.name}</a>);
-    const renderCategoryGroups=(roots:typeof categories)=>
+    const renderSubcategoryGrid=(items:Array<{category:typeof categories[number];depth:number}>,label:string)=>
+      <div className="menu-subcategory-grid menu-subcategory-grid-balanced" role="group" aria-label={label} style={{gridTemplateRows:`repeat(${Math.ceil(items.length/2)},minmax(min-content,auto))`}}>{renderCategoryLinks(items)}</div>;
+    const renderCategoryGroups=(roots:typeof categories,expandable=false)=>
       roots.map(category=>{
         const descendants=getMenuDescendants(category.id);
+        const expanded=expandable&&expandedRegionalCategoryId===category.id;
+        const childrenId=`menu-regional-children-${category.id}`;
         return <div className="menu-category-group" key={category.id}>
-          <a className="menu-category-root" href={categoryHref(category)}>{category.name}</a>
-          {descendants.length>0&&<div className="menu-subcategory-grid" role="group" aria-label={`${category.name} subcategories`}>{renderCategoryLinks(descendants)}</div>}
+          <div className="menu-category-root-row">
+            <a className="menu-category-root" href={categoryHref(category)}>{category.name}</a>
+            {expandable&&descendants.length>0&&<button
+              type="button"
+              className="menu-category-disclosure"
+              aria-label={`${expanded?"Hide":"Show"} ${category.name} subcategories`}
+              aria-expanded={expanded}
+              aria-controls={childrenId}
+              onClick={()=>setExpandedRegionalCategoryId(current=>current===category.id?"":category.id)}
+            ><ChevronRight size={14} aria-hidden="true"/></button>}
+          </div>
+          {descendants.length>0&&(expandable
+            ? <div id={childrenId} hidden={!expanded}>{renderSubcategoryGrid(descendants,`${category.name} subcategories`)}</div>
+            : <div className="menu-subcategory-grid" role="group" aria-label={`${category.name} subcategories`}>{renderCategoryLinks(descendants)}</div>)}
         </div>;
       });
   const shopifyCart=useShopifyCartMeta();
@@ -138,9 +154,7 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
               {activeCategory&&<div className="menu-regional-panel" id="menu-category-children" aria-live="polite">
                 <div className="menu-regional-heading"><span>{activeCategory.name}</span><a href={categoryHref(activeCategory)}>Shop all →</a></div>
                  {activeCategoryLinks.length?
-                   <div className="menu-dynamic-links menu-subcategory-grid" role="group" aria-label={`${activeCategory.name} subcategories`}>
-                      {renderCategoryLinks(activeCategoryLinks)}
-                  </div>
+                    <div className="menu-dynamic-links">{renderSubcategoryGrid(activeCategoryLinks,`${activeCategory.name} subcategories`)}</div>
                   : <p className="menu-empty-state">Explore the published pieces in {activeCategory.name}.</p>}
               </div>}
             </div>
@@ -153,7 +167,7 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
             <div className="mega-menu-section">
               <strong>Regional Handlooms</strong>
               {regionalCategories.length?
-                  <div className="menu-root-groups" aria-label="Regional Handlooms">{renderCategoryGroups(regionalCategories)}</div>
+                  <div className="menu-root-groups" aria-label="Regional Handlooms">{renderCategoryGroups(regionalCategories,true)}</div>
                 : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No regional handlooms are available yet."}</p>}
             </div>
             {catalog.isLoading&&!catalog.data&&<p className="mega-menu-state" role="status">Loading published product categories…</p>}
