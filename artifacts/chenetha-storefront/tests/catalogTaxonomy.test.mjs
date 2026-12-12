@@ -50,16 +50,21 @@ test("independent classification groups keep their own roots and product matches
     ...categories,
     { ...categories[0], id: "regional", name: "Narayanpet", slug: "narayanpet", productField: "regionalHandloom", categoryType: "Regional Handlooms", parentId: null, legacyValues: ["Narayanpet"] },
     { ...categories[0], id: "weave", name: "Ikat", slug: "ikat", productField: "craftTechnique", categoryType: "Weave / Print", parentId: null, legacyValues: ["Ikat"] },
+    { ...categories[0], id: "edit-root", name: "Koushikii’s Edit", slug: "koushikiis-edit", productField: "koushikiiEdit", categoryType: "Koushikii’s Edit", parentId: null, legacyValues: ["Koushikii’s Edit"] },
+    { ...categories[0], id: "edit-festive", name: "Festive", slug: "festive", productField: "koushikiiEdit", categoryType: "Koushikii’s Edit", parentId: "edit-root", legacyValues: ["Festive"] },
   ];
   const classified = {
     id: "classified",
-    attributes: { fabric: "Handloom cotton", regionalHandloom: "Narayanpet", craftTechnique: "Ikat" },
+    attributes: { fabric: "Handloom cotton", regionalHandloom: "Narayanpet", craftTechnique: "Ikat", koushikiiEdit: "Festive" },
   };
 
   assert.deepEqual(getCategoryRoots(mixed, "fabric").map(({ id }) => id), ["fabric"]);
   assert.deepEqual(getCategoryRoots(mixed, "regionalHandloom").map(({ id }) => id), ["regional"]);
   assert.deepEqual(getCategoryRoots(mixed, "craftTechnique").map(({ id }) => id), ["weave"]);
+  assert.deepEqual(getCategoryRoots(mixed, "koushikiiEdit").map(({ id }) => id), ["edit-root"]);
   assert.equal(productMatchesCategory(classified, mixed[0], mixed), true);
   assert.equal(productMatchesCategory(classified, mixed[4], mixed), true);
   assert.equal(productMatchesCategory(classified, mixed[5], mixed), true);
+  assert.equal(productMatchesCategory(classified, mixed[6], mixed), true);
+  assert.equal(productMatchesCategory(classified, mixed[7], mixed), true);
 });

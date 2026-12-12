@@ -31,6 +31,8 @@ export interface ShopifyAdminProductInput {
   /** @maxLength 255 */
   craftTechnique?: string;
   /** @maxLength 255 */
+  koushikiiEdit?: string;
+  /** @maxLength 255 */
   region?: string;
   /** @maxLength 255 */
   colour?: string;

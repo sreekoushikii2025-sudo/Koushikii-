@@ -17,9 +17,7 @@ import { getGetShopifyStorefrontPromotionsQueryKey, useGetShopifyStorefrontPromo
 import { useShopifyCartMeta, useShopifyCart } from "./shopifyCartState";
 import { Show } from "@clerk/react";
 import { useShopperPreferences } from "./ShopperPreferences";
-import { useShopifyCatalog } from "./shopifyCatalogQuery";
 import { categoryHref, getCategoryChildren, getCategoryRoots } from "./catalogTaxonomy";
-import { getKoushikiiEditCollection } from "./shopifyCatalogData";
 export { cottonWeaves } from "./shopifyCatalogData";
 
 export const base="/";
@@ -77,15 +75,13 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
    const [copiedOfferCode,setCopiedOfferCode]=useState("");
   const [,setLocation]=useLocation();
  const cart=useStore("kq-cart"),wish=useStore("kq-wish");
-  const catalog=useShopifyCatalog();
-  const products=catalog.data?.products||[];
-   const koushikiiEditCollection=getKoushikiiEditCollection(products);
    const categoriesQuery=useGetCatalogCategories();
    const categories=categoriesQuery.data?.categories||[];
    const fabricCategories=getCategoryRoots(categories,"fabric");
    const activeCategory=fabricCategories.find(category=>category.id===selectedCategoryId);
    const weaveCategories=getCategoryRoots(categories,"craftTechnique");
    const regionalCategories=getCategoryRoots(categories,"regionalHandloom");
+    const editCategories=getCategoryRoots(categories,"koushikiiEdit");
     const activeCategoryChildren=activeCategory?getCategoryChildren(categories,activeCategory.id):[];
     const toggleMenuCategory=(categoryId:string)=>setExpandedMenuCategoryIds(current=>
       current.includes(categoryId)?current.filter(id=>id!==categoryId):[...current,categoryId],
@@ -198,12 +194,13 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
                    <div className="menu-root-groups" aria-label="Regional Handlooms">{renderCategoryGroups(regionalCategories)}</div>
                 : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No regional handlooms are available yet."}</p>}
             </div>
-             <div className="mega-menu-koushikii-edit">
-               <div><span className="eyebrow">KOUSHIKII EDIT</span><strong>Koushikii Edit</strong><p>A curated edit of handloom sarees.</p></div>
-               <a className="link" href={base+"Collections?edit=koushikii"}>{koushikiiEditCollection?"Explore the edit →":"View the edit →"} <ArrowRight size={14} aria-hidden="true"/></a>
-             </div>
-            {catalog.isLoading&&!catalog.data&&<p className="mega-menu-state" role="status">Loading published product categories…</p>}
-            {catalog.isError&&!catalog.data&&<p className="mega-menu-state" role="status">Published product categories could not be loaded. Please try again shortly.</p>}
+              <div className="mega-menu-koushikii-edit">
+                <strong>Koushikii’s Edit</strong>
+                {editCategories.length
+                  ? <div className="menu-root-groups" aria-label="Koushikii’s Edit">{renderCategoryGroups(editCategories)}</div>
+                  : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"Add the Koushikii’s Edit category in Category Management to show its subclasses here."}</p>}
+              </div>
+             {categoriesQuery.isError&&!categoriesQuery.data&&<p className="mega-menu-state" role="status">Categories could not be loaded. Please try again shortly.</p>}
           </div>
    </details>
      <a href={base+"OurStory"}>Our Story</a><a href={base+"Videos"}>Videos</a><a href={base+"Contact"}>Contact Us</a>

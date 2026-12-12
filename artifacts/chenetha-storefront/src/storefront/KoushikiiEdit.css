@@ -1,38 +1,74 @@
-.kq .mega-menu-koushikii-edit {
+.kq .mega-menu>.mega-menu-koushikii-edit {
   grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 15px 0 0;
+  display: grid;
+  grid-template-columns: minmax(160px, .35fr) minmax(0, 1fr);
+  gap: 18px;
   border-top: 1px solid var(--line);
+  border-left: 0;
+  padding: 16px 0 0;
 }
 
-.kq .mega-menu-koushikii-edit .eyebrow {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--muted);
-  font: 600 9px/1.4 "DM Sans", sans-serif;
-  letter-spacing: .13em;
-}
-
-.kq .mega-menu-koushikii-edit strong {
+.kq .mega-menu-koushikii-edit>strong {
   margin: 0;
 }
 
-.kq .mega-menu-koushikii-edit p {
-  margin: 4px 0 0;
+.kq .mega-menu-koushikii-edit .menu-root-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.kq .mega-menu-koushikii-edit .menu-category-group {
+  min-width: 160px;
+}
+
+.kq .mega-menu-koushikii-edit .menu-empty-state {
+  margin: 3px 0;
+}
+
+.kq .home-koushikii-edit-grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-items: start;
+}
+
+.kq .home-koushikii-edit-card {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.kq .home-koushikii-edit-card>img,
+.kq .home-koushikii-edit-card>.textile {
+  display: block;
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  border: 1px solid var(--gold);
+}
+
+.kq .home-koushikii-edit-card h3 {
+  margin: 11px 0 4px;
+  color: var(--ink);
+  font-size: 23px;
+}
+
+.kq .home-koushikii-edit-card p {
+  margin: 0 0 8px;
   color: var(--muted);
   font-size: 11px;
 }
 
-.kq .mega-menu-koushikii-edit > a {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 6px;
+.kq .home-koushikii-edit-card small {
   color: var(--red);
-  font-size: 11px;
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.kq .home-koushikii-edit-card:hover h3 {
+  color: var(--red);
 }
 
 .kq .home-koushikii-edit-empty {
@@ -68,10 +104,18 @@
 }
 
 @media (max-width: 767px) {
-  .kq .mega-menu-koushikii-edit {
-    align-items: flex-start;
-    flex-direction: column;
+  .kq .mega-menu>.mega-menu-koushikii-edit {
+    grid-template-columns: 1fr;
     gap: 10px;
+  }
+
+  .kq .mega-menu-koushikii-edit .menu-root-groups {
+    display: grid;
+  }
+
+  .kq .home-koushikii-edit-card>img,
+  .kq .home-koushikii-edit-card>.textile {
+    height: 150px;
   }
 
   .kq .home-koushikii-edit-empty {

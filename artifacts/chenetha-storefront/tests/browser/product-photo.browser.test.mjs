@@ -85,6 +85,44 @@ async function openForm({ mobile = false, edit = false, setup } = {}) {
       collections: [{ id: "gid://shopify/Collection/fixture", title: "The Crafts Edit", handle: "the-crafts-edit", manual: true }],
     }),
   }));
+  await page.route("**/api/shopify/admin/categories", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      categories: [
+        {
+          id: "edit-root",
+          name: "Koushikii’s Edit",
+          slug: "koushikiis-edit",
+          categoryType: "Koushikii’s Edit",
+          productField: "koushikiiEdit",
+          parentId: null,
+          description: null,
+          imageUrl: null,
+          displayOrder: 0,
+          visible: true,
+          active: true,
+          legacyValues: ["Koushikii’s Edit"],
+          archivedAt: null,
+        },
+        {
+          id: "edit-festive",
+          name: "Festive",
+          slug: "festive",
+          categoryType: "Koushikii’s Edit",
+          productField: "koushikiiEdit",
+          parentId: "edit-root",
+          description: null,
+          imageUrl: null,
+          displayOrder: 0,
+          visible: true,
+          active: true,
+          legacyValues: ["Festive"],
+          archivedAt: null,
+        },
+      ],
+    }),
+  }));
   await page.route("**/api/shopify/admin/products", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -858,6 +896,9 @@ test("merchant can publish without a collection and later assign a Shopify colle
   await created.page.getByRole("button", { name: "Add Regional Handloom / Tradition value" }).click();
   await created.page.getByRole("combobox", { name: "Weave / Print Technique value" }).fill("Ikkat");
   await created.page.getByRole("button", { name: "Add Weave / Print Technique value" }).click();
+  await created.page.getByRole("combobox", { name: "Koushikii’s Edit parent category" }).selectOption("edit-root");
+  await created.page.getByRole("combobox", { name: "Koushikii’s Edit subcategory level 1" }).selectOption("edit-festive");
+  await created.page.getByRole("button", { name: "Add Koushikii’s Edit category" }).click();
   await created.page.getByRole("combobox", { name: "Region of Origin value" }).fill("Odisha");
   await created.page.getByRole("button", { name: "Add Region of Origin value" }).click();
   await created.page.getByRole("combobox", { name: "Colour value" }).fill("Indigo");
@@ -872,6 +913,7 @@ test("merchant can publish without a collection and later assign a Shopify colle
   assert.equal(createMutations[0].body.fabric, '["Cotton","Linen"]');
   assert.equal(createMutations[0].body.regionalHandloom, "Narayanpet");
   assert.equal(createMutations[0].body.craftTechnique, "Ikkat");
+  assert.equal(createMutations[0].body.koushikiiEdit, "Festive");
   assert.equal(createMutations[0].body.region, "Odisha");
   assert.equal(createMutations[0].body.colour, "Indigo");
   await created.context.close();

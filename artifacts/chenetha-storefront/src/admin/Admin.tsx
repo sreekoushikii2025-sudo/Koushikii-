@@ -53,6 +53,7 @@ type ProductDraft = {
   fabric: string[];
   regionalHandloom: string[];
   craftTechnique: string[];
+  koushikiiEdit: string[];
   region: string[];
   colour: string[];
   collectionIds: string[];
@@ -72,7 +73,7 @@ const blankProductDetails: ShopifyProductDetails = {
 
 const blankProduct: ProductDraft = {
   title: "", description: "", productType: "", blouseAvailability: "not_specified", tags: "", fabric: [],
-  regionalHandloom: [], craftTechnique: [], region: [], colour: [], collectionIds: [], newCollectionTitle: "", price: "", weightKg: "",
+  regionalHandloom: [], craftTechnique: [], koushikiiEdit: [], region: [], colour: [], collectionIds: [], newCollectionTitle: "", price: "", weightKg: "",
   inventoryQuantity: "1", imageUrl: "", publishToWebsite: true, productDetails: blankProductDetails,
 };
 
@@ -432,6 +433,9 @@ function ProductModal({ initial, onClose, onSave, busy, error, allowVariantEdits
              <TaxonomyAssignmentField label="Weave / Print Technique" field="craftTechnique" values={draft.craftTechnique} categories={taxonomy} loading={taxonomyLoading} onChange={(values) => change("craftTechnique", values)}/>
              <ClassificationField label="Region of Origin" field="region" values={draft.region} suggestions={classificationSuggestions.region} onChange={(values) => change("region", values)} placeholder="Search or add an origin"/>
            </div>
+            <div className="form-row">
+              <TaxonomyAssignmentField label="Koushikii’s Edit" field="koushikiiEdit" values={draft.koushikiiEdit} categories={taxonomy} loading={taxonomyLoading} onChange={(values) => change("koushikiiEdit", values)}/>
+            </div>
            <ClassificationField label="Colour" field="colour" values={draft.colour} suggestions={classificationSuggestions.colour} onChange={(values) => change("colour", values)} placeholder="Search or add a colour"/>
          </fieldset>
           <fieldset className="admin-product-details" data-testid="fieldset-product-details">
@@ -449,7 +453,7 @@ function ProductModal({ initial, onClose, onSave, busy, error, allowVariantEdits
           </fieldset>
          <fieldset className="admin-product-collections">
              <legend>Shopify collections (optional)</legend>
-             <p className="field-note">A Shopify collection is a named group of products, such as a curated edit. It is separate from Fabric and Regional Handloom categories; this field does not set a product’s handloom tradition.</p>
+              <p className="field-note">Shopify collections are separate merchandising groups. Assign category types such as Fabric, Regional Handlooms, Weave / Print, and Koushikii’s Edit in the category fields above.</p>
            {collectionsLoading&&<p className="field-note" role="status">Loading collections…</p>}
            {collectionsError&&<p className="field-note" role="status">Collections could not be loaded. You can still save this product without assigning one.</p>}
            {!collectionsLoading&&!collections.length&&!collectionsError&&<p className="field-note">No manual collections yet. This product can still be published and will appear in All Products.</p>}
@@ -494,7 +498,7 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
     blouseAvailability: detailedProduct.blouseAvailability || "not_specified",
     tags: detailedProduct.tags.join(", "), fabric: parseClassificationValues(detailedProduct.fabric),
     regionalHandloom: parseClassificationValues(detailedProduct.regionalHandloom),
-    craftTechnique: parseClassificationValues(detailedProduct.craftTechnique), region: parseClassificationValues(detailedProduct.region),
+     craftTechnique: parseClassificationValues(detailedProduct.craftTechnique), koushikiiEdit: parseClassificationValues(detailedProduct.koushikiiEdit), region: parseClassificationValues(detailedProduct.region),
     colour: parseClassificationValues(detailedProduct.colour), collectionIds: detailedProduct.collectionIds || [],
     newCollectionTitle: "", price: detailedProduct.variants[0]?.price || "",
      weightKg: detailedProduct.variants[0]?.weightKg == null ? "" : String(detailedProduct.variants[0].weightKg),
@@ -515,6 +519,7 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
       fabric: serializeClassificationValues(values.fabric),
       regionalHandloom: serializeClassificationValues(values.regionalHandloom),
       craftTechnique: serializeClassificationValues(values.craftTechnique),
+      koushikiiEdit: serializeClassificationValues(values.koushikiiEdit),
       region: serializeClassificationValues(values.region),
       colour: serializeClassificationValues(values.colour),
     };

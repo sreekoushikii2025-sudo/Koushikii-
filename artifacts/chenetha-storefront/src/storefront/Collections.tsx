@@ -14,7 +14,6 @@ import {
 } from "./ShopifyCatalog";
 import { getCustomerNavigationValues, getMegaMenuFabricOptions, getShopifyClassificationValues, getShopifyFabricValues } from "./shopifyCatalogData";
 import { categoryAncestors, categoryPath, getCategoryChildren, getCategoryProductCount, productMatchesCategory } from "./catalogTaxonomy";
-import { getKoushikiiEditCollection, KOUSHIKII_EDIT_HANDLE } from "./shopifyCatalogData";
 import "./ShopifyCatalog.css";
 
 type FilterKey = "fabrics" | "regionalHandlooms" | "weaves" | "productTypes" | "regions" | "colours";
@@ -78,7 +77,6 @@ export function Collections() {
   const categories = categoriesQuery.data?.categories ?? [];
   const search = useSearch();
   const searchParams = new URLSearchParams(search);
-  const koushikiiEditMode = searchParams.get("edit") === "koushikii";
   const legacyEdit = searchParams.get("edit");
   const [applied, setApplied] = useState<CatalogFilters>(readFilters);
   const [draft, setDraft] = useState<CatalogFilters>(readFilters);
@@ -92,7 +90,6 @@ export function Collections() {
   const draftSelectedCategoryIds = new Set(draftCategoryIds);
   const availableCollections = getAvailableShopifyCollections(liveProducts);
   const availableCollectionHandles = new Set(availableCollections.map(({ handle }) => handle));
-  const koushikiiEditCollection = getKoushikiiEditCollection(liveProducts);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -110,7 +107,6 @@ export function Collections() {
     if (applied.minPrice) params.set("minPrice", applied.minPrice);
     if (applied.maxPrice) params.set("maxPrice", applied.maxPrice);
     if (applied.collection) params.set("collection", applied.collection);
-    if (koushikiiEditMode) params.set("edit", "koushikii");
     categoryIds.forEach((id) => params.append("categoryId", id));
     if (premiumOnly) params.set("premium", "1");
     if (premiumCategory) params.set("premiumCategory", premiumCategory);
@@ -120,7 +116,7 @@ export function Collections() {
     if (nextUrl !== window.location.pathname + window.location.search + window.location.hash) {
       window.history.replaceState(null, "", nextUrl);
     }
-  }, [applied, categoryIds, premiumOnly, premiumCategory, koushikiiEditMode]);
+  }, [applied, categoryIds, premiumOnly, premiumCategory]);
 
   useEffect(() => {
     const next = readFilters();
@@ -147,9 +143,7 @@ export function Collections() {
 
   const effectiveFilters = {
     ...applied,
-    collection: koushikiiEditMode
-      ? koushikiiEditCollection?.handle || KOUSHIKII_EDIT_HANDLE
-      : availableCollectionHandles.has(applied.collection) ? applied.collection : "",
+    collection: availableCollectionHandles.has(applied.collection) ? applied.collection : "",
   };
   const filteredProducts = useMemo(() => {
     const matchesWithoutSearch = filterShopifyProducts(liveProducts, { ...effectiveFilters, query: "" });
@@ -218,8 +212,8 @@ export function Collections() {
   return <Shell>
     <PageHero
       eyebrow="SHOP THE COLLECTION"
-      title={selectedCategory?.name || (koushikiiEditMode ? "Koushikii Edit" : premiumOnly || legacyEdit === "premium" ? "Premium Collection" : legacyEdit === "new" ? "New Arrivals" : "The Drape Archive")}
-      subtitle={selectedCategory?.description || (koushikiiEditMode ? "A curated edit of handloom sarees." : premiumOnly ? "Explore premium pieces in the selected collection or regional tradition." : legacyEdit === "premium" || legacyEdit === "new" ? "Explore available pieces. Refine by material, tradition, technique and more." : "Loomed Slowly, Sold Honestly")}
+      title={selectedCategory?.name || (premiumOnly || legacyEdit === "premium" ? "Premium Collection" : legacyEdit === "new" ? "New Arrivals" : "The Drape Archive")}
+      subtitle={selectedCategory?.description || (premiumOnly ? "Explore premium pieces in the selected collection or regional tradition." : legacyEdit === "premium" || legacyEdit === "new" ? "Explore available pieces. Refine by material, tradition, technique and more." : "Loomed Slowly, Sold Honestly")}
     />
     <main className="content wrap">
       {selectedCategory && <nav className="category-breadcrumbs" aria-label="Breadcrumb">

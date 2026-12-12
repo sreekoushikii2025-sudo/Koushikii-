@@ -42,7 +42,7 @@ const compiled = await build({
             export const UpdateCatalogCategoryResponse = pass;
           `,
           db: `
-            let state = { categories: [], shopifyProducts: [], shopifyQueries: [] };
+            let state = { categories: [], shopifyProducts: [], shopifyQueries: [], nextId: 0 };
             const store = {
               get rows() { return structuredClone(state.categories); },
               get state() { return state; },
@@ -51,6 +51,7 @@ const compiled = await build({
                   categories: structuredClone(categories),
                   shopifyProducts: structuredClone(shopifyProducts),
                   shopifyQueries: [],
+                  nextId: 0,
                 };
                 globalThis.__catalogCategoryRouteTest = state;
               },
@@ -115,6 +116,24 @@ const compiled = await build({
                   where(value) { condition = value; return query; },
                   returning: async () => apply(),
                   then(resolve, reject) { return Promise.resolve(apply()).then(resolve, reject); },
+                };
+                return query;
+              },
+              insert() {
+                let values;
+                const query = {
+                  values(value) { values = value; return query; },
+                  onConflictDoNothing() { return query; },
+                  returning: async () => {
+                    const created = {
+                      id: "created-" + (++state.nextId),
+                      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+                      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+                      ...values,
+                    };
+                    state.categories.push(created);
+                    return [created];
+                  },
                 };
                 return query;
               },
@@ -205,6 +224,51 @@ async function updateCategory(base, body) {
     body: JSON.stringify(body),
   });
 }
+
+test("Koushikii’s Edit root and subclasses use their own Shopify product field", async (t) => {
+  store.reset([]);
+  const base = await startServer(t);
+  const headers = { "content-type": "application/json", "x-test-admin": "yes" };
+  const createCategory = (body) => fetch(`${base}/shopify/admin/categories`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  const rootResponse = await createCategory({
+    name: "Koushikii’s Edit",
+    slug: "koushikiis-edit",
+    categoryType: "Koushikii’s Edit",
+    productField: "koushikiiEdit",
+    parentId: null,
+    description: null,
+    imageUrl: null,
+    displayOrder: 0,
+    visible: true,
+    active: true,
+  });
+  assert.equal(rootResponse.status, 201, await rootResponse.clone().text());
+  const root = (await rootResponse.json()).category;
+  assert.equal(root.categoryType, "Koushikii’s Edit");
+  assert.equal(root.productField, "koushikiiEdit");
+
+  const childResponse = await createCategory({
+    name: "Festive",
+    slug: "festive",
+    categoryType: "ignored for child",
+    productField: "fabric",
+    parentId: root.id,
+    description: null,
+    imageUrl: null,
+    displayOrder: 0,
+    visible: true,
+    active: true,
+  });
+  assert.equal(childResponse.status, 201, await childResponse.clone().text());
+  const child = (await childResponse.json()).category;
+  assert.equal(child.parentId, root.id);
+  assert.equal(child.categoryType, "Koushikii’s Edit");
+  assert.equal(child.productField, "koushikiiEdit");
+});
 
 test("renaming to a name already owned by the same product field is rejected without changing categories", async (t) => {
   const initial = [

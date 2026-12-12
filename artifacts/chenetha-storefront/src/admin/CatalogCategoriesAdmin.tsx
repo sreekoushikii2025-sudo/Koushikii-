@@ -35,6 +35,7 @@ const fieldOptions = [
   { value: "fabric", label: "Fabric" },
   { value: "craftTechnique", label: "Weave / Print" },
   { value: "regionalHandloom", label: "Regional Handlooms" },
+  { value: "koushikiiEdit", label: "Koushikii’s Edit" },
 ] as const;
 
 function slugify(value: string) {
@@ -56,10 +57,10 @@ function putUploadedFile(file: File, uploadUrl: string) {
     request.send(file);
   });
 }
-function productFieldValues(product: { fabric: string; regionalHandloom: string; craftTechnique: string }, field: CatalogCategory["productField"]) {
+function productFieldValues(product: { fabric: string; regionalHandloom: string; craftTechnique: string; koushikiiEdit: string }, field: CatalogCategory["productField"]) {
   return parseClassificationValues(product[field]);
 }
-function assignmentCount(category: CatalogCategory, categories: CatalogCategory[], products: Array<{ id: string; fabric: string; regionalHandloom: string; craftTechnique: string }>) {
+function assignmentCount(category: CatalogCategory, categories: CatalogCategory[], products: Array<{ id: string; fabric: string; regionalHandloom: string; craftTechnique: string; koushikiiEdit: string }>) {
   const descendants = new Set([category.id]);
   let changed = true;
   while (changed) {
@@ -201,7 +202,11 @@ function CategoryEditor({
         </select><small>Choose any active category to create another hierarchy level.</small></label>
         {!draft.parentId && <div className="category-form-grid">
           <label>Category type / group<input required maxLength={100} value={draft.categoryType} onChange={(event) => set("categoryType", event.target.value)} placeholder="e.g. Fabric"/></label>
-          <label>Product classification<select value={draft.productField} disabled={Boolean(initial)} onChange={(event) => set("productField", event.target.value as CategoryDraft["productField"])}>{fieldOptions.map((field) => <option key={field.value} value={field.value}>{field.label}</option>)}</select><small>{initial ? "Fixed when the category is created to preserve existing Shopify assignments." : "This links categories to existing Shopify product data."}</small></label>
+          <label>Product classification<select value={draft.productField} disabled={Boolean(initial)} onChange={(event) => {
+            const productField = event.target.value as CategoryDraft["productField"];
+            const selectedField = fieldOptions.find((field) => field.value === productField);
+            setDraft((current) => ({ ...current, productField, ...(selectedField ? { categoryType: selectedField.label } : {}) }));
+          }}>{fieldOptions.map((field) => <option key={field.value} value={field.value}>{field.label}</option>)}</select><small>{initial ? "Fixed when the category is created to preserve existing Shopify assignments." : "This links categories to the matching Shopify product field."}</small></label>
         </div>}
         <label>URL slug<input required maxLength={120} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={draft.slug} onChange={(event) => { setSlugEdited(true); set("slug", slugify(event.target.value)); }} placeholder="handloom-cotton"/></label>
         <label>Description<textarea maxLength={1000} rows={3} value={draft.description ?? ""} onChange={(event) => set("description", event.target.value || null)} placeholder="A short description for shoppers."/></label>
@@ -316,11 +321,28 @@ export function CatalogCategoriesAdmin() {
     description: null, imageUrl: null, displayOrder: 0, visible: true,
     active: true, legacyValues: [], archivedAt: null,
   } as CatalogCategory);
+  const openKoushikiiEditRoot = () => setEditor({
+    ...blankDraft,
+    id: "",
+    name: "Koushikii’s Edit",
+    slug: "koushikiis-edit",
+    categoryType: "Koushikii’s Edit",
+    productField: "koushikiiEdit",
+    parentId: null,
+    createdAt: "",
+    updatedAt: "",
+    legacyValues: [],
+    archivedAt: null,
+  } as CatalogCategory);
+  const hasKoushikiiEditRoot = categories.some((category) => category.productField === "koushikiiEdit" && category.parentId === null);
 
   return <AdminLayout title="Category management" eyebrow="YOUR PRODUCT HIERARCHY" action={<button className="button button-primary" onClick={() => setEditor("new")}><Plus size={16}/> Add category</button>}>
     <div className="category-overview">
-      <div><span className="eyebrow">ONE SHARED HIERARCHY</span><p>Manage fabric, weave and regional categories here. Product assignments continue to use the existing Shopify classification fields.</p></div>
-      <button className="button button-quiet" onClick={() => importMutation.mutate(undefined, { onSuccess: (result) => { setNotice(`Imported ${result.imported} new category values from Shopify.`); refresh(); }, onError: (error) => setNotice(errorMessage(error)) })} disabled={importMutation.isPending}><RefreshCw size={15}/> {importMutation.isPending ? "Importing…" : "Import Shopify values"}</button>
+      <div><span className="eyebrow">ONE SHARED HIERARCHY</span><p>Manage Fabric, Weave / Print, Regional Handlooms, and Koushikii’s Edit categories. Product assignments are saved on Shopify.</p></div>
+      <div className="category-overview-actions">
+        {!hasKoushikiiEditRoot && <button className="button button-quiet" onClick={openKoushikiiEditRoot}><Plus size={15}/> Add Koushikii’s Edit</button>}
+        <button className="button button-quiet" onClick={() => importMutation.mutate(undefined, { onSuccess: (result) => { setNotice(`Imported ${result.imported} new category values from Shopify.`); refresh(); }, onError: (error) => setNotice(errorMessage(error)) })} disabled={importMutation.isPending}><RefreshCw size={15}/> {importMutation.isPending ? "Importing…" : "Import Shopify values"}</button>
+      </div>
     </div>
     {notice && <div className={`category-notice ${/could not|still has|used by/i.test(notice) ? "is-error" : ""}`} role={/could not|still has|used by/i.test(notice) ? "alert" : "status"}><span>{/could not|still has|used by/i.test(notice) ? <CircleAlert size={16}/> : <Check size={16}/>}</span>{notice}<button type="button" onClick={() => setNotice("")} aria-label="Dismiss message">×</button></div>}
     <div className="category-toolbar"><label className="search-field"><Search size={16}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search categories" aria-label="Search categories"/></label><select aria-label="Filter by category type" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">All types</option>{groups.map((group) => <option key={group}>{group}</option>)}</select><span>{categories.length} categories</span></div>

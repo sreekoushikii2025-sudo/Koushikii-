@@ -26,7 +26,7 @@ export const GetCatalogCategoriesResponse = zod.object({
   "name": zod.string(),
   "slug": zod.string(),
   "categoryType": zod.string(),
-  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique', 'koushikiiEdit']),
   "parentId": zod.uuid().nullable(),
   "description": zod.string().nullable(),
   "imageUrl": zod.url().nullable(),
@@ -50,7 +50,7 @@ export const GetAdminCatalogCategoriesResponse = zod.object({
   "name": zod.string(),
   "slug": zod.string(),
   "categoryType": zod.string(),
-  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique', 'koushikiiEdit']),
   "parentId": zod.uuid().nullable(),
   "description": zod.string().nullable(),
   "imageUrl": zod.url().nullable(),
@@ -87,7 +87,7 @@ export const CreateCatalogCategoryBody = zod.object({
   "name": zod.string().min(1).max(createCatalogCategoryBodyNameMax),
   "slug": zod.string().min(1).max(createCatalogCategoryBodySlugMax).regex(createCatalogCategoryBodySlugRegExp),
   "categoryType": zod.string().min(1).max(createCatalogCategoryBodyCategoryTypeMax),
-  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique', 'koushikiiEdit']),
   "parentId": zod.uuid().nullable(),
   "description": zod.string().max(createCatalogCategoryBodyDescriptionMax).nullable(),
   "imageUrl": zod.url().nullable(),
@@ -102,7 +102,7 @@ export const CreateCatalogCategoryResponse = zod.object({
   "name": zod.string(),
   "slug": zod.string(),
   "categoryType": zod.string(),
-  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique', 'koushikiiEdit']),
   "parentId": zod.uuid().nullable(),
   "description": zod.string().nullable(),
   "imageUrl": zod.url().nullable(),
@@ -128,7 +128,7 @@ export const ImportCatalogCategoriesResponse = zod.object({
   "name": zod.string(),
   "slug": zod.string(),
   "categoryType": zod.string(),
-  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique', 'koushikiiEdit']),
   "parentId": zod.uuid().nullable(),
   "description": zod.string().nullable(),
   "imageUrl": zod.url().nullable(),
@@ -169,7 +169,7 @@ export const UpdateCatalogCategoryBody = zod.object({
   "name": zod.string().min(1).max(updateCatalogCategoryBodyNameMax).optional(),
   "slug": zod.string().min(1).max(updateCatalogCategoryBodySlugMax).regex(updateCatalogCategoryBodySlugRegExp).optional(),
   "categoryType": zod.string().min(1).max(updateCatalogCategoryBodyCategoryTypeMax).optional(),
-  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']).optional(),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique', 'koushikiiEdit']).optional(),
   "parentId": zod.uuid().nullish(),
   "description": zod.string().max(updateCatalogCategoryBodyDescriptionMax).nullish(),
   "imageUrl": zod.url().nullish(),
@@ -184,7 +184,7 @@ export const UpdateCatalogCategoryResponse = zod.object({
   "name": zod.string(),
   "slug": zod.string(),
   "categoryType": zod.string(),
-  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique']),
+  "productField": zod.enum(['fabric', 'regionalHandloom', 'craftTechnique', 'koushikiiEdit']),
   "parentId": zod.uuid().nullable(),
   "description": zod.string().nullable(),
   "imageUrl": zod.url().nullable(),
@@ -247,6 +247,7 @@ export const GetShopifyProductsResponse = zod.object({
   "fabric": zod.string().nullable(),
   "regionalHandloom": zod.string().nullable(),
   "craftTechnique": zod.string().nullable(),
+  "koushikiiEdit": zod.string().nullable(),
   "region": zod.string().nullable(),
   "colour": zod.string().nullable(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified'])
@@ -2505,6 +2506,7 @@ export const GetShopifyAdminProductsResponse = zod.object({
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
   "craftTechnique": zod.string(),
+  "koushikiiEdit": zod.string(),
   "region": zod.string(),
   "colour": zod.string(),
   "productDetails": zod.object({
@@ -2569,6 +2571,8 @@ export const createShopifyAdminProductBodyRegionalHandloomMax = 255;
 
 export const createShopifyAdminProductBodyCraftTechniqueMax = 255;
 
+export const createShopifyAdminProductBodyKoushikiiEditMax = 255;
+
 export const createShopifyAdminProductBodyRegionMax = 255;
 
 export const createShopifyAdminProductBodyColourMax = 255;
@@ -2609,6 +2613,7 @@ export const CreateShopifyAdminProductBody = zod.object({
   "regionalHandloom": zod.string().max(createShopifyAdminProductBodyRegionalHandloomMax).optional(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']).optional(),
   "craftTechnique": zod.string().max(createShopifyAdminProductBodyCraftTechniqueMax).optional(),
+  "koushikiiEdit": zod.string().max(createShopifyAdminProductBodyKoushikiiEditMax).optional(),
   "region": zod.string().max(createShopifyAdminProductBodyRegionMax).optional(),
   "colour": zod.string().max(createShopifyAdminProductBodyColourMax).optional(),
   "productDetails": zod.object({
@@ -2659,6 +2664,7 @@ export const CreateShopifyAdminProductResponse = zod.object({
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
   "craftTechnique": zod.string(),
+  "koushikiiEdit": zod.string(),
   "region": zod.string(),
   "colour": zod.string(),
   "productDetails": zod.object({
@@ -2782,6 +2788,7 @@ export const GetShopifyAdminProductResponse = zod.object({
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
   "craftTechnique": zod.string(),
+  "koushikiiEdit": zod.string(),
   "region": zod.string(),
   "colour": zod.string(),
   "productDetails": zod.object({
@@ -2854,6 +2861,8 @@ export const updateShopifyAdminProductBodyRegionalHandloomMax = 255;
 
 export const updateShopifyAdminProductBodyCraftTechniqueMax = 255;
 
+export const updateShopifyAdminProductBodyKoushikiiEditMax = 255;
+
 export const updateShopifyAdminProductBodyRegionMax = 255;
 
 export const updateShopifyAdminProductBodyColourMax = 255;
@@ -2887,6 +2896,7 @@ export const UpdateShopifyAdminProductBody = zod.object({
   "regionalHandloom": zod.string().max(updateShopifyAdminProductBodyRegionalHandloomMax).optional(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']).optional(),
   "craftTechnique": zod.string().max(updateShopifyAdminProductBodyCraftTechniqueMax).optional(),
+  "koushikiiEdit": zod.string().max(updateShopifyAdminProductBodyKoushikiiEditMax).optional(),
   "region": zod.string().max(updateShopifyAdminProductBodyRegionMax).optional(),
   "colour": zod.string().max(updateShopifyAdminProductBodyColourMax).optional(),
   "productDetails": zod.object({
@@ -2934,6 +2944,7 @@ export const UpdateShopifyAdminProductResponse = zod.object({
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
   "craftTechnique": zod.string(),
+  "koushikiiEdit": zod.string(),
   "region": zod.string(),
   "colour": zod.string(),
   "productDetails": zod.object({
@@ -3077,6 +3088,7 @@ export const UpdateShopifyAdminVariantResponse = zod.object({
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
   "craftTechnique": zod.string(),
+  "koushikiiEdit": zod.string(),
   "region": zod.string(),
   "colour": zod.string(),
   "productDetails": zod.object({
@@ -3160,6 +3172,7 @@ export const DeleteShopifyAdminVariantResponse = zod.object({
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
   "craftTechnique": zod.string(),
+  "koushikiiEdit": zod.string(),
   "region": zod.string(),
   "colour": zod.string(),
   "productDetails": zod.object({
@@ -3264,6 +3277,7 @@ export const CreateShopifyAdminVariantResponse = zod.object({
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
   "craftTechnique": zod.string(),
+  "koushikiiEdit": zod.string(),
   "region": zod.string(),
   "colour": zod.string(),
   "productDetails": zod.object({

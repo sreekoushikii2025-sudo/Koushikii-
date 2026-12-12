@@ -13,4 +13,5 @@ export const CatalogCategoryUpdateProductField = {
   fabric: 'fabric',
   regionalHandloom: 'regionalHandloom',
   craftTechnique: 'craftTechnique',
+  koushikiiEdit: 'koushikiiEdit',
 } as const;

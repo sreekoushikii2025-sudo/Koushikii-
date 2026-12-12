@@ -15,11 +15,12 @@ import { requireMerchantAdmin } from "../middlewares/merchantAdminAuth";
 import { shopifyAdminRequest } from "../lib/shopifyAdminClient";
 
 const router: IRouter = Router();
-const PRODUCT_FIELDS = new Set(["fabric", "regionalHandloom", "craftTechnique"]);
+const PRODUCT_FIELDS = new Set(["fabric", "regionalHandloom", "craftTechnique", "koushikiiEdit"]);
 const FIELD_GROUP: Record<string, string> = {
   fabric: "Fabric",
   regionalHandloom: "Regional Handlooms",
   craftTechnique: "Weave / Print",
+  koushikiiEdit: "Koushikii’s Edit",
 };
 let bootstrapCheckedAt = 0;
 let bootstrapPromise: Promise<void> | null = null;
@@ -30,6 +31,7 @@ type ShopifyClassificationProduct = {
   fabric: { value: string } | null;
   regionalHandloom: { value: string } | null;
   craftTechnique: { value: string } | null;
+  koushikiiEdit: { value: string } | null;
 };
 
 type ShopifyClassificationPage = {
@@ -47,6 +49,7 @@ const CLASSIFICATIONS_QUERY = `query CategoryClassifications($after: String) {
       fabric: metafield(namespace: "chenetha", key: "fabric") { value }
       regionalHandloom: metafield(namespace: "chenetha", key: "regional_handloom") { value }
       craftTechnique: metafield(namespace: "chenetha", key: "craft_technique") { value }
+      koushikiiEdit: metafield(namespace: "chenetha", key: "koushikii_edit") { value }
     }
     pageInfo { hasNextPage endCursor }
   }
@@ -257,15 +260,19 @@ function fieldValues(product: ShopifyClassificationProduct, field: string) {
       ? parseValues(product.regionalHandloom?.value)
       : field === "craftTechnique"
         ? parseValues(product.craftTechnique?.value)
+        : field === "koushikiiEdit"
+          ? parseValues(product.koushikiiEdit?.value)
         : [];
   if (stored.length) return stored;
 
-  const tagKey = field === "regionalHandloom" ? "regionalhandloom" : field === "craftTechnique" ? "weave" : "fabric";
-  const tagged = (product.tags ?? []).flatMap((tag) => {
+  const tagKey = field === "regionalHandloom" ? "regionalhandloom"
+    : field === "craftTechnique" ? "weave"
+      : field === "fabric" ? "fabric" : null;
+  const tagged = tagKey ? (product.tags ?? []).flatMap((tag) => {
     const separator = tag.indexOf(":");
     if (separator < 0 || normalizedTagKey(tag.slice(0, separator)) !== tagKey) return [];
     return parseValues(tag.slice(separator + 1));
-  });
+  }) : [];
   if (tagged.length) return [...new Set(tagged)];
 
   const unstructured = (product.tags ?? []).filter((tag) => !tag.includes(":"));

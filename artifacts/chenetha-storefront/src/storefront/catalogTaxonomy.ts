@@ -2,7 +2,9 @@ import type { CatalogCategory, ShopifyProduct } from "@workspace/api-client-reac
 import { parseClassificationValues } from "./shopifyCatalogData.ts";
 
 function getRawProductFieldValues(product: ShopifyProduct, field: CatalogCategory["productField"]) {
-  const key = field === "fabric" ? "fabric" : field === "regionalHandloom" ? "regionalHandloom" : "craftTechnique";
+  const key = field === "fabric" ? "fabric"
+    : field === "regionalHandloom" ? "regionalHandloom"
+      : field === "craftTechnique" ? "craftTechnique" : "koushikiiEdit";
   return parseClassificationValues(product.attributes?.[key]);
 }
 

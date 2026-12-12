@@ -27,7 +27,6 @@ export const WEAVE_PRINTS = [
 
 const STANDARD_FABRIC_CATEGORIES = ["Cotton", "Silk", "Cotton-Silk"] as const;
 const STANDARD_FABRIC_KEYS = new Set(STANDARD_FABRIC_CATEGORIES.map(normalizedTag));
-export const KOUSHIKII_EDIT_HANDLE = "koushikii-edit";
 
 export const cottonWeaves = REGIONAL_HANDLOOMS;
 
@@ -282,9 +281,3 @@ export function getAvailableShopifyCollections(products: ShopifyProduct[]) {
   return [...collections.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
-export function getKoushikiiEditCollection(products: ShopifyProduct[]) {
-  return getAvailableShopifyCollections(products).find((collection) =>
-    collection.handle.trim().toLowerCase() === KOUSHIKII_EDIT_HANDLE ||
-    normalizedTag(collection.title) === KOUSHIKII_EDIT_HANDLE
-  );
-}

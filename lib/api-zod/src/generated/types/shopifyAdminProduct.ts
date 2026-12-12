@@ -23,6 +23,7 @@ export interface ShopifyAdminProduct {
   regionalHandloom: string;
   blouseAvailability: ShopifyAdminProductBlouseAvailability;
   craftTechnique: string;
+  koushikiiEdit: string;
   region: string;
   colour: string;
   productDetails: ShopifyProductDetails;

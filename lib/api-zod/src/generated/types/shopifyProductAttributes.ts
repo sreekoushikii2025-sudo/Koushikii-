@@ -15,6 +15,8 @@ export interface ShopifyProductAttributes {
   /** @nullable */
   craftTechnique: string | null;
   /** @nullable */
+  koushikiiEdit: string | null;
+  /** @nullable */
   region: string | null;
   /** @nullable */
   colour: string | null;

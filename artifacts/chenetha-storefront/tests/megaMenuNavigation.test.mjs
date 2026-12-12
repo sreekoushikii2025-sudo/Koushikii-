@@ -24,6 +24,7 @@ function product(id, { fabric = "", regionalHandloom = "", weave = "" } = {}) {
       fabric: fabric || null,
       regionalHandloom: regionalHandloom || null,
       craftTechnique: weave || null,
+      koushikiiEdit: null,
       region: null,
       colour: null,
       blouseAvailability: "not_specified",

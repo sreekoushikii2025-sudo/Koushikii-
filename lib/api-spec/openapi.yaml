@@ -3155,6 +3155,8 @@ components:
           type: ["string", "null"]
         craftTechnique:
           type: ["string", "null"]
+        koushikiiEdit:
+          type: ["string", "null"]
         region:
           type: ["string", "null"]
         colour:
@@ -3162,7 +3164,7 @@ components:
         blouseAvailability:
           type: string
           enum: [included, not_included, not_specified]
-      required: [fabric, regionalHandloom, craftTechnique, region, colour, blouseAvailability]
+      required: [fabric, regionalHandloom, craftTechnique, koushikiiEdit, region, colour, blouseAvailability]
     ShopifyProductDetails:
       type: object
       properties:
@@ -3736,6 +3738,8 @@ components:
           enum: [included, not_included, not_specified]
         craftTechnique:
           type: string
+        koushikiiEdit:
+          type: string
         region:
           type: string
         colour:
@@ -3757,7 +3761,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ShopifyAdminProductOption"
-      required: [id, title, handle, description, productType, status, tags, fabric, regionalHandloom, blouseAvailability, craftTechnique, region, colour, productDetails, collectionIds, imageUrl, variants, options]
+      required: [id, title, handle, description, productType, status, tags, fabric, regionalHandloom, blouseAvailability, craftTechnique, koushikiiEdit, region, colour, productDetails, collectionIds, imageUrl, variants, options]
     ShopifyAdminCollection:
       type: object
       properties:
@@ -3914,6 +3918,9 @@ components:
         craftTechnique:
           type: string
           maxLength: 255
+        koushikiiEdit:
+          type: string
+          maxLength: 255
         region:
           type: string
           maxLength: 255
@@ -3975,6 +3982,9 @@ components:
           type: string
           enum: [included, not_included, not_specified]
         craftTechnique:
+          type: string
+          maxLength: 255
+        koushikiiEdit:
           type: string
           maxLength: 255
         region:
@@ -4397,7 +4407,7 @@ components:
         categoryType: { type: string }
         productField:
           type: string
-          enum: [fabric, regionalHandloom, craftTechnique]
+          enum: [fabric, regionalHandloom, craftTechnique, koushikiiEdit]
         parentId: { type: ["string", "null"], format: uuid }
         description: { type: ["string", "null"] }
         imageUrl: { type: ["string", "null"], format: uri }
@@ -4426,7 +4436,7 @@ components:
         categoryType: { type: string, minLength: 1, maxLength: 100 }
         productField:
           type: string
-          enum: [fabric, regionalHandloom, craftTechnique]
+          enum: [fabric, regionalHandloom, craftTechnique, koushikiiEdit]
         parentId: { type: ["string", "null"], format: uuid }
         description: { type: ["string", "null"], maxLength: 1000 }
         imageUrl: { type: ["string", "null"], format: uri }
@@ -4442,7 +4452,7 @@ components:
         categoryType: { type: string, minLength: 1, maxLength: 100 }
         productField:
           type: string
-          enum: [fabric, regionalHandloom, craftTechnique]
+          enum: [fabric, regionalHandloom, craftTechnique, koushikiiEdit]
         parentId: { type: ["string", "null"], format: uuid }
         description: { type: ["string", "null"], maxLength: 1000 }
         imageUrl: { type: ["string", "null"], format: uri }

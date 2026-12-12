@@ -47,6 +47,7 @@ type ShopifyProduct = {
   regionalHandloom: { value: string } | null;
   blouseAvailability: { value: string } | null;
   craftTechnique: { value: string } | null;
+  koushikiiEdit: { value: string } | null;
   region: { value: string } | null;
   colour: { value: string } | null;
   productDetails: { value: string } | null;
@@ -189,6 +190,7 @@ const SHOPIFY_PRODUCTS_QUERY = `#graphql
         regionalHandloom: metafield(namespace: "chenetha", key: "regional_handloom") { value }
         blouseAvailability: metafield(namespace: "chenetha", key: "blouse_availability") { value }
         craftTechnique: metafield(namespace: "chenetha", key: "craft_technique") { value }
+        koushikiiEdit: metafield(namespace: "chenetha", key: "koushikii_edit") { value }
         region: metafield(namespace: "chenetha", key: "region") { value }
         colour: metafield(namespace: "chenetha", key: "colour") { value }
         productDetails: metafield(namespace: "chenetha", key: "product_details") { value }
@@ -817,6 +819,7 @@ router.get("/shopify/products", async (_req, res) => {
           fabric: product.fabric?.value ?? null,
           regionalHandloom: product.regionalHandloom?.value ?? null,
           craftTechnique: product.craftTechnique?.value ?? null,
+          koushikiiEdit: product.koushikiiEdit?.value ?? null,
           region: product.region?.value ?? null,
           colour: product.colour?.value ?? null,
           blouseAvailability: normalizeBlouseAvailability(product.blouseAvailability?.value),

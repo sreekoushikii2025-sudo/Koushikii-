@@ -2778,19 +2778,48 @@ test("Shop by Collection cards keep their image ratios and phone carousel peek w
   await context.close();
 });
 
-test("Koushikii Edit uses Shopify collection products on Home and in the Collections menu", async () => {
+test("Koushikii’s Edit categories link products through the Home section and Collections menu", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
+  const categories = [
+    {
+      id: "edit-root",
+      name: "Koushikii’s Edit",
+      slug: "koushikiis-edit",
+      categoryType: "Koushikii’s Edit",
+      productField: "koushikiiEdit",
+      parentId: null,
+      description: "A curated edit of handloom sarees.",
+      imageUrl: null,
+      displayOrder: 0,
+      visible: true,
+      active: true,
+      legacyValues: ["Koushikii’s Edit"],
+      archivedAt: null,
+    },
+    {
+      id: "edit-festive",
+      name: "Festive",
+      slug: "festive",
+      categoryType: "Koushikii’s Edit",
+      productField: "koushikiiEdit",
+      parentId: "edit-root",
+      description: "Sarees for celebrations.",
+      imageUrl: null,
+      displayOrder: 0,
+      visible: true,
+      active: true,
+      legacyValues: ["Festive"],
+      archivedAt: null,
+    },
+  ];
   const product = {
     ...productResponse.products[0],
     id: "gid://shopify/Product/koushikii-edit-fixture",
     handle: "koushikii-edit-fixture",
-    title: "Koushikii Edit test saree",
-    collections: [{
-      id: "gid://shopify/Collection/koushikii-edit",
-      handle: "koushikii-edit",
-      title: "Koushikii Edit",
-    }],
+    title: "Festive edit test saree",
+    attributes: { ...productResponse.products[0].attributes, koushikiiEdit: "Festive" },
+    collections: [],
   };
 
   await page.route("**/api/shopify/products", route => route.fulfill({
@@ -2801,7 +2830,7 @@ test("Koushikii Edit uses Shopify collection products on Home and in the Collect
   await page.route("**/api/categories", route => route.fulfill({
     status: 200,
     contentType: "application/json",
-    body: JSON.stringify({ categories: [] }),
+    body: JSON.stringify({ categories }),
   }));
   await page.route("**/api/site-content", route => route.fulfill({
     status: 200,
@@ -2811,16 +2840,17 @@ test("Koushikii Edit uses Shopify collection products on Home and in the Collect
 
   await page.goto(`${origin}${fixtureUrl}?screen=home`);
   const section = page.locator("#koushikii-edit");
-  await section.getByRole("heading", { name: "Koushikii Edit", exact: true }).waitFor();
-  await section.getByText("Koushikii Edit test saree", { exact: true }).waitFor();
+  await section.getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
+  await section.getByRole("heading", { name: "Festive", exact: true }).waitFor();
+  assert.match(await section.getByRole("link", { name: "Shop all →" }).getAttribute("href"), /Collections\?categoryId=edit-root$/);
 
   await page.locator(".collection-nav > summary").click();
-  const menuLink = page.locator(".mega-menu-koushikii-edit a");
+  const menuLink = page.locator(".mega-menu-koushikii-edit .menu-category-root");
   await menuLink.waitFor();
-  assert.match(await menuLink.getAttribute("href"), /Collections\?edit=koushikii$/);
+  assert.match(await menuLink.getAttribute("href"), /Collections\?categoryId=edit-root$/);
   await menuLink.click();
-  await page.waitForURL(/\/Collections\?edit=koushikii$/);
-  await page.getByRole("heading", { name: "Koushikii Edit", exact: true }).waitFor();
-  await page.getByText("Koushikii Edit test saree", { exact: true }).waitFor();
+  await page.waitForURL(/\/Collections\?categoryId=edit-root$/);
+  await page.getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
+  await page.getByText("Festive edit test saree", { exact: true }).waitFor();
   await context.close();
 });

@@ -96,6 +96,7 @@ type AdminProduct = {
   regionalHandloomMetafield: AdminProductMetafield | null;
   blouseAvailabilityMetafield: AdminProductMetafield | null;
   craftTechniqueMetafield: AdminProductMetafield | null;
+  koushikiiEditMetafield: AdminProductMetafield | null;
   regionMetafield: AdminProductMetafield | null;
   colourMetafield: AdminProductMetafield | null;
   productDetailsMetafield: AdminProductMetafield | null;
@@ -204,6 +205,7 @@ const ADMIN_PRODUCT_FIELDS = `#graphql
   regionalHandloomMetafield: metafield(namespace: "chenetha", key: "regional_handloom") { key value }
   blouseAvailabilityMetafield: metafield(namespace: "chenetha", key: "blouse_availability") { key value }
   craftTechniqueMetafield: metafield(namespace: "chenetha", key: "craft_technique") { key value }
+  koushikiiEditMetafield: metafield(namespace: "chenetha", key: "koushikii_edit") { key value }
   regionMetafield: metafield(namespace: "chenetha", key: "region") { key value }
   colourMetafield: metafield(namespace: "chenetha", key: "colour") { key value }
   productDetailsMetafield: metafield(namespace: "chenetha", key: "product_details") { key value }
@@ -347,6 +349,7 @@ const CHENETHA_PRODUCT_ATTRIBUTES = [
   { key: "regional_handloom", name: "Regional Handloom / Tradition" },
   { key: "blouse_availability", name: "Blouse piece availability" },
   { key: "craft_technique", name: "Craft / Technique" },
+  { key: "koushikii_edit", name: "Koushikii’s Edit" },
   { key: "region", name: "Region" },
   { key: "colour", name: "Colour" },
 ] as const;
@@ -688,6 +691,7 @@ function productAttributeMetafields(product: AdminProduct): AdminProductMetafiel
     product.regionalHandloomMetafield,
     product.blouseAvailabilityMetafield,
     product.craftTechniqueMetafield,
+    product.koushikiiEditMetafield,
     product.regionMetafield,
     product.colourMetafield,
   ].filter((entry): entry is AdminProductMetafield => entry != null);
@@ -719,6 +723,7 @@ function mapProduct(
     regionalHandloom: metafield("regional_handloom"),
     blouseAvailability: normalizeBlouseAvailability(metafield("blouse_availability")),
     craftTechnique: metafield("craft_technique"),
+    koushikiiEdit: metafield("koushikii_edit"),
     region: metafield("region"),
     colour: metafield("colour"),
     productDetails: parseShopifyProductDetails(product.productDetailsMetafield?.value),
@@ -1043,13 +1048,14 @@ function ensureProductAttributeDefinitions(): Promise<void> {
 
 async function saveProductAttributes(
   productId: string,
-  attributes: { fabric: string; regionalHandloom: string; craftTechnique: string; region: string; colour: string },
+  attributes: { fabric: string; regionalHandloom: string; craftTechnique: string; koushikiiEdit: string; region: string; colour: string },
   existing: AdminProductMetafield[] = [],
 ): Promise<void> {
   const values = {
     fabric: attributes.fabric.trim(),
     regional_handloom: attributes.regionalHandloom.trim(),
     craft_technique: attributes.craftTechnique.trim(),
+    koushikii_edit: attributes.koushikiiEdit.trim(),
     region: attributes.region.trim(),
     colour: attributes.colour.trim(),
   };
@@ -2018,6 +2024,7 @@ router.post("/shopify/admin/products", async (req, res): Promise<void> => {
       fabric: input.fabric ?? "",
       regionalHandloom: input.regionalHandloom ?? "",
       craftTechnique: input.craftTechnique ?? "",
+      koushikiiEdit: input.koushikiiEdit ?? "",
       region: input.region ?? "",
       colour: input.colour ?? "",
     }, productAttributeMetafields(initial.product));
@@ -2170,15 +2177,17 @@ router.patch(
         input.fabric !== undefined ||
         input.regionalHandloom !== undefined ||
         input.craftTechnique !== undefined ||
+        input.koushikiiEdit !== undefined ||
         input.region !== undefined ||
         input.colour !== undefined
       ) {
         await saveProductAttributes(productId, {
-          fabric: input.fabric ?? "",
-          regionalHandloom: input.regionalHandloom ?? "",
-          craftTechnique: input.craftTechnique ?? "",
-          region: input.region ?? "",
-          colour: input.colour ?? "",
+          fabric: input.fabric ?? existing.product.fabricMetafield?.value ?? "",
+          regionalHandloom: input.regionalHandloom ?? existing.product.regionalHandloomMetafield?.value ?? "",
+          craftTechnique: input.craftTechnique ?? existing.product.craftTechniqueMetafield?.value ?? "",
+          koushikiiEdit: input.koushikiiEdit ?? existing.product.koushikiiEditMetafield?.value ?? "",
+          region: input.region ?? existing.product.regionMetafield?.value ?? "",
+          colour: input.colour ?? existing.product.colourMetafield?.value ?? "",
         }, productAttributeMetafields(existing.product));
       }
 

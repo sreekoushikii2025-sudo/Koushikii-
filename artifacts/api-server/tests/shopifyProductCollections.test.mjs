@@ -34,7 +34,7 @@ const compiled = await build({
           auth: 'export const requireMerchantAdmin = (req,res,next) => req.get("x-test-admin") === "yes" ? next() : res.status(403).json({error:"Forbidden"});',
           storefront: "export const shopifyStorefrontRequest = (...args) => storefrontProxy(...args); export const getShopifyCustomerAccountUrl = async () => '';",
           image: "export const MAX_IMAGE_BYTES = 100; export const stageProductImage = async () => '';",
-          logger: "export const logger = { error() {} };",
+          logger: "export const logger = { error(value) { globalThis.__shopifyProductCollectionsError = value?.err?.stack || value?.err?.message || String(value); } };",
         }[path],
       }));
     },
@@ -94,6 +94,7 @@ function adminProductResponse(product) {
     regionalHandloomMetafield: metafields.find(({ key }) => key === "regional_handloom") ?? null,
     blouseAvailabilityMetafield: metafields.find(({ key }) => key === "blouse_availability") ?? null,
     craftTechniqueMetafield: metafields.find(({ key }) => key === "craft_technique") ?? null,
+    koushikiiEditMetafield: metafields.find(({ key }) => key === "koushikii_edit") ?? null,
     regionMetafield: metafields.find(({ key }) => key === "region") ?? null,
     colourMetafield: metafields.find(({ key }) => key === "colour") ?? null,
     productDetailsMetafield: metafields.find(({ key }) => key === "product_details") ?? null,
@@ -107,6 +108,7 @@ function assertAdminProductMetafieldQuery(query) {
     ["regionalHandloomMetafield", "regional_handloom"],
     ["blouseAvailabilityMetafield", "blouse_availability"],
     ["craftTechniqueMetafield", "craft_technique"],
+    ["koushikiiEditMetafield", "koushikii_edit"],
     ["regionMetafield", "region"],
     ["colourMetafield", "colour"],
     ["productDetailsMetafield", "product_details"],
@@ -213,7 +215,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
         return Response.json({
           data: {
             metafieldDefinitions: {
-              nodes: ["fabric", "regional_handloom", "craft_technique", "region", "colour"].map((key) => ({
+            nodes: ["fabric", "regional_handloom", "craft_technique", "koushikii_edit", "region", "colour"].map((key) => ({
                 id: `gid://shopify/MetafieldDefinition/${key}`,
                 namespace: "chenetha",
                 key,
@@ -345,6 +347,9 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
             craftTechnique: state.product.metafields.find(({ key }) => key === "craft_technique")
               ? { value: state.product.metafields.find(({ key }) => key === "craft_technique").value }
               : null,
+            koushikiiEdit: state.product.metafields.find(({ key }) => key === "koushikii_edit")
+              ? { value: state.product.metafields.find(({ key }) => key === "koushikii_edit").value }
+              : null,
             region: state.product.metafields.find(({ key }) => key === "region")
               ? { value: state.product.metafields.find(({ key }) => key === "region").value }
               : null,
@@ -404,6 +409,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
       collectionIds: [],
       fabric: "Cotton",
       craftTechnique: "Block printing",
+      koushikiiEdit: "Festive",
       region: "Telangana",
       colour: "Indigo",
       blouseAvailability: "included",
@@ -420,6 +426,8 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   assert.equal(createdData.product.variants[0].weightKg, 0.875);
   assert.equal(createdData.product.blouseAvailability, "included");
   assert.equal(state.product.metafields.find(({ key }) => key === "blouse_availability")?.value, "included");
+  assert.equal(createdData.product.koushikiiEdit, "Festive");
+  assert.equal(state.product.metafields.find(({ key }) => key === "koushikii_edit")?.value, "Festive");
   assert.deepEqual(createdData.product.productDetails, productDetails);
   assert.deepEqual(
     JSON.parse(state.product.metafields.find(({ key }) => key === "product_details")?.value),
@@ -427,7 +435,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   );
 
   const allProducts = await fetch(`${base}/shopify/products`);
-  assert.equal(allProducts.status, 200);
+  assert.equal(allProducts.status, 200, `${await allProducts.clone().text()} ${globalThis.__shopifyProductCollectionsError ?? ""}`);
   const unassigned = await allProducts.json();
   assert.deepEqual(unassigned.products.map(({ id }) => id), [productId]);
   assert.deepEqual(unassigned.products[0].collections, []);
@@ -443,6 +451,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
       newCollectionTitle: "The Crafts Edit",
       publishToWebsite: true,
       blouseAvailability: "not_included",
+      koushikiiEdit: '["Festive","Evening"]',
       productDetails: {
         ...productDetails,
         washCareInstructions: "Dry clean only.",
@@ -451,6 +460,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   });
   assert.equal(updated.status, 200, await updated.clone().text());
   assert.equal((await updated.json()).product.blouseAvailability, "not_included");
+  assert.equal(state.product.metafields.find(({ key }) => key === "koushikii_edit")?.value, '["Festive","Evening"]');
   assert.equal(state.product.metafields.find(({ key }) => key === "blouse_availability")?.value, "not_included");
   assert.equal(
     JSON.parse(state.product.metafields.find(({ key }) => key === "product_details")?.value).washCareInstructions,
@@ -493,4 +503,5 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   assert.deepEqual(assigned.products[0].collections.map(({ handle }) => handle), ["the-crafts-edit"]);
   assert.equal(assigned.products[0].collections[0].description, "");
   assert.equal(assigned.products[0].attributes.fabric, "Cotton");
+  assert.equal(assigned.products[0].attributes.koushikiiEdit, '["Festive","Evening"]');
 });

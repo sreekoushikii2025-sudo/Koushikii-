@@ -519,6 +519,8 @@ export interface ShopifyProductAttributes {
   /** @nullable */
   craftTechnique: string | null;
   /** @nullable */
+  koushikiiEdit: string | null;
+  /** @nullable */
   region: string | null;
   /** @nullable */
   colour: string | null;
@@ -982,6 +984,7 @@ export interface ShopifyAdminProduct {
   regionalHandloom: string;
   blouseAvailability: ShopifyAdminProductBlouseAvailability;
   craftTechnique: string;
+  koushikiiEdit: string;
   region: string;
   colour: string;
   productDetails: ShopifyProductDetails;
@@ -1138,6 +1141,8 @@ export interface ShopifyAdminProductInput {
   /** @maxLength 255 */
   craftTechnique?: string;
   /** @maxLength 255 */
+  koushikiiEdit?: string;
+  /** @maxLength 255 */
   region?: string;
   /** @maxLength 255 */
   colour?: string;
@@ -1191,6 +1196,8 @@ export interface ShopifyAdminProductUpdate {
   blouseAvailability?: ShopifyAdminProductUpdateBlouseAvailability;
   /** @maxLength 255 */
   craftTechnique?: string;
+  /** @maxLength 255 */
+  koushikiiEdit?: string;
   /** @maxLength 255 */
   region?: string;
   /** @maxLength 255 */
@@ -1641,6 +1648,7 @@ export const CatalogCategoryProductField = {
   fabric: 'fabric',
   regionalHandloom: 'regionalHandloom',
   craftTechnique: 'craftTechnique',
+  koushikiiEdit: 'koushikiiEdit',
 } as const;
 
 export interface CatalogCategory {
@@ -1676,6 +1684,7 @@ export const CatalogCategoryInputProductField = {
   fabric: 'fabric',
   regionalHandloom: 'regionalHandloom',
   craftTechnique: 'craftTechnique',
+  koushikiiEdit: 'koushikiiEdit',
 } as const;
 
 export interface CatalogCategoryInput {
@@ -1721,6 +1730,7 @@ export const CatalogCategoryUpdateProductField = {
   fabric: 'fabric',
   regionalHandloom: 'regionalHandloom',
   craftTechnique: 'craftTechnique',
+  koushikiiEdit: 'koushikiiEdit',
 } as const;
 
 export interface CatalogCategoryUpdate {
