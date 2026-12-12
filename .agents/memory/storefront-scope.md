@@ -146,11 +146,11 @@ The homepage's “Shop by Collection” browse row lists regional handloom cards
 
 **How to apply:** Keep the “Shop by Collection” regional handloom cards on Home, omit `renderSubcategoryRows(regionalCategories)` beneath them, and keep regional subcategories in the header mega-menu and Collections page.
 
-The “Koushikii Edit” homepage section and Collections mega-menu destination use Shopify collection membership; do not maintain a separate local product list for this edit.
+The “Koushikii’s Edit” homepage section and Collections mega-menu destination use the managed `koushikiiEdit` category group (backed by Shopify product metafield `chenetha.koushikii_edit`) rather than Shopify collection membership.
 
-**Why:** The user selected a Shopify collection as the source for Koushikii Edit products.
+**Why:** On December 12, 2026, the user clarified that the client's actual ask is Koushikii’s Edit as another managed category group in Category Management with multiple subclasses, linked to products via its own Shopify product field.
 
-**How to apply:** Match the Shopify collection by its “Koushikii Edit” title or canonical handle, show its published products on Home, and keep the mega-menu link pointed to the same filtered collection page.
+**How to apply:** Manage Koushikii’s Edit and its subclasses in Category Management under `productField: "koushikiiEdit"`, assign subclasses on products via the Koushikii’s Edit field in the product editor, and render its categories on Home and in the Collections mega-menu.
 
 Homepage New Arrivals uses the `new arrival` tag. The green Premium Collection panel lists Shopify collections and regional-handloom categories that contain premium items; each link filters to premium products in that category. Premium status comes from the `premium` tag or membership in Shopify's Premium Collection; `featured` is not a premium marker.
 

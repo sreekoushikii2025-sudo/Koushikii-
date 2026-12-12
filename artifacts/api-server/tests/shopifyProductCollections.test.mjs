@@ -34,7 +34,7 @@ const compiled = await build({
           auth: 'export const requireMerchantAdmin = (req,res,next) => req.get("x-test-admin") === "yes" ? next() : res.status(403).json({error:"Forbidden"});',
           storefront: "export const shopifyStorefrontRequest = (...args) => storefrontProxy(...args); export const getShopifyCustomerAccountUrl = async () => '';",
           image: "export const MAX_IMAGE_BYTES = 100; export const stageProductImage = async () => '';",
-          logger: "export const logger = { error(value) { globalThis.__shopifyProductCollectionsError = value?.err?.stack || value?.err?.message || String(value); } };",
+          logger: "export const logger = { error() {} };",
         }[path],
       }));
     },
@@ -319,6 +319,18 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
         state.published.add(variables.publishableId);
         return Response.json({ data: { publishablePublish: { userErrors: [] } } });
       }
+      if (query.includes("query ShopifyVariantInventory")) {
+        return Response.json({
+          data: {
+            nodes: state.product ? state.product.variants.nodes.map((variant) => ({
+              id: variant.id,
+              inventoryQuantity: variant.inventoryQuantity,
+              inventoryPolicy: variant.inventoryPolicy,
+              inventoryItem: { tracked: variant.inventoryItem.tracked },
+            })) : [],
+          },
+        });
+      }
       throw new Error(`Unexpected Shopify Admin query: ${query}`);
     },
     async (query) => {
@@ -435,7 +447,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   );
 
   const allProducts = await fetch(`${base}/shopify/products`);
-  assert.equal(allProducts.status, 200, `${await allProducts.clone().text()} ${globalThis.__shopifyProductCollectionsError ?? ""}`);
+  assert.equal(allProducts.status, 200, await allProducts.clone().text());
   const unassigned = await allProducts.json();
   assert.deepEqual(unassigned.products.map(({ id }) => id), [productId]);
   assert.deepEqual(unassigned.products[0].collections, []);

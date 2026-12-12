@@ -243,7 +243,7 @@ export function CatalogCategoriesAdmin() {
   const attemptedImport = useRef(false);
   const categories = categoriesQuery.data?.categories ?? [];
   const products = productsQuery.data?.products ?? [];
-  const groups = [...new Set(categories.map((category) => category.categoryType))].sort();
+  const groups = [...new Set([...fieldOptions.map((field) => field.label), ...categories.map((category) => category.categoryType)])].sort();
   const filtered = useMemo(() => {
     const matching = categories.filter((category) =>
       (typeFilter === "all" || category.categoryType === typeFilter) &&

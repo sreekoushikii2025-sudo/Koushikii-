@@ -896,9 +896,6 @@ test("merchant can publish without a collection and later assign a Shopify colle
   await created.page.getByRole("button", { name: "Add Regional Handloom / Tradition value" }).click();
   await created.page.getByRole("combobox", { name: "Weave / Print Technique value" }).fill("Ikkat");
   await created.page.getByRole("button", { name: "Add Weave / Print Technique value" }).click();
-  await created.page.getByRole("combobox", { name: "Koushikii’s Edit parent category" }).selectOption("edit-root");
-  await created.page.getByRole("combobox", { name: "Koushikii’s Edit subcategory level 1" }).selectOption("edit-festive");
-  await created.page.getByRole("button", { name: "Add Koushikii’s Edit category" }).click();
   await created.page.getByRole("combobox", { name: "Region of Origin value" }).fill("Odisha");
   await created.page.getByRole("button", { name: "Add Region of Origin value" }).click();
   await created.page.getByRole("combobox", { name: "Colour value" }).fill("Indigo");
@@ -913,7 +910,6 @@ test("merchant can publish without a collection and later assign a Shopify colle
   assert.equal(createMutations[0].body.fabric, '["Cotton","Linen"]');
   assert.equal(createMutations[0].body.regionalHandloom, "Narayanpet");
   assert.equal(createMutations[0].body.craftTechnique, "Ikkat");
-  assert.equal(createMutations[0].body.koushikiiEdit, "Festive");
   assert.equal(createMutations[0].body.region, "Odisha");
   assert.equal(createMutations[0].body.colour, "Indigo");
   await created.context.close();
@@ -1337,4 +1333,22 @@ test("a processing gallery replacement leaves the original available for recover
   await originalImage.waitFor({ state: "detached" });
   await page.locator('img[src="https://cdn.example.test/replacement-2.jpg"]').waitFor({ state: "visible" });
   await context.close();
+});
+
+test("merchant can assign a Koushikii’s Edit subclass in the product form", async () => {
+  const created = await openForm();
+  const createMutations = await mockCreateOrUpdate(created.page);
+  await created.page.getByTestId("input-product-title").fill("Festive silk saree");
+  await created.page.getByTestId("input-product-price").fill("4200");
+  await created.page.getByTestId("input-product-inventory").fill("2");
+  await created.page.getByTestId("input-product-weight").fill("0.75");
+  await created.page.getByRole("combobox", { name: "Koushikii’s Edit parent category" }).selectOption("edit-root");
+  await created.page.getByRole("combobox", { name: "Koushikii’s Edit subcategory level 1" }).selectOption("edit-festive");
+  await created.page.getByRole("button", { name: "Add Koushikii’s Edit category" }).click();
+  await created.page.getByText("Koushikii’s Edit / Festive", { exact: true }).waitFor();
+  await created.page.getByTestId("button-save-product").click();
+  await created.page.getByTestId("fixture-closed").waitFor();
+  assert.equal(createMutations.length, 1);
+  assert.equal(createMutations[0].body.koushikiiEdit, "Festive");
+  await created.context.close();
 });

@@ -130,10 +130,11 @@ import/match Shopify classifications and expose public active/visible nodes.
 The merchant UI manages the hierarchy; product forms use the shared category
 data instead of hardcoded category names.
 
-Fabric, Weave / Print, and Regional Handlooms are distinct product fields.
+Fabric, Weave / Print, Regional Handlooms, and Koushikii’s Edit are distinct
+product fields (`fabric`, `craftTechnique`, `regionalHandloom`, `koushikiiEdit`).
 Shopify collection membership is a separate optional product grouping and must
-not be mistaken for a fabric/tradition assignment. Category changes feed the
-home tiles, header, browse filters, and product navigation. Keep the homepage
+not be mistaken for a fabric/tradition or Koushikii’s Edit assignment. Category
+changes feed the home tiles, header, browse filters, and product navigation. Keep the homepage
 “Shop by Collection” regional handloom cards, but omit the boxed regional
 subcategory strip beneath them (regional subcategories stay in the mega-menu
 and Collections page). Hiding preserves product assignments. A category cannot
