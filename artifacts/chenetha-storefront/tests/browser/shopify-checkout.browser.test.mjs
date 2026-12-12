@@ -1630,10 +1630,10 @@ test("all published products appear without collections and dynamic filters use 
   };
   const customFabricProduct = {
     ...productResponse.products[0],
-    id: "gid://shopify/Product/test-fabric",
-    handle: "test-fabric-shawl",
-    title: "Test fabric shawl",
-    attributes: { fabric: "Test Fabric", regionalHandloom: null, craftTechnique: null, region: null, colour: null },
+    id: "gid://shopify/Product/velvet-fabric",
+    handle: "velvet-shawl",
+    title: "Velvet shawl",
+    attributes: { fabric: "Velvet", regionalHandloom: null, craftTechnique: null, region: null, colour: null },
     collections: [],
   };
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -1658,9 +1658,9 @@ test("all published products appear without collections and dynamic filters use 
   await page.getByRole("button", { name: "Apply Filters" }).click();
   assert.equal(await page.getByText("2 published products").count(), 1, "two fabric selections use OR logic");
   await page.getByRole("button", { name: "Clear All" }).click();
-  await page.getByLabel("Filter by fabric: Test Fabric").check();
+  await page.getByLabel("Filter by fabric: Velvet").check();
   await page.getByRole("button", { name: "Apply Filters" }).click();
-  await page.getByText("Test fabric shawl", { exact: true }).waitFor();
+  await page.getByText("Velvet shawl", { exact: true }).waitFor();
   assert.equal(await page.getByText("1 published product").count(), 1, "custom fabric filters should match only that value");
   assert.equal(await page.getByText("Hand-block cotton table runner", { exact: true }).count(), 0);
   await page.getByRole("button", { name: "Clear All" }).click();
@@ -2812,20 +2812,50 @@ test("Koushikii’s Edit categories link products through the Home section and C
       legacyValues: ["Festive"],
       archivedAt: null,
     },
+    {
+      id: "edit-casual",
+      name: "Casual",
+      slug: "casual",
+      categoryType: "Koushikii’s Edit",
+      productField: "koushikiiEdit",
+      parentId: "edit-root",
+      description: "Comfortable everyday drapes.",
+      imageUrl: null,
+      displayOrder: 1,
+      visible: true,
+      active: true,
+      legacyValues: ["Casual"],
+      archivedAt: null,
+    },
   ];
-  const product = {
+  const makeEditProduct = (suffix, title, editCategory, fabric, price, createdAt) => ({
     ...productResponse.products[0],
-    id: "gid://shopify/Product/koushikii-edit-fixture",
-    handle: "koushikii-edit-fixture",
-    title: "Festive edit test saree",
-    attributes: { ...productResponse.products[0].attributes, koushikiiEdit: "Festive" },
+    id: `gid://shopify/Product/koushikii-edit-${suffix}`,
+    handle: `koushikii-edit-${suffix}`,
+    title,
+    createdAt,
+    attributes: {
+      ...productResponse.products[0].attributes,
+      fabric,
+      koushikiiEdit: editCategory,
+    },
     collections: [],
-  };
+    variants: productResponse.products[0].variants.map((variant, index) => ({
+      ...variant,
+      id: `gid://shopify/ProductVariant/koushikii-edit-${suffix}-${index}`,
+      price: price.toFixed(2),
+    })),
+  });
+  const products = [
+    makeEditProduct("casual", "Indigo everyday saree", "Casual", "Cotton", 2200, "2026-11-01T00:00:00Z"),
+    makeEditProduct("festive-high", "Kanchipuram silk drape", "Festive", "Silk", 6500, "2026-10-22T00:00:00Z"),
+    makeEditProduct("festive-low", "Banarasi wedding saree", "Festive", "Cotton", 3500, "2026-09-03T00:00:00Z"),
+  ];
 
   await page.route("**/api/shopify/products", route => route.fulfill({
     status: 200,
     contentType: "application/json",
-    body: JSON.stringify({ products: [product], totalPublishedProducts: 1, truncated: false }),
+    body: JSON.stringify({ products, totalPublishedProducts: products.length, truncated: false }),
   }));
   await page.route("**/api/categories", route => route.fulfill({
     status: 200,
@@ -2842,6 +2872,7 @@ test("Koushikii’s Edit categories link products through the Home section and C
   const section = page.locator("#koushikii-edit");
   await section.getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
   await section.getByRole("heading", { name: "Festive", exact: true }).waitFor();
+  await section.getByRole("heading", { name: "Casual", exact: true }).waitFor();
   assert.match(await section.getByRole("link", { name: "Shop all →" }).getAttribute("href"), /Collections\?categoryId=edit-root$/);
 
   await page.locator(".collection-nav > summary").click();
@@ -2851,6 +2882,56 @@ test("Koushikii’s Edit categories link products through the Home section and C
   await menuLink.click();
   await page.waitForURL(/\/Collections\?categoryId=edit-root$/);
   await page.getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
-  await page.getByText("Festive edit test saree", { exact: true }).waitFor();
+  await page.getByText("Banarasi wedding saree", { exact: true }).waitFor();
+  await page.getByText("Kanchipuram silk drape", { exact: true }).waitFor();
+  await page.getByText("Indigo everyday saree", { exact: true }).waitFor();
+  assert.equal(await page.locator(".products [data-testid^='card-shopify-']").count(), 3);
+
+  const cardOrder = () => page.locator(".products [data-testid^='card-shopify-']").evaluateAll((cards) =>
+    cards.map((card) => card.getAttribute("data-testid")),
+  );
+  await page.getByTestId("button-filter-sort").click();
+  const sortSelect = page.getByTestId("select-collection-sort");
+  await sortSelect.selectOption({ label: "Price: Low to High" });
+  await page.getByRole("button", { name: "Apply Filters" }).click();
+  assert.deepEqual(await cardOrder(), [
+    "card-shopify-koushikii-edit-casual",
+    "card-shopify-koushikii-edit-festive-low",
+    "card-shopify-koushikii-edit-festive-high",
+  ]);
+  await sortSelect.selectOption({ label: "Price: High to Low" });
+  await page.getByRole("button", { name: "Apply Filters" }).click();
+  assert.deepEqual(await cardOrder(), [
+    "card-shopify-koushikii-edit-festive-high",
+    "card-shopify-koushikii-edit-festive-low",
+    "card-shopify-koushikii-edit-casual",
+  ]);
+  await sortSelect.selectOption({ label: "Newest" });
+  await page.getByRole("button", { name: "Apply Filters" }).click();
+  assert.deepEqual(await cardOrder(), [
+    "card-shopify-koushikii-edit-casual",
+    "card-shopify-koushikii-edit-festive-high",
+    "card-shopify-koushikii-edit-festive-low",
+  ]);
+
+  await page.getByRole("checkbox", { name: "Filter by category Koushikii’s Edit", exact: true }).uncheck();
+  await page.getByLabel("Filter by category Koushikii’s Edit / Festive").check();
+  await page.getByRole("button", { name: "Apply Filters" }).click();
+  assert.equal(await page.locator(".products [data-testid^='card-shopify-']").count(), 2);
+  await page.locator(".filter-section.is-primary > summary").click();
+  await page.getByLabel("Filter by fabric: Cotton").check();
+  await page.getByRole("button", { name: "Apply Filters" }).click();
+  assert.deepEqual(await cardOrder(), ["card-shopify-koushikii-edit-festive-low"]);
+  await page.getByRole("button", { name: "Remove Fabric filter Cotton" }).click();
+  await page.locator(".filter-section").filter({ hasText: "Price Range" }).locator("summary").click();
+  await page.getByLabel("Minimum price").fill("3000");
+  await page.getByLabel("Maximum price").fill("4000");
+  await page.getByRole("button", { name: "Apply Filters" }).click();
+  assert.deepEqual(await cardOrder(), ["card-shopify-koushikii-edit-festive-low"]);
+  await page.getByRole("button", { name: "Clear All" }).click();
+  await page.getByTestId("input-collection-search").fill("Festive");
+  assert.equal(await page.locator(".products [data-testid^='card-shopify-']").count(), 2);
+  await page.getByRole("button", { name: "Clear All" }).click();
+  assert.equal(await page.locator(".products [data-testid^='card-shopify-']").count(), 3);
   await context.close();
 });
