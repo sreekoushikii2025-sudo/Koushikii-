@@ -112,6 +112,8 @@ function CategoryEditor({
     active: initial.active,
   } : preset ? {
     ...blankDraft,
+    name: preset.name,
+    slug: preset.slug,
     categoryType: preset.categoryType,
     productField: preset.productField,
     parentId: preset.parentId,

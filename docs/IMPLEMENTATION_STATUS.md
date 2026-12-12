@@ -75,7 +75,10 @@ in production.
   passed. Railway reports the deployment successful; `https://koushikii.com/`,
   `/api/readyz`, and `/api/categories` returned HTTP 200. No Koushikii’s Edit
   root exists in production data yet, so create it and its subclasses in Admin
-  before the storefront section has content.
+  before the storefront section has content. A follow-up browser test reproduced
+  a blocked quick-add root form because its required slug was blank; the form
+  now pre-fills the name and slug in the workspace. This correction has not been
+  deployed to Railway.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.

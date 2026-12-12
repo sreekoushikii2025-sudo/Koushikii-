@@ -307,10 +307,6 @@ test("merchant can create a Koushikii’s Edit subclass and assign a product to 
   }));
 
   const admin = await context.newPage();
-  const categoryRequests = [];
-  admin.on("request", (request) => {
-    if (request.url().includes("/api/shopify/admin/categories")) categoryRequests.push(`${request.method()} ${request.url()}`);
-  });
   try {
     await admin.goto(`${origin}/tests/browser/fixture.html?screen=category-admin`);
     await admin.getByRole("heading", { name: "Category management" }).waitFor();
@@ -319,11 +315,7 @@ test("merchant can create a Koushikii’s Edit subclass and assign a product to 
     await rootDialog.getByLabel("Category name").waitFor();
     assert.equal(await rootDialog.getByLabel("Product classification").inputValue(), "koushikiiEdit");
     await rootDialog.getByRole("button", { name: "Save category" }).click();
-    await admin.waitForTimeout(500);
-    assert.equal(
-      await admin.getByTestId("category-node-edit-root").count(),
-      `expected one root node; writes=${JSON.stringify(categoryWrites)}; requests=${JSON.stringify(categoryRequests)}; validity=${await rootDialog.locator("form").evaluate((form) => form.checkValidity())}; values=${JSON.stringify(await rootDialog.locator("input, select").evaluateAll((inputs) => inputs.map((input) => [input.tagName, input.getAttribute("aria-label"), input.value])))}`,
-    );
+    await admin.getByTestId("category-node-edit-root").waitFor();
 
     await admin.getByTestId("category-node-edit-root").getByRole("button", { name: "Add child" }).click();
     const childDialog = admin.getByRole("dialog");
