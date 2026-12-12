@@ -2777,3 +2777,50 @@ test("Shop by Collection cards keep their image ratios and phone carousel peek w
   assert.ok(Math.abs(extraCollectionLayout.cards[2].x - extraCollectionLayout.trackRect.x) < 2, "new collection rows should remain left-aligned");
   await context.close();
 });
+
+test("Koushikii Edit uses Shopify collection products on Home and in the Collections menu", async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const product = {
+    ...productResponse.products[0],
+    id: "gid://shopify/Product/koushikii-edit-fixture",
+    handle: "koushikii-edit-fixture",
+    title: "Koushikii Edit test saree",
+    collections: [{
+      id: "gid://shopify/Collection/koushikii-edit",
+      handle: "koushikii-edit",
+      title: "Koushikii Edit",
+    }],
+  };
+
+  await page.route("**/api/shopify/products", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ products: [product], totalPublishedProducts: 1, truncated: false }),
+  }));
+  await page.route("**/api/categories", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories: [] }),
+  }));
+  await page.route("**/api/site-content", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ items: [] }),
+  }));
+
+  await page.goto(`${origin}${fixtureUrl}?screen=home`);
+  const section = page.locator("#koushikii-edit");
+  await section.getByRole("heading", { name: "Koushikii Edit", exact: true }).waitFor();
+  await section.getByText("Koushikii Edit test saree", { exact: true }).waitFor();
+
+  await page.locator(".collection-nav > summary").click();
+  const menuLink = page.locator(".mega-menu-koushikii-edit a");
+  await menuLink.waitFor();
+  assert.match(await menuLink.getAttribute("href"), /Collections\?edit=koushikii$/);
+  await menuLink.click();
+  await page.waitForURL(/\/Collections\?edit=koushikii$/);
+  await page.getByRole("heading", { name: "Koushikii Edit", exact: true }).waitFor();
+  await page.getByText("Koushikii Edit test saree", { exact: true }).waitFor();
+  await context.close();
+});

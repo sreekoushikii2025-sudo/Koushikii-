@@ -64,6 +64,11 @@ in production.
   subcategory strip beneath them; regional subcategories remain in the header
   mega-menu and Collections experience. The focused browser test confirms the
   cards render without the subcategory strip.
+- **Koushikii Edit:** the Home section and Collections mega-menu link now use
+  Shopify collection membership to show matching products and open the filtered
+  collection page. No live Shopify collection with this name is currently
+  published, so the preview shows the editorial empty state until products are
+  added to that collection. This update is not yet deployed to Railway.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.

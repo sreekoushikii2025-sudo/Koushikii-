@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
 import { Shell, base } from "./_shared";
 import { getAvailableShopifyCollections, getPremiumCollections, getShopifyAttribute, isNewArrival, ShopifyProductCard, useShopifyCatalog } from "./ShopifyCatalog";
-import { getShopifyAttributeValues } from "./shopifyCatalogData";
+import { getKoushikiiEditCollection, getShopifyAttributeValues } from "./shopifyCatalogData";
 import { stateNames, statePaths, stateWeaves } from "./_reference";
 import { useGetSiteContent, getGetSiteContentQueryKey, useGetCatalogCategories, type SiteContentItem } from "@workspace/api-client-react";
 import type { CatalogCategory, ShopifyProduct } from "@workspace/api-client-react";
@@ -185,6 +185,26 @@ function ProductCarousel({title,copy,collection,products}:{title:string;copy:str
    <div className="products" role="region" aria-label={collection?.title||title}>{products.slice(0,4).map(product=><ShopifyProductCard key={product.id} product={product}/>)}</div>
   </div></section>;
 }
+function KoushikiiEditSection({products}:{products:ShopifyProduct[]}){
+  const destination=base+"Collections?edit=koushikii";
+  return <section className="section home-koushikii-edit-section" id="koushikii-edit">
+    <div className="wrap">
+      <div className="section-head">
+        <div><span className="eyebrow">KOUSHIKII EDIT</span><h2>Koushikii Edit</h2><p>A curated edit of handloom sarees.</p></div>
+        <a className="link" href={destination}>Explore the edit →</a>
+      </div>
+      {products.length?
+        <div className="products" role="region" aria-label="Koushikii Edit products">
+          {products.slice(0,4).map(product=><ShopifyProductCard key={product.id} product={product}/>)}
+        </div>
+        :<div className="home-koushikii-edit-empty">
+          <div className="home-koushikii-edit-motif"><Textile pattern="s4" label="Illustrative handloom pattern for Koushikii Edit"/></div>
+          <p>Published pieces in this edit will appear here.</p>
+          <a className="link" href={destination}>View Koushikii Edit →</a>
+        </div>}
+    </div>
+  </section>;
+}
 function PremiumFeature({collections}:{collections:ReturnType<typeof getPremiumCollections>}){
   if(!collections.length)return null;
   return <section className="section home-premium-section"><div className="wrap"><div className="premium home-premium-collections">
@@ -352,10 +372,14 @@ export function Home(){
   const storefrontCatalog=useShopifyCatalog();
   const categoryQuery=useGetCatalogCategories();
   const categories=categoryQuery.data?.categories||[];
-  const availableCollections=getAvailableShopifyCollections(storefrontCatalog.data?.products||[]);
-  const premiumCollections=getPremiumCollections(storefrontCatalog.data?.products||[]);
+   const storefrontProducts=storefrontCatalog.data?.products||[];
+   const availableCollections=getAvailableShopifyCollections(storefrontProducts);
+   const koushikiiEditCollection=getKoushikiiEditCollection(storefrontProducts);
+   const koushikiiEditProducts=koushikiiEditCollection
+     ? storefrontProducts.filter(product=>(product.collections||[]).some(collection=>collection.handle===koushikiiEditCollection.handle))
+     : [];
+   const premiumCollections=getPremiumCollections(storefrontProducts);
   const newArrivalsCollection=availableCollections.find(item=>item.title.trim().toLowerCase()==="new arrivals");
-  const storefrontProducts=storefrontCatalog.data?.products||[];
   const newArrivalProducts=storefrontProducts.filter(product=>
     isNewArrival(product)||(newArrivalsCollection&&product.collections.some(item=>item.handle===newArrivalsCollection.handle)),
   );
@@ -425,6 +449,7 @@ export function Home(){
         </a>;
        })}</div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading regional handlooms…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Real regional handlooms appear here when published products have a tradition value; test and demo values are hidden."}</p>}
   </div></section>
+       <KoushikiiEditSection products={koushikiiEditProducts}/>
       <section className="section" style={{paddingTop:12}}><div className="wrap home-guide-link"><a href={base+"Collections"}><span className="eyebrow">SHOP</span><h3>Find your saree.</h3><p>Browse by fabric, weave, region or colour.</p><span className="link">SHOP THE COLLECTION →</span></a><a href={base+"SareeCare"}><span className="eyebrow">CARE</span><h3>Make it last.</h3><p>Simple care tips for everything from everyday cotton to special-occasion silk.</p><span className="link">READ THE CARE GUIDE →</span></a></div></section>
  </Shell>
 }

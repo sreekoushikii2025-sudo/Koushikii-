@@ -10,6 +10,7 @@ import "./_profile.css";
 import "./_storefront-pattern.css";
 import "./_mobile.css";
 import "./StorefrontPromotions.css";
+import "./KoushikiiEdit.css";
 import "./_footer.css";
 import { useLocation } from "wouter";
 import { getGetShopifyStorefrontPromotionsQueryKey, useGetShopifyStorefrontPromotions, useGetCatalogCategories } from "@workspace/api-client-react";
@@ -18,6 +19,7 @@ import { Show } from "@clerk/react";
 import { useShopperPreferences } from "./ShopperPreferences";
 import { useShopifyCatalog } from "./shopifyCatalogQuery";
 import { categoryHref, getCategoryChildren, getCategoryRoots } from "./catalogTaxonomy";
+import { getKoushikiiEditCollection } from "./shopifyCatalogData";
 export { cottonWeaves } from "./shopifyCatalogData";
 
 export const base="/";
@@ -77,6 +79,7 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
  const cart=useStore("kq-cart"),wish=useStore("kq-wish");
   const catalog=useShopifyCatalog();
   const products=catalog.data?.products||[];
+   const koushikiiEditCollection=getKoushikiiEditCollection(products);
    const categoriesQuery=useGetCatalogCategories();
    const categories=categoriesQuery.data?.categories||[];
    const fabricCategories=getCategoryRoots(categories,"fabric");
@@ -195,6 +198,10 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
                    <div className="menu-root-groups" aria-label="Regional Handlooms">{renderCategoryGroups(regionalCategories)}</div>
                 : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No regional handlooms are available yet."}</p>}
             </div>
+             <div className="mega-menu-koushikii-edit">
+               <div><span className="eyebrow">KOUSHIKII EDIT</span><strong>Koushikii Edit</strong><p>A curated edit of handloom sarees.</p></div>
+               <a className="link" href={base+"Collections?edit=koushikii"}>{koushikiiEditCollection?"Explore the edit →":"View the edit →"} <ArrowRight size={14} aria-hidden="true"/></a>
+             </div>
             {catalog.isLoading&&!catalog.data&&<p className="mega-menu-state" role="status">Loading published product categories…</p>}
             {catalog.isError&&!catalog.data&&<p className="mega-menu-state" role="status">Published product categories could not be loaded. Please try again shortly.</p>}
           </div>
