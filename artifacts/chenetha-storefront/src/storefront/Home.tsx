@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
 import { Shell, base } from "./_shared";
 import { getAvailableShopifyCollections, getPremiumCollections, getShopifyAttribute, isNewArrival, ShopifyProductCard, useShopifyCatalog } from "./ShopifyCatalog";
@@ -401,17 +401,8 @@ export function Home(){
   });
     const regionalCategories=getCategoryRoots(categories,"regionalHandloom");
     const homeCollectionLinks=regionalCategories.map(category=>({key:`regional:${category.id}`,title:category.name,category}));
-    const weaveCategories=getCategoryRoots(categories,"craftTechnique");
     const editRoots=getCategoryRoots(categories,"koushikiiEdit");
  const voices=published.filter(item=>item.kind==="customer_voice"&&item.published&&item.approved&&Boolean(item.body?.trim())).sort((a,b)=>a.sortOrder-b.sortOrder);
-  const renderSubcategoryRows=(roots:CatalogCategory[]):ReactNode=>{
-    const withChildren=roots.map(root=>({root,children:getCategoryChildren(categories,root.id)})).filter(entry=>entry.children.length>0);
-    return withChildren.length?<div className="home-category-subsections">
-      {withChildren.map(({root,children})=><section key={root.id} aria-label={`${root.name} subcategories`}>
-        <h3>{root.name}</h3><div>{children.map(category=><a key={category.id} href={categoryHref(category)}>{category.name}<ArrowRight size={13} aria-hidden="true"/></a>)}</div>
-      </section>)}
-    </div>:null;
-  };
  return <Shell>
   <HomeHeroCarousel/>
 
@@ -423,21 +414,7 @@ export function Home(){
        </a>)}
        </div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading available fabrics…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Fabric categories appear when published products have a fabric value."}</p>}
   </div></section>
-   <section className="section home-technique-section" id="shop-by-weave"><div className="wrap">
-    <div className="section-head"><div><h2>Shop by Weave</h2><p>Discover handwoven traditions from across India.</p></div></div>
-    <div className="taxonomy-link-grid technique-link-grid home-horizontal-track" role="region" aria-label="Shop by Weave" tabIndex={0}>
-      {weaveCategories.map((category,index)=>{
-        const name=category.name;
-        const categoryAliases=new Set([category.name,...category.legacyValues].map(value=>value.trim().toLowerCase()));
-        const tile=homeTiles.find(item=>item.placement==="weave_tile"&&categoryAliases.has(item.title.trim().toLowerCase()));
-        return <a key={category.id} href={categoryHref(category)}>
-         {category.imageUrl||tile?.imageUrl?<img className="dynamic-home-weave-image" src={category.imageUrl||tile?.imageUrl||""} alt={tile?.altText||name} loading="lazy"/>:<Textile pattern={"s"+((index+2)%6+1)} label={name}/>}
-         <span>{name}</span>{tile?.body?.trim()&&<p className="home-weave-description" data-testid={categoryDescriptionTestId("home-weave",name)}>{tile.body.trim()}</p>}<small>Shop {name} →</small>
-       </a>;
-     })}
-    </div>
-     {renderSubcategoryRows(weaveCategories)}
-   </div></section>
+       <KoushikiiEditSection roots={editRoots} categories={categories}/>
       <PremiumFeature collections={premiumCollections}/>
       <ProductCarousel title="New Arrivals" copy="Discover the newest pieces in the collection." collection={newArrivalsCollection} products={newArrivalProducts}/>
     <section className="section" id="making-process" style={{scrollMarginTop:110}}><div className="wrap"><div className="section-head"><div><span className="eyebrow">From yarn to you</span><h2>What it takes to weave a master piece</h2><p>Follow the journey of a handwoven piece in these steps, from preparing the yarn to weaving on the loom. Each fibre, region and weaver has their own way of doing it.</p></div></div><MakingJourney/></div></section>
@@ -455,7 +432,6 @@ export function Home(){
         </a>;
        })}</div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading regional handlooms…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Real regional handlooms appear here when published products have a tradition value; test and demo values are hidden."}</p>}
   </div></section>
-       {editRoots.length>0&&<KoushikiiEditSection roots={editRoots} categories={categories}/>}
       <section className="section" style={{paddingTop:12}}><div className="wrap home-guide-link"><a href={base+"Collections"}><span className="eyebrow">SHOP</span><h3>Find your saree.</h3><p>Browse by fabric, weave, region or colour.</p><span className="link">SHOP THE COLLECTION →</span></a><a href={base+"SareeCare"}><span className="eyebrow">CARE</span><h3>Make it last.</h3><p>Simple care tips for everything from everyday cotton to special-occasion silk.</p><span className="link">READ THE CARE GUIDE →</span></a></div></section>
  </Shell>
 }

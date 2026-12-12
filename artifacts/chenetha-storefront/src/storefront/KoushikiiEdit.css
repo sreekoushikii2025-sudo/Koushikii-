@@ -1,15 +1,10 @@
 .kq .mega-menu>.mega-menu-koushikii-edit {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(160px, .35fr) minmax(0, 1fr);
-  gap: 18px;
-  border-top: 1px solid var(--line);
-  border-left: 0;
-  padding: 16px 0 0;
+  grid-column: auto;
+  display: block;
 }
 
 .kq .mega-menu-koushikii-edit>strong {
-  margin: 0;
+  margin: 0 0 10px;
 }
 
 .kq .mega-menu-koushikii-edit .menu-root-groups {
@@ -104,11 +99,6 @@
 }
 
 @media (max-width: 767px) {
-  .kq .mega-menu>.mega-menu-koushikii-edit {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
   .kq .mega-menu-koushikii-edit .menu-root-groups {
     display: grid;
   }

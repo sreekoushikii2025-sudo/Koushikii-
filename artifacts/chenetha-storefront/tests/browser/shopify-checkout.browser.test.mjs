@@ -1713,7 +1713,7 @@ test("a Shopify catalog failure never substitutes the sample catalog", async () 
   await context.close();
 });
 
-test("homepage shows authored fabric and weave descriptions without images", async () => {
+test("homepage keeps authored fabric descriptions and replaces the weave section with Koushikii’s Edit", async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   const product = {
@@ -1722,12 +1722,80 @@ test("homepage shows authored fabric and weave descriptions without images", asy
       ...productResponse.products[0].attributes,
       fabric: '["Cotton","Silk"]',
       craftTechnique: "Ikkat",
+      koushikiiEdit: "Festive",
     },
   };
+  const categories = [
+    {
+      id: "fabric-cotton",
+      name: "Cotton",
+      slug: "cotton",
+      categoryType: "Fabric",
+      productField: "fabric",
+      parentId: null,
+      description: "Everyday handloom cotton.",
+      imageUrl: null,
+      displayOrder: 0,
+      visible: true,
+      active: true,
+      legacyValues: ["Cotton"],
+      archivedAt: null,
+    },
+    {
+      id: "edit-root",
+      name: "Koushikii’s Edit",
+      slug: "koushikiis-edit",
+      categoryType: "Koushikii’s Edit",
+      productField: "koushikiiEdit",
+      parentId: null,
+      description: "A curated edit of handloom sarees.",
+      imageUrl: null,
+      displayOrder: 0,
+      visible: true,
+      active: true,
+      legacyValues: ["Koushikii’s Edit"],
+      archivedAt: null,
+    },
+    {
+      id: "edit-festive",
+      name: "Festive",
+      slug: "festive",
+      categoryType: "Koushikii’s Edit",
+      productField: "koushikiiEdit",
+      parentId: "edit-root",
+      description: "Sarees for celebrations.",
+      imageUrl: "https://cdn.example.test/festive-edit.webp",
+      displayOrder: 0,
+      visible: true,
+      active: true,
+      legacyValues: ["Festive"],
+      archivedAt: null,
+    },
+    {
+      id: "ikat-root",
+      name: "Ikat",
+      slug: "ikat",
+      categoryType: "Weave / Print",
+      productField: "craftTechnique",
+      parentId: null,
+      description: null,
+      imageUrl: null,
+      displayOrder: 0,
+      visible: true,
+      active: true,
+      legacyValues: ["Ikat"],
+      archivedAt: null,
+    },
+  ];
   await page.route("**/api/shopify/products", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ products: [product] }),
+  }));
+  await page.route("**/api/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories }),
   }));
   await page.route("**/api/site-content", (route) => route.fulfill({
     status: 200,
@@ -1758,27 +1826,26 @@ test("homepage shows authored fabric and weave descriptions without images", asy
     }),
   }));
   await page.goto(`${origin}${fixtureUrl}?screen=home`);
-  await page.getByText("Discover handwoven traditions from across India.", { exact: true }).waitFor();
+  const editSection = page.locator("#koushikii-edit");
+  await editSection.getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
+  await editSection.getByRole("heading", { name: "Festive", exact: true }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Shop by Weave", exact: true }).count(), 0);
+  assert.equal(await page.locator(".home-technique-section").count(), 0);
   const fabricDescription = page.getByTestId("text-home-fabric-description-cotton");
-  const weaveDescription = page.getByTestId("text-home-weave-description-ikkat");
   await fabricDescription.getByText("Light, breathable sarees for every day.", { exact: true }).waitFor();
-  await weaveDescription.getByText("Hand-dyed motifs, made to move.", { exact: true }).waitFor();
+  assert.equal(await page.getByText("Hand-dyed motifs, made to move.", { exact: true }).count(), 0);
 
   const cottonTile = page.locator(".home-fabric-section .fabric-card").filter({
     has: page.getByRole("heading", { name: "Cotton", exact: true }),
   });
-  const ikkatTile = page.locator(".home-technique-section .taxonomy-link-grid > a").filter({
-    hasText: "Hand-dyed motifs, made to move.",
-  });
+  const festiveTile = editSection.getByRole("link", { name: /Festive/ });
   assert.equal(await cottonTile.locator("img").count(), 0);
   assert.equal(await cottonTile.locator(".textile").count(), 1, "the fabric placeholder remains when only copy is published");
-  assert.equal(await ikkatTile.locator("img").count(), 0);
-  assert.equal(await ikkatTile.locator(".textile").count(), 1, "the weave placeholder remains when only copy is published");
-  assert.equal(await ikkatTile.locator("small").innerText(), "SHOP IKKAT →");
+  assert.equal(await festiveTile.locator("img").getAttribute("src"), "https://cdn.example.test/festive-edit.webp");
   await context.close();
 });
 
-test("homepage keeps Shopify collections out of the removed regional card section", async () => {
+test("homepage keeps Shopify collections out of regional category cards", async () => {
   const tileProduct = {
     ...productResponse.products[0],
     images: [{
@@ -1804,6 +1871,57 @@ test("homepage keeps Shopify collections out of the removed regional card sectio
       contentType: "application/json",
       body: JSON.stringify({ items: contentItems }),
     }));
+    await page.route("**/api/categories", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ categories: [
+        {
+          id: "regional-root",
+          name: "Narayanpet",
+          slug: "narayanpet",
+          categoryType: "Regional Handlooms",
+          productField: "regionalHandloom",
+          parentId: null,
+          description: null,
+          imageUrl: null,
+          displayOrder: 0,
+          visible: true,
+          active: true,
+          legacyValues: ["Narayanpet"],
+          archivedAt: null,
+        },
+        {
+          id: "edit-root",
+          name: "Koushikii’s Edit",
+          slug: "koushikiis-edit",
+          categoryType: "Koushikii’s Edit",
+          productField: "koushikiiEdit",
+          parentId: null,
+          description: "A curated edit of handloom sarees.",
+          imageUrl: null,
+          displayOrder: 0,
+          visible: true,
+          active: true,
+          legacyValues: ["Koushikii’s Edit"],
+          archivedAt: null,
+        },
+        {
+          id: "edit-festive",
+          name: "Festive",
+          slug: "festive",
+          categoryType: "Koushikii’s Edit",
+          productField: "koushikiiEdit",
+          parentId: "edit-root",
+          description: "Sarees for celebrations.",
+          imageUrl: null,
+          displayOrder: 0,
+          visible: true,
+          active: true,
+          legacyValues: ["Festive"],
+          archivedAt: null,
+        },
+      ] }),
+    }));
     await page.goto(`${origin}${fixtureUrl}?screen=home`);
     return { context, page };
   };
@@ -1824,10 +1942,12 @@ test("homepage keeps Shopify collections out of the removed regional card sectio
   const withoutCollection = await openHome({ width: 1280, height: 900 }, [productResponse.products[0]]);
   await withoutCollection.page.getByRole("heading", { name: "Shop by Fabric" }).waitFor();
   await assertNoProviderBrandInPublicCopy(withoutCollection.page);
-  assert.equal(await withoutCollection.page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
-  assert.equal(await withoutCollection.page.locator(".home-weave-section").count(), 0);
+  assert.equal(await withoutCollection.page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 1);
+  assert.equal(await withoutCollection.page.locator("#shop-by-collection .home-collection-card").count(), 1);
+  assert.equal(await withoutCollection.page.locator(".home-weave-section").count(), 1);
   assert.equal(await withoutCollection.page.locator(".home-regional-section").count(), 0);
-  await withoutCollection.page.getByRole("heading", { name: "Shop by Weave", exact: true }).waitFor();
+  await withoutCollection.page.locator("#koushikii-edit").getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
+  assert.equal(await withoutCollection.page.getByRole("heading", { name: "Shop by Weave", exact: true }).count(), 0);
   assert.equal(await withoutCollection.page.getByRole("heading", { name: "The Crafts Edit", exact: true }).count(), 0);
   await withoutCollection.page.getByRole("heading", { name: "New Arrivals", exact: true }).waitFor();
   assert.equal(await withoutCollection.page.getByRole("heading", { name: "Kanchipuram silk saree", exact: true }).count(), 1);
@@ -2002,9 +2122,10 @@ test("homepage keeps Shopify collections out of the removed regional card sectio
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const { context, page } = await openHome(viewport, [tileProduct]);
     if (viewport.width < 600) await assertHorizontalTrack(page.locator(".home-fabric-section .home-horizontal-track"));
-    await assertHorizontalTrack(page.locator(".home-technique-section .home-horizontal-track"));
-    assert.equal(await page.locator(".home-weave-section").count(), 0);
-    assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
+    await page.locator("#koushikii-edit").getByRole("heading", { name: "Festive", exact: true }).waitFor();
+    assert.equal(await page.locator(".home-technique-section").count(), 0);
+    assert.equal(await page.locator(".home-weave-section").count(), 1);
+    assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 1);
     assert.equal(await page.getByRole("heading", { name: "The Crafts Edit", exact: true }).count(), 0);
     if (viewport.width < 600) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "mobile home should not scroll horizontally");
     await context.close();
@@ -2021,8 +2142,8 @@ test("homepage keeps Shopify collections out of the removed regional card sectio
   };
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const { context, page } = await openHome(viewport, [narayanpetProduct]);
-    assert.equal(await page.locator(".home-weave-section").count(), 0);
-    assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 0);
+    assert.equal(await page.locator(".home-weave-section").count(), 1);
+    assert.equal(await page.getByRole("heading", { name: "Shop by Collection", exact: true }).count(), 1);
     assert.equal(await page.locator(".home-regional-section").count(), 0);
     await context.close();
   }
@@ -2052,13 +2173,12 @@ test("homepage keeps Shopify collections out of the removed regional card sectio
     },
   ];
   const { context, page } = await openHome({ width: 1280, height: 900 }, [productResponse.products[0]], publishedImages);
-  await page.getByRole("heading", { name: "Shop by Weave", exact: true }).waitFor();
+  await page.locator("#koushikii-edit").getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
   const cottonImage = page.locator(".home-fabric-section .fabric-card").filter({ has: page.getByRole("heading", { name: "Cotton", exact: true }) }).locator("img");
-  const ikkatImage = page.locator(".home-technique-section a").filter({ hasText: "Ikkat" }).locator("img");
   assert.equal(await cottonImage.getAttribute("src"), "https://cdn.example.test/cotton-tile.webp");
   assert.equal(await cottonImage.getAttribute("alt"), "Close-up of natural cotton cloth");
-  assert.equal(await ikkatImage.getAttribute("src"), "https://cdn.example.test/ikkat-tile.webp");
-  assert.equal(await ikkatImage.getAttribute("alt"), "Close-up of indigo Ikkat");
+  assert.equal(await page.getByRole("heading", { name: "Shop by Weave", exact: true }).count(), 0);
+  assert.equal(await page.locator('img[src="https://cdn.example.test/ikkat-tile.webp"]').count(), 0);
   await context.close();
 });
 
@@ -2827,6 +2947,21 @@ test("Koushikii’s Edit categories link products through the Home section and C
       legacyValues: ["Casual"],
       archivedAt: null,
     },
+    {
+      id: "weave-root",
+      name: "Ikat",
+      slug: "ikat",
+      categoryType: "Weave / Print",
+      productField: "craftTechnique",
+      parentId: null,
+      description: null,
+      imageUrl: null,
+      displayOrder: 0,
+      visible: true,
+      active: true,
+      legacyValues: ["Ikat"],
+      archivedAt: null,
+    },
   ];
   const makeEditProduct = (suffix, title, editCategory, fabric, price, createdAt) => ({
     ...productResponse.products[0],
@@ -2873,9 +3008,19 @@ test("Koushikii’s Edit categories link products through the Home section and C
   await section.getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
   await section.getByRole("heading", { name: "Festive", exact: true }).waitFor();
   await section.getByRole("heading", { name: "Casual", exact: true }).waitFor();
+  assert.equal(await page.locator(".home-technique-section").count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Shop by Weave", exact: true }).count(), 0);
   assert.match(await section.getByRole("link", { name: "Shop all →" }).getAttribute("href"), /Collections\?categoryId=edit-root$/);
 
   await page.locator(".collection-nav > summary").click();
+  const menu = page.locator(".mega-menu");
+  assert.equal(await menu.locator(":scope > .mega-menu-section").count(), 3);
+  assert.equal(await menu.getByText("Weave / Print", { exact: true }).count(), 0);
+  assert.equal(await menu.locator(".mega-menu-koushikii-edit > strong").innerText(), "Koushikii’s Edit");
+  const menuColumns = await menu.locator(":scope > .mega-menu-section").evaluateAll((sections) =>
+    sections.map((element) => element.getBoundingClientRect().x),
+  );
+  assert.ok(menuColumns[0] < menuColumns[1] && menuColumns[1] < menuColumns[2], "Koushikii’s Edit should occupy the former Weave / Print column");
   const menuLink = page.locator(".mega-menu-koushikii-edit .menu-category-root");
   await menuLink.waitFor();
   assert.match(await menuLink.getAttribute("href"), /Collections\?categoryId=edit-root$/);
@@ -2933,5 +3078,19 @@ test("Koushikii’s Edit categories link products through the Home section and C
   assert.equal(await page.locator(".products [data-testid^='card-shopify-']").count(), 2);
   await page.getByRole("button", { name: "Clear All" }).click();
   assert.equal(await page.locator(".products [data-testid^='card-shopify-']").count(), 3);
+
+  for (const viewport of [{ width: 900, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${origin}${fixtureUrl}?screen=home`);
+    await page.locator("#koushikii-edit").getByRole("heading", { name: "Festive", exact: true }).waitFor();
+    await page.getByTestId("button-mobile-menu").click();
+    await page.locator(".collection-nav > summary").click();
+    const responsiveMenu = page.locator(".mega-menu");
+    await responsiveMenu.locator(".mega-menu-koushikii-edit > strong").waitFor();
+    assert.equal(await responsiveMenu.getByText("Weave / Print", { exact: true }).count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.width}px layout should not scroll horizontally`);
+    const bounds = await responsiveMenu.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width + 1, `${viewport.width}px menu should fit the viewport`);
+  }
   await context.close();
 });

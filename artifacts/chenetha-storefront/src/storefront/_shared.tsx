@@ -79,7 +79,6 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
    const categories=categoriesQuery.data?.categories||[];
    const fabricCategories=getCategoryRoots(categories,"fabric");
    const activeCategory=fabricCategories.find(category=>category.id===selectedCategoryId);
-   const weaveCategories=getCategoryRoots(categories,"craftTechnique");
    const regionalCategories=getCategoryRoots(categories,"regionalHandloom");
     const editCategories=getCategoryRoots(categories,"koushikiiEdit");
     const activeCategoryChildren=activeCategory?getCategoryChildren(categories,activeCategory.id):[];
@@ -182,24 +181,18 @@ export function Header({language,onLanguageChange}:{language:StoreLanguage;onLan
                   : <p className="menu-empty-state">Explore the published pieces in {activeCategory.name}.</p>}
               </div>}
             </div>
-            <div className="mega-menu-section">
-              <strong>Weave / Print</strong>
-              {weaveCategories.length?
-                  <div className="menu-root-groups" aria-label="Weave / Print">{renderCategoryGroups(weaveCategories)}</div>
-                : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No weave or print categories are available yet."}</p>}
-            </div>
+              <div className="mega-menu-section mega-menu-koushikii-edit">
+                <strong>Koushikii’s Edit</strong>
+                {editCategories.length
+                  ? <div className="menu-root-groups" aria-label="Koushikii’s Edit">{renderCategoryGroups(editCategories)}</div>
+                  : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"Add the Koushikii’s Edit category in Category Management to show its subclasses here."}</p>}
+              </div>
             <div className="mega-menu-section">
               <strong>Regional Handlooms</strong>
               {regionalCategories.length?
                    <div className="menu-root-groups" aria-label="Regional Handlooms">{renderCategoryGroups(regionalCategories)}</div>
                 : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"No regional handlooms are available yet."}</p>}
             </div>
-              <div className="mega-menu-koushikii-edit">
-                <strong>Koushikii’s Edit</strong>
-                {editCategories.length
-                  ? <div className="menu-root-groups" aria-label="Koushikii’s Edit">{renderCategoryGroups(editCategories)}</div>
-                  : <p className="menu-empty-state">{categoriesQuery.isLoading?"Loading categories…":"Add the Koushikii’s Edit category in Category Management to show its subclasses here."}</p>}
-              </div>
              {categoriesQuery.isError&&!categoriesQuery.data&&<p className="mega-menu-state" role="status">Categories could not be loaded. Please try again shortly.</p>}
           </div>
    </details>
