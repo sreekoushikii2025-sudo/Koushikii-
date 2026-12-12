@@ -1,6 +1,6 @@
 # Implementation status
 
-**Snapshot date:** 2026-12-09
+**Snapshot date:** 2026-12-12
 **Scope:** Repository state plus the currently available conversation and
 project memory. This file does not claim that every provider flow was exercised
 in production.
@@ -64,13 +64,18 @@ in production.
   subcategory strip beneath them; regional subcategories remain in the header
   mega-menu and Collections experience. The focused browser test confirms the
   cards render without the subcategory strip.
-- **Koushikii’s Edit category group:** implemented as a managed category group
-  with its own Shopify product field (`koushikiiEdit` / `chenetha.koushikii_edit`)
-  in Category Management, the merchant product editor, the Collections mega-menu,
-  and the Home page section. Workspace typecheck, API category/product tests,
-  taxonomy/navigation unit tests, and focused browser tests pass. No Koushikii’s
-  Edit categories have been created in development or production data yet, and
-  this update is not yet deployed to Railway.
+- **Koushikii’s Edit category group:** deployed to Railway on 2026-12-12 from
+  commit `e46542346fa432a5c4fa1bcb514f69aa542df213`. It is a managed category
+  group with its own Shopify product field (`koushikiiEdit` /
+  `chenetha.koushikii_edit`) in Category Management, the merchant product
+  editor, the Collections mega-menu, and the Home page section. Sorting by
+  price/date, category and fabric filters, price range, category search, product
+  assignment, and navigation passed focused browser tests. Workspace typecheck,
+  API category/product tests, taxonomy/navigation tests, and the Railway build
+  passed. Railway reports the deployment successful; `https://koushikii.com/`,
+  `/api/readyz`, and `/api/categories` returned HTTP 200. No Koushikii’s Edit
+  root exists in production data yet, so create it and its subclasses in Admin
+  before the storefront section has content.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.
