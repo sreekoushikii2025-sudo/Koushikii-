@@ -242,7 +242,7 @@ test("archiving an unused leaf removes only that category from admin and shopper
   }
 });
 
-test("merchant can create a Koushikii’s Edit subclass and assign a product to it", async () => {
+test("empty Koushikii’s Edit field explains setup, then supports subclass assignment", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const categories = [category("cotton-root", "Cotton")];
   const categoryWrites = [];
@@ -305,6 +305,18 @@ test("merchant can create a Koushikii’s Edit subclass and assign a product to 
     contentType: "application/json",
     body: JSON.stringify({ collections: [] }),
   }));
+
+  const emptyProduct = await context.newPage();
+  await emptyProduct.goto(`${origin}/tests/browser/fixture.html`);
+  await emptyProduct.getByRole("dialog").waitFor();
+  const emptyEditField = emptyProduct.getByRole("combobox", { name: "Koushikii’s Edit parent category" });
+  await emptyEditField.waitFor();
+  assert.equal(await emptyEditField.locator("option").count(), 1);
+  await emptyProduct.locator(".classification-field").filter({ has: emptyEditField })
+    .getByText("Add categories first in Category Management.", { exact: true }).waitFor();
+  await emptyProduct.getByTestId("button-close-product-form").click();
+  await emptyProduct.getByTestId("fixture-closed").waitFor();
+  await emptyProduct.close();
 
   const admin = await context.newPage();
   try {
