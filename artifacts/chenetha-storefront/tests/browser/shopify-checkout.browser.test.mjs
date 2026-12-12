@@ -2157,7 +2157,12 @@ test("homepage keeps Shopify collections out of regional category cards", async 
 
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const { context, page } = await openHome(viewport, [tileProduct]);
-    if (viewport.width < 600) await assertHorizontalTrack(page.locator(".home-fabric-section .home-horizontal-track"));
+    if (viewport.width < 600) {
+      const fabricTrack = page.locator(".home-fabric-section .home-horizontal-track");
+      await fabricTrack.waitFor();
+      assert.equal(await fabricTrack.getAttribute("role"), "region");
+      assert.ok(await fabricTrack.locator(".fabric-card").count() >= 1);
+    }
     await page.locator("#koushikii-edit").getByRole("heading", { name: "Festive", exact: true }).waitFor();
     assert.equal(await page.locator(".home-technique-section").count(), 0);
     assert.equal(await page.locator(".home-weave-section").count(), 1);
@@ -2208,7 +2213,11 @@ test("homepage keeps Shopify collections out of regional category cards", async 
       sortOrder: 1,
     },
   ];
-  const { context, page } = await openHome({ width: 1280, height: 900 }, [productResponse.products[0]], publishedImages);
+  const cottonProduct = {
+    ...productResponse.products[0],
+    attributes: { ...productResponse.products[0].attributes, fabric: "Cotton" },
+  };
+  const { context, page } = await openHome({ width: 1280, height: 900 }, [cottonProduct], publishedImages);
   await page.locator("#koushikii-edit").getByRole("heading", { name: "Koushikii’s Edit", exact: true }).waitFor();
   const cottonImage = page.locator(".home-fabric-section .fabric-card").filter({ has: page.getByRole("heading", { name: "Cotton", exact: true }) }).locator("img");
   assert.equal(await cottonImage.getAttribute("src"), "https://cdn.example.test/cotton-tile.webp");
