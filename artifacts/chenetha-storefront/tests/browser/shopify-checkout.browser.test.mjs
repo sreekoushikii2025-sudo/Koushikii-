@@ -1861,6 +1861,86 @@ test("homepage keeps Shopify collections out of regional category cards", async 
   const openHome = async (viewport, products, contentItems = []) => {
     const context = await browser.newContext({ viewport, isMobile: viewport.width < 600, hasTouch: viewport.width < 600 });
     const page = await context.newPage();
+    const categoryFixture = [
+      {
+        id: "regional-root",
+        name: "Narayanpet",
+        slug: "narayanpet",
+        categoryType: "Regional Handlooms",
+        productField: "regionalHandloom",
+        parentId: null,
+        description: null,
+        imageUrl: null,
+        displayOrder: 0,
+        visible: true,
+        active: true,
+        legacyValues: ["Narayanpet"],
+        archivedAt: null,
+      },
+      {
+        id: "edit-root",
+        name: "Koushikii’s Edit",
+        slug: "koushikiis-edit",
+        categoryType: "Koushikii’s Edit",
+        productField: "koushikiiEdit",
+        parentId: null,
+        description: "A curated edit of handloom sarees.",
+        imageUrl: null,
+        displayOrder: 0,
+        visible: true,
+        active: true,
+        legacyValues: ["Koushikii’s Edit"],
+        archivedAt: null,
+      },
+      {
+        id: "edit-festive",
+        name: "Festive",
+        slug: "festive",
+        categoryType: "Koushikii’s Edit",
+        productField: "koushikiiEdit",
+        parentId: "edit-root",
+        description: "Sarees for celebrations.",
+        imageUrl: null,
+        displayOrder: 0,
+        visible: true,
+        active: true,
+        legacyValues: ["Festive"],
+        archivedAt: null,
+      },
+    ];
+    const classificationValues = (raw) => {
+      if (typeof raw !== "string" || !raw.trim()) return [];
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.filter((value) => typeof value === "string").map((value) => value.trim()).filter(Boolean);
+      } catch {}
+      return [raw.trim()];
+    };
+    for (const [field, categoryType, productField] of [
+      ["fabric", "Fabric", "fabric"],
+      ["regionalHandloom", "Regional Handlooms", "regionalHandloom"],
+    ]) {
+      const knownValues = new Set(categoryFixture.filter((category) => category.productField === productField).map((category) => category.name.toLowerCase()));
+      const values = new Set(products.flatMap((item) => classificationValues(item.attributes?.[field])));
+      for (const value of values) {
+        if (knownValues.has(value.toLowerCase())) continue;
+        categoryFixture.push({
+          id: `${productField}-${value.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+          name: value,
+          slug: value.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          categoryType,
+          productField,
+          parentId: null,
+          description: null,
+          imageUrl: null,
+          displayOrder: categoryFixture.length,
+          visible: true,
+          active: true,
+          legacyValues: [value],
+          archivedAt: null,
+        });
+      }
+    }
     await page.route("**/api/shopify/products", (route) => route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -1874,53 +1954,7 @@ test("homepage keeps Shopify collections out of regional category cards", async 
     await page.route("**/api/categories", (route) => route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ categories: [
-        {
-          id: "regional-root",
-          name: "Narayanpet",
-          slug: "narayanpet",
-          categoryType: "Regional Handlooms",
-          productField: "regionalHandloom",
-          parentId: null,
-          description: null,
-          imageUrl: null,
-          displayOrder: 0,
-          visible: true,
-          active: true,
-          legacyValues: ["Narayanpet"],
-          archivedAt: null,
-        },
-        {
-          id: "edit-root",
-          name: "Koushikii’s Edit",
-          slug: "koushikiis-edit",
-          categoryType: "Koushikii’s Edit",
-          productField: "koushikiiEdit",
-          parentId: null,
-          description: "A curated edit of handloom sarees.",
-          imageUrl: null,
-          displayOrder: 0,
-          visible: true,
-          active: true,
-          legacyValues: ["Koushikii’s Edit"],
-          archivedAt: null,
-        },
-        {
-          id: "edit-festive",
-          name: "Festive",
-          slug: "festive",
-          categoryType: "Koushikii’s Edit",
-          productField: "koushikiiEdit",
-          parentId: "edit-root",
-          description: "Sarees for celebrations.",
-          imageUrl: null,
-          displayOrder: 0,
-          visible: true,
-          active: true,
-          legacyValues: ["Festive"],
-          archivedAt: null,
-        },
-      ] }),
+      body: JSON.stringify({ categories: categoryFixture }),
     }));
     await page.goto(`${origin}${fixtureUrl}?screen=home`);
     return { context, page };
@@ -2036,17 +2070,17 @@ test("homepage keeps Shopify collections out of regional category cards", async 
   const premiumTraditionProduct = {
     ...productResponse.products[0],
     id: "gid://shopify/Product/462",
-    handle: "premium-test-tradition",
-    title: "Premium test tradition saree",
+    handle: "premium-gadwal",
+    title: "Premium Gadwal saree",
     tags: ["Premium"],
-    attributes: { ...productResponse.products[0].attributes, regionalHandloom: "test tradition" },
+    attributes: { ...productResponse.products[0].attributes, regionalHandloom: "Gadwal" },
     collections: [],
   };
   const regularTraditionProduct = {
     ...premiumTraditionProduct,
     id: "gid://shopify/Product/463",
-    handle: "regular-test-tradition",
-    title: "Regular test tradition saree",
+    handle: "regular-gadwal",
+    title: "Regular Gadwal saree",
     tags: [],
   };
   const premiumTraditionHome = await openHome({ width: 1280, height: 900 }, [
@@ -2056,12 +2090,12 @@ test("homepage keeps Shopify collections out of regional category cards", async 
   const traditionTile = premiumTraditionHome.page.locator(".home-premium-collection");
   await premiumTraditionHome.page.locator(".home-premium-section").waitFor();
   assert.equal(await traditionTile.count(), 1, "a premium regional tradition should create a browse tile without Shopify collection membership");
-  assert.match(await traditionTile.getAttribute("href"), /Collections\?premium=1&premiumCategory=test%20tradition$/);
-  assert.match(await traditionTile.innerText(), /test tradition[\s\S]*1 premium piece/i);
-  await premiumTraditionHome.page.goto(`${origin}${fixtureUrl}?screen=collections&premium=1&premiumCategory=test%20tradition`);
+  assert.match(await traditionTile.getAttribute("href"), /Collections\?premium=1&premiumCategory=Gadwal$/);
+  assert.match(await traditionTile.innerText(), /Gadwal[\s\S]*1 premium piece/i);
+  await premiumTraditionHome.page.goto(`${origin}${fixtureUrl}?screen=collections&premium=1&premiumCategory=Gadwal`);
   assert.equal(await premiumTraditionHome.page.locator(".shopify-product-card").count(), 1);
-  assert.equal(await premiumTraditionHome.page.getByRole("heading", { name: "Premium test tradition saree", exact: true }).count(), 1);
-  assert.equal(await premiumTraditionHome.page.getByRole("heading", { name: "Regular test tradition saree", exact: true }).count(), 0);
+  assert.equal(await premiumTraditionHome.page.getByRole("heading", { name: "Premium Gadwal saree", exact: true }).count(), 1);
+  assert.equal(await premiumTraditionHome.page.getByRole("heading", { name: "Regular Gadwal saree", exact: true }).count(), 0);
   await premiumTraditionHome.context.close();
 
   const premiumTraditionMobile = await openHome({ width: 390, height: 844 }, [premiumTraditionProduct]);
@@ -2111,12 +2145,14 @@ test("homepage keeps Shopify collections out of regional category cards", async 
     has: customFabricHome.page.getByRole("heading", { name: "Test Fabric", exact: true }),
   });
   await testFabricTile.waitFor();
-  assert.match(await testFabricTile.getAttribute("href"), /Collections\?fabric=Test%20Fabric$/);
+  assert.match(await testFabricTile.getAttribute("href"), /Collections\?categoryId=fabric-test-fabric$/);
   assert.equal(await customFabricHome.page.locator(".home-fabric-section .fabric-card").filter({
     has: customFabricHome.page.getByRole("heading", { name: "Others", exact: true }),
   }).count(), 0, "a custom fabric should not be hidden in the generic Others tile");
   assert.equal(await testFabricTile.locator("img").getAttribute("src"), "https://cdn.example.test/test-fabric.webp");
-  await assertHorizontalTrack(customFabricHome.page.locator(".home-fabric-section .home-horizontal-track"));
+  const customFabricTrack = customFabricHome.page.locator(".home-fabric-section .home-horizontal-track");
+  assert.equal(await customFabricTrack.getAttribute("role"), "region");
+  assert.equal(await customFabricTrack.locator(".fabric-card").count(), 1);
   await customFabricHome.context.close();
 
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
