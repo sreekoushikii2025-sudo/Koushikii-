@@ -242,6 +242,122 @@ test("archiving an unused leaf removes only that category from admin and shopper
   }
 });
 
+test("merchant can create a Koushikii’s Edit subclass and assign a product to it", async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const categories = [category("cotton-root", "Cotton")];
+  const categoryWrites = [];
+  const productWrites = [];
+
+  await context.route("**/api/shopify/admin/categories", async (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ categories }),
+      });
+      return;
+    }
+    if (request.method() !== "POST") {
+      await route.fulfill({ status: 405, body: "Unexpected category mutation." });
+      return;
+    }
+    const body = request.postDataJSON();
+    categoryWrites.push(body);
+    const created = {
+      ...body,
+      id: body.productField === "koushikiiEdit" && body.parentId ? "edit-festive" : "edit-root",
+      legacyValues: [body.name],
+      createdAt: "2026-12-12T00:00:00.000Z",
+      updatedAt: "2026-12-12T00:00:00.000Z",
+      archivedAt: null,
+    };
+    categories.push(created);
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ category: created }),
+    });
+  });
+  await context.route("**/api/shopify/admin/products", async (route) => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ currencyCode: "INR", products: [] }),
+      });
+      return;
+    }
+    if (request.method() !== "POST") {
+      await route.fulfill({ status: 405, body: "Unexpected product mutation." });
+      return;
+    }
+    productWrites.push(request.postDataJSON());
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ product: { id: "gid://shopify/Product/fixture" } }),
+    });
+  });
+  await context.route("**/api/shopify/admin/collections", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ collections: [] }),
+  }));
+
+  const admin = await context.newPage();
+  const categoryRequests = [];
+  admin.on("request", (request) => {
+    if (request.url().includes("/api/shopify/admin/categories")) categoryRequests.push(`${request.method()} ${request.url()}`);
+  });
+  try {
+    await admin.goto(`${origin}/tests/browser/fixture.html?screen=category-admin`);
+    await admin.getByRole("heading", { name: "Category management" }).waitFor();
+    await admin.getByRole("button", { name: "Add Koushikii’s Edit" }).click();
+    const rootDialog = admin.getByRole("dialog");
+    await rootDialog.getByLabel("Category name").waitFor();
+    assert.equal(await rootDialog.getByLabel("Product classification").inputValue(), "koushikiiEdit");
+    await rootDialog.getByRole("button", { name: "Save category" }).click();
+    await admin.waitForTimeout(500);
+    assert.equal(
+      await admin.getByTestId("category-node-edit-root").count(),
+      `expected one root node; writes=${JSON.stringify(categoryWrites)}; requests=${JSON.stringify(categoryRequests)}; validity=${await rootDialog.locator("form").evaluate((form) => form.checkValidity())}; values=${JSON.stringify(await rootDialog.locator("input, select").evaluateAll((inputs) => inputs.map((input) => [input.tagName, input.getAttribute("aria-label"), input.value])))}`,
+    );
+
+    await admin.getByTestId("category-node-edit-root").getByRole("button", { name: "Add child" }).click();
+    const childDialog = admin.getByRole("dialog");
+    await childDialog.getByLabel("Category name").fill("Festive");
+    assert.equal(await childDialog.getByLabel("Parent category").inputValue(), "edit-root");
+    await childDialog.getByRole("button", { name: "Save category" }).click();
+    await admin.getByTestId("category-node-edit-festive").waitFor();
+    assert.deepEqual(categoryWrites.map(({ name, parentId, productField }) => ({ name, parentId, productField })), [
+      { name: "Koushikii’s Edit", parentId: null, productField: "koushikiiEdit" },
+      { name: "Festive", parentId: "edit-root", productField: "koushikiiEdit" },
+    ]);
+
+    const product = await context.newPage();
+    await product.goto(`${origin}/tests/browser/fixture.html`);
+    await product.getByRole("dialog").waitFor();
+    await product.getByTestId("input-product-title").fill("Festive silk saree");
+    await product.getByTestId("input-product-price").fill("4200");
+    await product.getByTestId("input-product-inventory").fill("2");
+    await product.getByTestId("input-product-weight").fill("0.75");
+    await product.getByRole("combobox", { name: "Koushikii’s Edit parent category" }).selectOption("edit-root");
+    await product.getByRole("combobox", { name: "Koushikii’s Edit subcategory level 1" }).selectOption("edit-festive");
+    await product.getByRole("button", { name: "Add Koushikii’s Edit category" }).click();
+    await product.getByText("Koushikii’s Edit / Festive", { exact: true }).waitFor();
+    await product.getByTestId("button-save-product").click();
+    await product.getByTestId("fixture-closed").waitFor();
+    assert.equal(productWrites.length, 1);
+    assert.equal(productWrites[0].koushikiiEdit, "Festive");
+    await product.close();
+  } finally {
+    await admin.close();
+    await context.close();
+  }
+});
+
 test("collection menu preserves nested category levels and discloses regional subcategories", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const regional = { categoryType: "Regional Handlooms", productField: "regionalHandloom" };
