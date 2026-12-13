@@ -184,13 +184,62 @@ function ProductCarousel({title,copy,collection,products}:{title:string;copy:str
    <div className="products" role="region" aria-label={collection?.title||title}>{products.slice(0,4).map(product=><ShopifyProductCard key={product.id} product={product}/>)}</div>
   </div></section>;
 }
-function KoushikiiEditSection({roots,categories}:{roots:CatalogCategory[];categories:CatalogCategory[]}){
+const koushikiiEditPreviewCategories: CatalogCategory[] = [
+  {
+    id: "preview-koushikii-edit-root",
+    name: "Koushikii’s Edit",
+    slug: "koushikiis-edit-preview",
+    categoryType: "Koushikii’s Edit",
+    productField: "koushikiiEdit",
+    parentId: null,
+    description: null,
+    imageUrl: null,
+    displayOrder: 0,
+    visible: true,
+    active: true,
+    legacyValues: ["Koushikii’s Edit"],
+    archivedAt: null,
+    createdAt: "",
+    updatedAt: "",
+  },
+  ...[
+    { name: "Festive Edit", slug: "festive-edit", order: 1 },
+    { name: "Everyday Edit", slug: "everyday-edit", order: 2 },
+    { name: "Classic Drapes", slug: "classic-drapes", order: 3 },
+  ].map(({ name, slug, order }): CatalogCategory => ({
+    id: `preview-koushikii-edit-${slug}`,
+    name,
+    slug,
+    categoryType: "Koushikii’s Edit",
+    productField: "koushikiiEdit",
+    parentId: "preview-koushikii-edit-root",
+    description: "Preview-only sample category.",
+    imageUrl: null,
+    displayOrder: order,
+    visible: true,
+    active: true,
+    legacyValues: [name],
+    archivedAt: null,
+    createdAt: "",
+    updatedAt: "",
+  })),
+];
+
+const koushikiiEditPreviewPieces = [
+  { title: "Festive drape", category: "Festive Edit", pattern: "s2" },
+  { title: "Everyday drape", category: "Everyday Edit", pattern: "s4" },
+  { title: "Classic drape", category: "Classic Drapes", pattern: "s6" },
+];
+
+function KoushikiiEditSection({roots,categories,previewSamples}:{roots:CatalogCategory[];categories:CatalogCategory[];previewSamples:boolean}){
   const primaryRoot=roots.length===1?roots[0]:roots.find(category=>/koushikii.*edit/i.test(category.name.replace(/[’']/g,"")));
   const isSingleEditRoot=Boolean(primaryRoot&&roots.length===1&&/koushikii.*edit/i.test(primaryRoot.name.replace(/[’']/g,"")));
   const cards=isSingleEditRoot&&primaryRoot?getCategoryChildren(categories,primaryRoot.id):roots;
   const heading=isSingleEditRoot&&primaryRoot?primaryRoot.name:"Koushikii’s Edit";
-  const description=isSingleEditRoot&&primaryRoot?.description?.trim()?primaryRoot.description.trim():"Explore handloom edits curated by Koushikii.";
-  const shopAllHref=isSingleEditRoot&&primaryRoot?categoryHref(primaryRoot):base+"Collections";
+  const description=previewSamples
+    ?"Preview-only categories and illustrations. They are not saved or connected to real products."
+    :isSingleEditRoot&&primaryRoot?.description?.trim()?primaryRoot.description.trim():"Explore handloom edits curated by Koushikii.";
+  const shopAllHref=previewSamples?"#koushikii-edit-sample-pieces":isSingleEditRoot&&primaryRoot?categoryHref(primaryRoot):base+"Collections";
   return <section className="section home-koushikii-edit-section" id="koushikii-edit">
     <div className="wrap">
       <div className="section-head">
@@ -199,18 +248,40 @@ function KoushikiiEditSection({roots,categories}:{roots:CatalogCategory[];catego
       </div>
       {cards.length?
         <div className="weave-grid home-koushikii-edit-grid" role="region" aria-label="Koushikii’s Edit categories">
-          {cards.map((category,index)=><a key={category.id} className="home-koushikii-edit-card" href={categoryHref(category)}>
-            {category.imageUrl?<img src={category.imageUrl} alt="" loading="lazy"/>:<Textile pattern={`s${index%6+1}`} label={`Illustrative handloom pattern for ${category.name}`}/>}
-            <h3>{category.name}</h3>
-            {category.description?.trim()&&<p>{category.description}</p>}
-            <small>Shop {category.name} →</small>
-          </a>)}
+          {cards.map((category,index)=>{
+            const cardContent=<>
+              {category.imageUrl?<img src={category.imageUrl} alt="" loading="lazy"/>:<Textile pattern={`s${index%6+1}`} label={`Illustrative handloom pattern for ${category.name}`}/>}
+              <h3>{category.name}</h3>
+              {category.description?.trim()&&<p>{category.description}</p>}
+              <small>{previewSamples?"Preview category · not saved":"Shop "+category.name+" →"}</small>
+            </>;
+            return previewSamples
+              ? <article key={category.id} className="home-koushikii-edit-card">{cardContent}</article>
+              : <a key={category.id} className="home-koushikii-edit-card" href={categoryHref(category)}>{cardContent}</a>;
+          })}
         </div>
         :<div className="home-koushikii-edit-empty">
           <div className="home-koushikii-edit-motif"><Textile pattern="s4" label="Illustrative handloom pattern for Koushikii’s Edit"/></div>
           <p>New edits are being curated. Please check back soon.</p>
           <a className="link" href={shopAllHref}>Explore the edit →</a>
         </div>}
+      {previewSamples&&<div className="home-koushikii-edit-preview" id="koushikii-edit-sample-pieces">
+        <div className="home-koushikii-edit-preview-heading">
+          <span className="eyebrow">DEVELOPMENT PREVIEW · NOT FOR SALE</span>
+          <h3>Illustrative sample pieces</h3>
+          <p>Pattern artwork only. These are not real product listings and have no product photos, prices, or availability.</p>
+        </div>
+        <div className="home-koushikii-edit-preview-grid">
+          {koushikiiEditPreviewPieces.map((piece)=><article className="home-koushikii-edit-preview-card" key={piece.category}>
+            <Textile pattern={piece.pattern} label={`Illustrative textile pattern for ${piece.title}`}/>
+            <div>
+              <span className="home-koushikii-edit-preview-badge">Preview sample</span>
+              <h4>{piece.title}</h4>
+              <p>Sample category: {piece.category}</p>
+            </div>
+          </article>)}
+        </div>
+      </div>}
     </div>
   </section>;
 }
@@ -381,6 +452,10 @@ export function Home(){
   const storefrontCatalog=useShopifyCatalog();
   const categoryQuery=useGetCatalogCategories();
   const categories=categoryQuery.data?.categories||[];
+  const requestedEditPreview=import.meta.env.DEV&&typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("previewKoushikiiEdit")==="samples";
+  const hasKoushikiiEditRoot=categories.some(category=>category.productField==="koushikiiEdit"&&category.parentId===null);
+  const previewSamples=requestedEditPreview&&!hasKoushikiiEditRoot;
+  const displayCategories=previewSamples?[...categories,...koushikiiEditPreviewCategories]:categories;
    const storefrontProducts=storefrontCatalog.data?.products||[];
    const availableCollections=getAvailableShopifyCollections(storefrontProducts);
    const premiumCollections=getPremiumCollections(storefrontProducts);
@@ -401,7 +476,7 @@ export function Home(){
   });
     const regionalCategories=getCategoryRoots(categories,"regionalHandloom");
     const homeCollectionLinks=regionalCategories.map(category=>({key:`regional:${category.id}`,title:category.name,category}));
-    const editRoots=getCategoryRoots(categories,"koushikiiEdit");
+    const editRoots=getCategoryRoots(displayCategories,"koushikiiEdit");
  const voices=published.filter(item=>item.kind==="customer_voice"&&item.published&&item.approved&&Boolean(item.body?.trim())).sort((a,b)=>a.sortOrder-b.sortOrder);
  return <Shell>
   <HomeHeroCarousel/>
@@ -414,7 +489,7 @@ export function Home(){
        </a>)}
        </div>:<p role="status" className="shopify-catalog-status">{storefrontCatalog.isLoading?"Loading available fabrics…":storefrontCatalog.isError?"We couldn’t load the product list. Try the collections page again shortly.":"Fabric categories appear when published products have a fabric value."}</p>}
   </div></section>
-       <KoushikiiEditSection roots={editRoots} categories={categories}/>
+       <KoushikiiEditSection roots={editRoots} categories={displayCategories} previewSamples={previewSamples}/>
       <PremiumFeature collections={premiumCollections}/>
       <ProductCarousel title="New Arrivals" copy="Discover the newest pieces in the collection." collection={newArrivalsCollection} products={newArrivalProducts}/>
     <section className="section" id="making-process" style={{scrollMarginTop:110}}><div className="wrap"><div className="section-head"><div><span className="eyebrow">From yarn to you</span><h2>What it takes to weave a master piece</h2><p>Follow the journey of a handwoven piece in these steps, from preparing the yarn to weaving on the loom. Each fibre, region and weaver has their own way of doing it.</p></div></div><MakingJourney/></div></section>
