@@ -1,6 +1,6 @@
 # Implementation status
 
-**Snapshot date:** 2026-12-12
+**Snapshot date:** 2026-12-13
 **Scope:** Repository state plus the currently available conversation and
 project memory. This file does not claim that every provider flow was exercised
 in production.
@@ -78,7 +78,9 @@ in production.
   before the storefront section has content. A follow-up browser test reproduced
   a blocked quick-add root form because its required slug was blank; the form
   now pre-fills the name and slug in the workspace. This correction has not been
-  deployed to Railway.
+  deployed to Railway. The development Neon branch now contains the root plus
+  three example subclasses (Festive Edit, Everyday Edit, and Classic Drapes);
+  no Shopify product assignments or production data were changed.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.
