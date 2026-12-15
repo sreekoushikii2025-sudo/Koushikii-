@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearch } from "wouter";
-import { useGetCatalogCategories } from "@workspace/api-client-react";
+import {
+  getSearchShopifyProductsByCustomIdQueryKey,
+  useGetCatalogCategories,
+  useSearchShopifyProductsByCustomId,
+} from "@workspace/api-client-react";
 import { Shell, PageHero } from "./_shared";
 import { defaultFilters, normalizeRegion, regions } from "./_shared/catalog-filter";
 import type { CatalogFilters } from "./_shared/catalog-filter";
@@ -84,7 +88,25 @@ export function Collections() {
   const [draftCategoryIds, setDraftCategoryIds] = useState(readCategoryIds);
   const [premiumOnly, setPremiumOnly] = useState(readPremiumOnly);
   const [premiumCategory, setPremiumCategory] = useState(readPremiumCategory);
+  const [customIdSearch, setCustomIdSearch] = useState("");
   const liveProducts = catalog.data?.products || [];
+  const normalizedQuery = applied.query.trim();
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setCustomIdSearch(normalizedQuery), 300);
+    return () => window.clearTimeout(timeout);
+  }, [normalizedQuery]);
+
+  const customIdLookup = useSearchShopifyProductsByCustomId(
+    { customProductId: customIdSearch },
+    {
+      query: {
+        enabled: Boolean(customIdSearch) && customIdSearch === normalizedQuery,
+        queryKey: getSearchShopifyProductsByCustomIdQueryKey({ customProductId: customIdSearch }),
+        staleTime: 60_000,
+      },
+    },
+  );
   const selectedCategory = categories.find((category) => categoryIds.includes(category.id));
   const selectedCategoryChildren = selectedCategory ? getCategoryChildren(categories, selectedCategory.id) : [];
   const draftSelectedCategoryIds = new Set(draftCategoryIds);
@@ -147,8 +169,16 @@ export function Collections() {
   };
   const filteredProducts = useMemo(() => {
     const matchesWithoutSearch = filterShopifyProducts(liveProducts, { ...effectiveFilters, query: "" });
-    const textMatches = applied.query ? filterShopifyProducts(liveProducts, effectiveFilters) : matchesWithoutSearch;
-    const query = applied.query.trim().toLocaleLowerCase();
+    const customIdProductIds = new Set(
+      customIdSearch === normalizedQuery ? customIdLookup.data?.productIds ?? [] : [],
+    );
+    const textMatches = applied.query
+      ? [
+          ...filterShopifyProducts(liveProducts, effectiveFilters),
+          ...matchesWithoutSearch.filter((product) => customIdProductIds.has(product.id)),
+        ]
+      : matchesWithoutSearch;
+    const query = normalizedQuery.toLocaleLowerCase();
     const matchingCategories = query
       ? categories.filter((category) => [category.name, ...category.legacyValues]
         .some((value) => value.trim().toLocaleLowerCase().includes(query)))
@@ -165,7 +195,7 @@ export function Collections() {
     return matches
       .filter((product) => !premiumOnly || isPremiumProduct(product))
       .filter((product) => !premiumCategory || isInPremiumCategory(product, premiumCategory));
-  }, [liveProducts, applied, categoryIds, categories, premiumOnly, premiumCategory]);
+  }, [liveProducts, applied, categoryIds, categories, premiumOnly, premiumCategory, customIdLookup.data, customIdSearch, normalizedQuery]);
   const categoryOptions = categories.map((category) => ({
     category,
     label: categoryPath(category, categories),
@@ -235,12 +265,12 @@ export function Collections() {
       </section>}
       <div className="catalog-controls">
         <label className="catalog-search">
-          <span className="sr-only">Search products</span>
+          <span className="sr-only">Search products by name or custom ID</span>
           <input
             data-testid="input-collection-search"
-            aria-label="Search products"
+            aria-label="Search products by name or custom ID"
             type="search"
-            placeholder="Search products…"
+            placeholder="Search products or custom ID…"
             value={applied.query}
             onChange={(event) => {
               const query = event.target.value;
@@ -374,7 +404,11 @@ export function Collections() {
           : liveProducts.length
             ? filteredProducts.length
               ? <ShopifyProductGrid products={filteredProducts}/>
-              : <div className="empty"><span className="eyebrow">No matching products</span><h2 style={{ marginTop: 15 }}>No published products match these filters.</h2><p>Change or clear the filters to see other products.</p><button className="btn" onClick={clearAll}>Clear All</button></div>
+              : customIdSearch === normalizedQuery && customIdLookup.isFetching
+                ? <p role="status" className="shopify-catalog-status">Checking for a matching product ID…</p>
+                : customIdSearch === normalizedQuery && customIdLookup.isError
+                  ? <div className="empty"><span className="eyebrow">Product ID search unavailable</span><h2 style={{ marginTop: 15 }}>We couldn’t check that ID just now.</h2><p>Your product list is still available. Try searching again in a moment.</p><button className="btn" data-testid="button-retry-custom-id-search" onClick={() => void customIdLookup.refetch()}>Try again</button></div>
+                  : <div className="empty"><span className="eyebrow">No matching products</span><h2 style={{ marginTop: 15 }}>No published products match these filters.</h2><p>{applied.query ? "Only products published to the website appear here. Check the product’s Publish to website setting or try another search." : "Change or clear the filters to see other products."}</p><button className="btn" onClick={clearAll}>Clear All</button></div>
             : <div className="empty"><span className="eyebrow">Our collection</span><h2 style={{ marginTop: 15 }}>No published products are available yet.</h2><p>Published products will appear here when available.</p></div>}
       {catalog.isError && catalog.data && <p role="status" className="shopify-catalog-status">Showing the last successfully loaded product list; the latest refresh failed.</p>}
       <p className="muted" style={{ fontSize: 11, marginTop: 25 }}>Product names, photos, prices and collection membership are kept current for this store. Fabric, regional tradition, technique and origin details are managed separately.</p>

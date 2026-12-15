@@ -11,7 +11,7 @@
     "test:images": "node --test tests/shopifyImageUpload.test.mjs",
     "test:gallery": "node --test tests/shopifyGallery.test.mjs",
     "test:product-deletion": "node --test tests/shopifyProductDeletion.test.mjs",
-    "test:shopify-catalog": "node --test tests/shopifyProductDeletion.test.mjs tests/shopifyProductCollections.test.mjs",
+    "test:shopify-catalog": "node --test tests/shopifyProductDeletion.test.mjs tests/shopifyProductCollections.test.mjs tests/shopifyProductCustomIdSearch.test.mjs",
     "test:catalog-categories": "node --test tests/catalogCategories.test.mjs",
     "test:storefront-settings": "node --test tests/storefrontSettings.test.mjs",
     "test:cashfree-checkout": "node --test tests/checkoutPricing.test.mjs tests/cashfreeClient.test.mjs tests/shiprocketClient.test.mjs tests/shopifyCheckoutOrder.test.mjs tests/cashfreeCheckoutRoute.test.mjs",

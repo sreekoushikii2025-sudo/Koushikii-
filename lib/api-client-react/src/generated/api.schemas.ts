@@ -604,6 +604,10 @@ export interface ShopifyProductsResponse {
   truncated: boolean;
 }
 
+export interface ShopifyProductCustomIdSearchResponse {
+  productIds: string[];
+}
+
 export interface ShopifyCustomerAccountResponse {
   accountUrl: string;
 }
@@ -1835,6 +1839,14 @@ export interface CatalogCategoriesImportResponse {
   imported: number;
   categories: CatalogCategory[];
 }
+
+export type SearchShopifyProductsByCustomIdParams = {
+/**
+ * @minLength 1
+ * @maxLength 255
+ */
+customProductId: string;
+};
 
 export type GetShopifyOrdersParams = {
 /**

@@ -182,6 +182,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /shopify/products/search-by-custom-id:
+    get:
+      operationId: searchShopifyProductsByCustomId
+      tags: [shopify]
+      summary: Find a published Shopify product by custom ID
+      description: Matches an exact custom product ID on the server without returning the private ID value.
+      parameters:
+        - name: customProductId
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        "200":
+          description: Matching published Shopify product IDs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyProductCustomIdSearchResponse"
+        "400":
+          description: Custom product ID is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Shopify catalog could not be searched
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /shopify/customer-account:
     get:
       operationId: getShopifyCustomerAccount
@@ -3301,6 +3334,14 @@ components:
         truncated:
           type: boolean
       required: [products, totalPublishedProducts, truncated]
+    ShopifyProductCustomIdSearchResponse:
+      type: object
+      properties:
+        productIds:
+          type: array
+          items:
+            type: string
+      required: [productIds]
     ShopifyCustomerAccountResponse:
       type: object
       properties:

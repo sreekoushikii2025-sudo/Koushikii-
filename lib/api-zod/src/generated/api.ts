@@ -291,6 +291,23 @@ export const GetShopifyProductsResponse = zod.object({
 
 
 /**
+ * Matches an exact custom product ID on the server without returning the private ID value.
+ * @summary Find a published Shopify product by custom ID
+ */
+export const searchShopifyProductsByCustomIdQueryCustomProductIdMax = 255;
+
+
+
+export const SearchShopifyProductsByCustomIdQueryParams = zod.object({
+  "customProductId": zod.coerce.string().min(1).max(searchShopifyProductsByCustomIdQueryCustomProductIdMax)
+})
+
+export const SearchShopifyProductsByCustomIdResponse = zod.object({
+  "productIds": zod.array(zod.string())
+})
+
+
+/**
  * Returns the hosted Shopify account page where customers can check confirmed orders and delivery updates.
  * @summary Get the connected Shopify customer account URL
  */

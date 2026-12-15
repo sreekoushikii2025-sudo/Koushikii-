@@ -4,6 +4,8 @@ import {
   GetShopifyCartQueryParams,
   GetShopifyCustomerAccountResponse,
   RemoveShopifyCartLinesBody,
+  SearchShopifyProductsByCustomIdQueryParams,
+  SearchShopifyProductsByCustomIdResponse,
   UpdateShopifyCartBuyerIdentityBody,
   UpdateShopifyCartDiscountCodesBody,
   UpdateShopifyCartLinesBody,
@@ -217,6 +219,17 @@ const SHOPIFY_PRODUCTS_QUERY = `#graphql
   }
 `;
 
+const SHOPIFY_PRODUCT_CUSTOM_IDS_QUERY = `#graphql
+  query ShopifyProductCustomIds($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Product {
+        id
+        customProductIdMetafield: metafield(namespace: "chenetha", key: "custom_product_id") { value }
+      }
+    }
+  }
+`;
+
 function normalizeBlouseAvailability(value: string | null | undefined) {
   const normalized = value?.trim().toLowerCase().replace(/[\s-]+/g, "_");
   return normalized === "included" || normalized === "not_included" || normalized === "not_specified"
@@ -400,13 +413,13 @@ const SHOPIFY_VARIANT_INVENTORY = `#graphql
 `;
 
 const CATALOG_CACHE_TTL_MS = 60_000;
-let cachedCatalog:
-  | {
-      products: ShopifyProduct[];
-      totalProducts: number;
-      expiresAt: number;
-    }
-  | undefined;
+type CachedShopifyCatalog = {
+  products: ShopifyProduct[];
+  totalProducts: number;
+  expiresAt: number;
+  customProductIds?: Promise<Map<string, string>>;
+};
+let cachedCatalog: CachedShopifyCatalog | undefined;
 
 async function getShopifyVariantInventory(variantIds: string[]) {
   const inventoryByVariantId = new Map<string, number | null>();
@@ -757,7 +770,7 @@ async function validatePurchasableVariant(variantId: string) {
   return { variant };
 }
 
-async function getStorefrontCatalog() {
+async function getStorefrontCatalog(): Promise<CachedShopifyCatalog> {
   if (cachedCatalog && Date.now() < cachedCatalog.expiresAt) {
     return cachedCatalog;
   }
@@ -798,6 +811,44 @@ async function getStorefrontCatalog() {
   };
   cachedCatalog = catalog;
   return catalog;
+}
+
+async function loadShopifyProductCustomIds(productIds: string[]) {
+  const customProductIds = new Map<string, string>();
+  for (let index = 0; index < productIds.length; index += 200) {
+    const result = await shopifyAdminRequest<{
+      nodes: Array<{
+        id: string;
+        customProductIdMetafield: { value: string | null } | null;
+      } | null>;
+    }>(SHOPIFY_PRODUCT_CUSTOM_IDS_QUERY, {
+      ids: productIds.slice(index, index + 200),
+    });
+    for (const product of result.nodes) {
+      const customProductId = product?.customProductIdMetafield?.value?.trim();
+      if (product && customProductId) {
+        customProductIds.set(product.id, customProductId);
+      }
+    }
+  }
+  return customProductIds;
+}
+
+async function getShopifyProductCustomIds(catalog: CachedShopifyCatalog) {
+  if (!catalog.customProductIds) {
+    catalog.customProductIds = loadShopifyProductCustomIds(
+      catalog.products.map((product) => product.id),
+    );
+  }
+  const request = catalog.customProductIds;
+  try {
+    return await request;
+  } catch (error) {
+    if (catalog.customProductIds === request) {
+      catalog.customProductIds = undefined;
+    }
+    throw error;
+  }
 }
 
 const router: IRouter = Router();
@@ -847,6 +898,32 @@ router.get("/shopify/products", async (_req, res) => {
   } catch (error) {
     logger.error({ err: error }, "Shopify catalog could not be loaded");
     res.status(502).json({ error: "Shopify products are temporarily unavailable." });
+  }
+});
+
+router.get("/shopify/products/search-by-custom-id", async (req, res): Promise<void> => {
+  const params = SearchShopifyProductsByCustomIdQueryParams.safeParse(req.query);
+  if (!params.success) {
+    res.status(400).json({ error: "Enter a valid custom product ID." });
+    return;
+  }
+  const customProductId = params.data.customProductId.trim().toLowerCase();
+  if (!customProductId) {
+    res.status(400).json({ error: "Enter a valid custom product ID." });
+    return;
+  }
+
+  try {
+    const catalog = await getStorefrontCatalog();
+    const customProductIds = await getShopifyProductCustomIds(catalog);
+    const productIds = catalog.products
+      .filter((product) => customProductIds.get(product.id)?.toLowerCase() === customProductId)
+      .map((product) => product.id);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(SearchShopifyProductsByCustomIdResponse.parse({ productIds }));
+  } catch (error) {
+    logger.error({ err: error }, "Shopify product ID search failed");
+    res.status(502).json({ error: "Products could not be searched right now. Please try again." });
   }
 });
 

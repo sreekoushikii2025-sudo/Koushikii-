@@ -37,6 +37,7 @@ import type {
   GetShopifyCheckoutPaymentStatusParams,
   GetShopifyOrdersParams,
   HealthStatus,
+  SearchShopifyProductsByCustomIdParams,
   ShopifyAdminArchiveResponse,
   ShopifyAdminCollectionsResponse,
   ShopifyAdminDiscountInput,
@@ -79,6 +80,7 @@ import type {
   ShopifyOrderReturnsResponse,
   ShopifyOrderTrackingResponse,
   ShopifyOrdersResponse,
+  ShopifyProductCustomIdSearchResponse,
   ShopifyProductsResponse,
   ShopifyStorefrontPromotionsResponse,
   ShopperPreferencesResponse,
@@ -748,6 +750,91 @@ export function useGetShopifyProducts<TData = Awaited<ReturnType<typeof getShopi
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetShopifyProductsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSearchShopifyProductsByCustomIdUrl = (params: SearchShopifyProductsByCustomIdParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/shopify/products/search-by-custom-id?${stringifiedParams}` : `/api/shopify/products/search-by-custom-id`
+}
+
+/**
+ * Matches an exact custom product ID on the server without returning the private ID value.
+ * @summary Find a published Shopify product by custom ID
+ */
+export const searchShopifyProductsByCustomId = async (params: SearchShopifyProductsByCustomIdParams, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyProductCustomIdSearchResponse> => {
+
+  return customFetch<ShopifyProductCustomIdSearchResponse>(getSearchShopifyProductsByCustomIdUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchShopifyProductsByCustomIdQueryKey = (params?: SearchShopifyProductsByCustomIdParams,) => {
+    return [
+    `/api/shopify/products/search-by-custom-id`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchShopifyProductsByCustomIdQueryOptions = <TData = Awaited<ReturnType<typeof searchShopifyProductsByCustomId>>, TError = ErrorType<ApiError>>(params: SearchShopifyProductsByCustomIdParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchShopifyProductsByCustomId>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchShopifyProductsByCustomIdQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchShopifyProductsByCustomId>>> = ({ signal }) => searchShopifyProductsByCustomId(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchShopifyProductsByCustomId>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type SearchShopifyProductsByCustomIdQueryResult = NonNullable<Awaited<ReturnType<typeof searchShopifyProductsByCustomId>>>
+export type SearchShopifyProductsByCustomIdQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary Find a published Shopify product by custom ID
+ */
+
+export function useSearchShopifyProductsByCustomId<TData = Awaited<ReturnType<typeof searchShopifyProductsByCustomId>>, TError = ErrorType<ApiError>>(
+ params: SearchShopifyProductsByCustomIdParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchShopifyProductsByCustomId>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getSearchShopifyProductsByCustomIdQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -95,6 +95,11 @@ in production.
   the service online. No Shopify products or orders were created or modified.
   The preview `test:returns` run had one claim-creation failure (HTTP 502);
   it was not rerun after the production migration.
+- **Storefront custom-ID search:** collection search now checks the exact
+  merchant-only ID server-side, returns only IDs for already-published products,
+  and never includes the private ID value in the public response. The live
+  catalog contains the reported product. Focused API/browser tests, workspace
+  typecheck, and Railway build passed; this search fix is not deployed yet.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.

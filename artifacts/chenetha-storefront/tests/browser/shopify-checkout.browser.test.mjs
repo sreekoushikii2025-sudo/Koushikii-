@@ -1516,6 +1516,70 @@ test("shows a bare Silk catalog tag under the Silk and Kanchipuram filters", asy
   await context.close();
 });
 
+test("storefront search finds published products by private custom ID", async () => {
+  const customProductId = "KOU-2026-01";
+  const product = {
+    ...productResponse.products[0],
+    id: "gid://shopify/Product/custom-id-search",
+    handle: "custom-id-search-saree",
+    title: "Marigold silk saree",
+  };
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await context.route("**/api/shopify/products/search-by-custom-id**", async (route) => {
+    const url = new URL(route.request().url());
+    const value = url.searchParams.get("customProductId")?.trim().toLowerCase();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        productIds: value === customProductId.toLowerCase() ? [product.id] : [],
+      }),
+    });
+  });
+  await context.route("**/api/shopify/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ products: [product], totalPublishedProducts: 1, truncated: false }),
+  }));
+  await context.route("**/api/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories: [] }),
+  }));
+
+  try {
+    await page.goto(`${origin}${fixtureUrl}?screen=collections`);
+    await page.getByTestId("card-shopify-custom-id-search-saree").waitFor();
+    const search = page.getByTestId("input-collection-search");
+    const lookupResponsePromise = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith("/api/shopify/products/search-by-custom-id") &&
+        url.searchParams.get("customProductId") === customProductId;
+    });
+    await search.fill(customProductId);
+    const lookupResponse = await lookupResponsePromise;
+    const lookup = await lookupResponse.json();
+    assert.deepEqual(lookup.productIds, [product.id]);
+    assert.equal(JSON.stringify(lookup).includes(customProductId), false, "the private ID should not be returned to the browser");
+    await page.getByTestId("card-shopify-custom-id-search-saree").waitFor();
+    assert.equal(await page.getByText("1 published product", { exact: true }).count(), 1);
+
+    const missingLookupPromise = page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith("/api/shopify/products/search-by-custom-id") &&
+        url.searchParams.get("customProductId") === "KOU-NOT-FOUND";
+    });
+    await search.fill("KOU-NOT-FOUND");
+    await missingLookupPromise;
+    await page.getByRole("heading", { name: "No published products match these filters." }).waitFor();
+    assert.equal(await page.getByTestId("card-shopify-custom-id-search-saree").count(), 0);
+  } finally {
+    await page.close();
+    await context.close();
+  }
+});
+
 test("collection query changes update products immediately on desktop and mobile", async () => {
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const context = await browser.newContext({
