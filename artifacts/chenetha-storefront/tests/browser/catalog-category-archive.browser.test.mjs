@@ -474,6 +474,123 @@ test("collection menu preserves nested category levels and discloses regional su
   }
 });
 
+test("merchant product search matches and displays saved custom IDs", async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const product = {
+    id: "gid://shopify/Product/custom-id-search",
+    title: "Marigold silk saree",
+    handle: "marigold-silk-saree",
+    description: "A silk handloom piece",
+    productType: "Saree",
+    status: "ACTIVE",
+    tags: ["silk", "festive"],
+    customProductId: "KOU-FESTIVE-2046",
+    fabric: "Silk",
+    regionalHandloom: "",
+    blouseAvailability: "not_specified",
+    craftTechnique: "",
+    koushikiiEdit: "",
+    region: "",
+    colour: "",
+    productDetails: {
+      fabricComposition: "",
+      sareeLength: "",
+      blousePieceLength: "",
+      borderDetails: "",
+      designPattern: "",
+      washCareInstructions: "",
+      additionalInformation: "",
+    },
+    collectionIds: [],
+    imageUrl: null,
+    variants: [{
+      id: "gid://shopify/ProductVariant/custom-id-search",
+      title: "Default",
+      price: "4200.00",
+      weightKg: 0.75,
+      inventoryQuantity: 2,
+      inventoryTracked: true,
+      inventoryPolicy: "DENY",
+      selectedOptions: [{ name: "Title", value: "Default" }],
+      inventoryLevels: [],
+    }],
+    options: [],
+  };
+  const otherProduct = {
+    ...product,
+    id: "gid://shopify/Product/other-search-result",
+    title: "Indigo cotton saree",
+    handle: "indigo-cotton-saree",
+    customProductId: "KOU-COTTON-1002",
+    tags: ["cotton"],
+  };
+  await context.route("**/api/shopify/admin/products**", async (route) => {
+    const url = new URL(route.request().url());
+    const productPath = decodeURIComponent(url.pathname);
+    if (productPath.endsWith("/media")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ featuredMediaId: null, replacementStatus: null, media: [] }),
+      });
+      return;
+    }
+    if (productPath.endsWith(`/${encodeURIComponent(product.id)}`) || productPath.endsWith(`/${product.id}`)) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ currencyCode: "INR", product }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ currencyCode: "INR", products: [product, otherProduct] }),
+    });
+  });
+  await context.route("**/api/shopify/admin/collections", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ collections: [] }),
+  }));
+  await context.route("**/api/shopify/admin/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories: [] }),
+  }));
+
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}/tests/browser/fixture.html?screen=product-admin`);
+    await page.getByRole("heading", { name: "Your products" }).waitFor();
+    await page.getByTestId(`row-product-${product.id}`).waitFor();
+    await page.getByTestId(`row-product-${otherProduct.id}`).waitFor();
+    await page.getByTestId(`text-product-custom-id-${product.id}`).getByText("ID: KOU-FESTIVE-2046", { exact: true }).waitFor();
+
+    const search = page.getByTestId("input-search-products");
+    await search.fill("festive-2046");
+    await page.getByTestId(`row-product-${product.id}`).waitFor();
+    await page.getByTestId(`row-product-${otherProduct.id}`).waitFor({ state: "detached" });
+    await page.getByTestId(`button-edit-product-${product.id}`).click();
+    await page.getByRole("dialog").waitFor();
+    await page.getByTestId("input-product-custom-id").waitFor();
+    assert.equal(await page.getByTestId("input-product-custom-id").inputValue(), "KOU-FESTIVE-2046");
+
+    await page.getByTestId("button-close-product-form").click();
+    await search.fill("no-such-custom-id");
+    await page.getByRole("heading", { name: "No matching products" }).waitFor();
+    await page.getByText("Try another name, tag, or custom ID.", { exact: true }).waitFor();
+
+    await search.fill("   ");
+    await page.getByTestId(`row-product-${product.id}`).waitFor();
+    await page.getByTestId(`row-product-${otherProduct.id}`).waitFor();
+  } finally {
+    await page.close();
+    await context.close();
+  }
+});
+
 test("merchant can upload and save a category thumbnail", async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const categories = [category("cotton-root", "Cotton")];

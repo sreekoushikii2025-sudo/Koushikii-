@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ProductForm } from "../../src/admin/Admin";
+import { AdminProducts, ProductForm } from "../../src/admin/Admin";
 import type { ShopifyAdminProduct, ShopifyOrderSummary, SiteContentItem } from "@workspace/api-client-react";
 import { ShopifyProductRoute } from "../../src/storefront/ShopifyCatalog";
 import { Cart } from "../../src/storefront/Cart";
@@ -209,6 +209,11 @@ function Fixture() {
   if (screen === "category-admin") {
     return <ClerkProvider Clerk={browserFixtureClerk as never} publishableKey="pk_test_dGVzdC5jbGVyay5hY2NvdW50cy5kZXYk">
       <WouterRouter><CatalogCategoriesAdmin/></WouterRouter>
+    </ClerkProvider>;
+  }
+  if (screen === "product-admin") {
+    return <ClerkProvider Clerk={browserFixtureClerk as never} publishableKey="pk_test_dGVzdC5jbGVyay5hY2NvdW50cy5kZXYk">
+      <WouterRouter><AdminProducts/></WouterRouter>
     </ClerkProvider>;
   }
   if (screen === "category-navigation") {
