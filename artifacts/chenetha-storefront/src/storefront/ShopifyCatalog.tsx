@@ -61,6 +61,21 @@ function getShopifyImageSrc(source: string, width: number) {
   }
 }
 
+const SHOPIFY_CARD_IMAGE_WIDTHS = [360, 540, 720, 960] as const;
+const SHOPIFY_CARD_IMAGE_SIZES = "(max-width: 900px) 50vw, min(25vw, 285px)";
+
+function getShopifyImageSrcSet(source: string, widths: readonly number[]) {
+  try {
+    const imageUrl = new URL(source);
+    if (imageUrl.protocol !== "https:" || imageUrl.hostname !== "cdn.shopify.com") return undefined;
+    return widths
+      .map((width) => `${getShopifyImageSrc(source, width)} ${width}w`)
+      .join(", ");
+  } catch {
+    return undefined;
+  }
+}
+
 function hasTag(product: ShopifyProduct, ...values: string[]) {
   const tags = product.tags.map(normalizedTag);
   return values.some((value) => tags.includes(normalizedTag(value)));
@@ -244,6 +259,7 @@ function productPrice(product: ShopifyProduct) {
 
 export function ShopifyProductCard({ product }: { product: ShopifyProduct }) {
   const image = product.images[0];
+  const imageSrcSet = image ? getShopifyImageSrcSet(image.url, SHOPIFY_CARD_IMAGE_WIDTHS) : undefined;
   const price = productPrice(product);
   const demo = isDemoProduct(product);
   const available = product.variants.some(isShopifyVariantPurchasable);
@@ -264,7 +280,13 @@ export function ShopifyProductCard({ product }: { product: ShopifyProduct }) {
       <Link href={href} className="shopify-card-link" aria-label={`View ${product.title}`}>
         <div className="product-img shopify-product-img">
           {image ? (
-            <img src={image.url} alt={image.altText || product.title} loading="lazy" />
+            <img
+              src={getShopifyImageSrc(image.url, 540)}
+              srcSet={imageSrcSet}
+              sizes={imageSrcSet ? SHOPIFY_CARD_IMAGE_SIZES : undefined}
+              alt={image.altText || product.title}
+              loading="lazy"
+            />
           ) : (
             <span className="shopify-image-placeholder" role="img" aria-label="Product photo not available">
               <span className="textile s1" />

@@ -1243,6 +1243,57 @@ test("shows an out-of-stock overlay only when every product variant is unavailab
   await context.close();
 });
 
+test("uses responsive Shopify CDN renditions on product cards", async () => {
+  const image = {
+    url: "https://cdn.shopify.com/s/files/1/1234/5678/files/card-image.jpg?v=1",
+    altText: "Handloom saree",
+  };
+  const product = {
+    ...productResponse.products[0],
+    handle: "responsive-image-saree",
+    title: "Responsive image saree",
+    images: [image],
+  };
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  await page.route("**/api/shopify/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ products: [product] }),
+  }));
+  await page.route("https://cdn.shopify.com/**", (route) => route.fulfill({
+    status: 200,
+    contentType: "image/svg+xml",
+    body: "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8' fill='#b22222'/></svg>",
+  }));
+  await page.goto(`${origin}${fixtureUrl}?screen=collections`);
+
+  const cardImage = page.locator('[data-testid="card-shopify-responsive-image-saree"] .shopify-product-img img');
+  await cardImage.waitFor();
+  assert.match(await cardImage.getAttribute("src"), /[?&]width=540(?:&|$)/);
+  assert.equal(
+    await cardImage.getAttribute("sizes"),
+    "(max-width: 900px) 50vw, min(25vw, 285px)",
+  );
+  const srcSet = await cardImage.getAttribute("srcset");
+  assert.ok(srcSet);
+  assert.deepEqual(
+    Array.from(srcSet.matchAll(/[?&]width=(\d+)\s+(\d+)w/g), (match) => Number(match[1])),
+    [360, 540, 720, 960],
+  );
+  await cardImage.evaluate((image) => image.decode());
+  const selectedWidth = await cardImage.evaluate(
+    (image) => new URL(image.currentSrc).searchParams.get("width"),
+  );
+  assert.equal(selectedWidth, "540");
+  await context.close();
+});
+
 test("hides Shopify's placeholder variant title from shoppers", async () => {
   const product = await openProduct();
   assert.equal(await product.page.locator(".shopify-variant-select").count(), 0);
