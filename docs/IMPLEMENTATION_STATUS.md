@@ -99,10 +99,9 @@ in production.
   merchant-only ID server-side, returns only IDs for already-published products,
   and never includes the private ID value in the public response. The live
   Railway release is online; `/` and `/api/readyz` passed, and the production
-  search returned the published product for its current saved ID. The stored ID
-  does not match the value visible in the user's screenshot, so no Shopify
-  product data was changed. Focused API/browser tests, workspace typecheck, and
-  Railway build passed.
+  search returned the published product after the approved custom-ID update.
+  No other Shopify product data was changed. Focused API/browser tests,
+  workspace typecheck, and Railway build passed.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.
