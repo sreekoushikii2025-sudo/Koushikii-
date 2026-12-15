@@ -46,6 +46,7 @@ import {
 
 type ProductDraft = {
   title: string;
+  customProductId: string;
   description: string;
   productType: string;
   blouseAvailability: "included" | "not_included" | "not_specified";
@@ -72,7 +73,7 @@ const blankProductDetails: ShopifyProductDetails = {
 };
 
 const blankProduct: ProductDraft = {
-  title: "", description: "", productType: "", blouseAvailability: "not_specified", tags: "", fabric: [],
+  title: "", customProductId: "", description: "", productType: "", blouseAvailability: "not_specified", tags: "", fabric: [],
   regionalHandloom: [], craftTechnique: [], koushikiiEdit: [], region: [], colour: [], collectionIds: [], newCollectionTitle: "", price: "", weightKg: "",
   inventoryQuantity: "1", imageUrl: "", publishToWebsite: true, productDetails: blankProductDetails,
 };
@@ -404,6 +405,22 @@ function ProductModal({ initial, onClose, onSave, busy, error, allowVariantEdits
         <button className="icon-button" disabled={busy || uploading} onClick={onClose} aria-label="Close" data-testid="button-close-product-form"><X size={18}/></button></header>
       <form onSubmit={submit} className="admin-form">
         <label>Product name<input required maxLength={255} value={draft.title} onChange={(e) => change("title", e.target.value)} placeholder="e.g. Kanchipuram silk in marigold" data-testid="input-product-title"/></label>
+        <label>Custom product ID
+          <input
+            type="text"
+            required={allowVariantEdits}
+            maxLength={255}
+            value={draft.customProductId}
+            onChange={(e) => change("customProductId", e.target.value)}
+            placeholder="e.g. KOU-2026-001"
+            data-testid="input-product-custom-id"
+          />
+          <span className="field-note">
+            {allowVariantEdits
+              ? "Required for new products. Shopify stores this separately from its own product ID and SKU."
+              : "Optional for older products without an ID. Shopify stores this separately from its own product ID and SKU."}
+          </span>
+        </label>
         {allowVariantEdits && <div className="form-row">
           <label>Price{currencyCode ? ` (${currencyCode})` : ""}<input type="number" min="0.01" step="0.01" required={allowVariantEdits} disabled={!allowVariantEdits} value={draft.price} onChange={(e) => change("price", e.target.value)} placeholder="0.00" data-testid="input-product-price"/></label>
           <label>Available pieces<input type="number" min="0" step="1" required={allowVariantEdits} disabled={!allowVariantEdits} value={draft.inventoryQuantity} onChange={(e) => change("inventoryQuantity", e.target.value)} data-testid="input-product-inventory"/></label>
@@ -494,7 +511,7 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
   const detailedProduct = productDetails.data?.product ?? product;
   const [error, setError] = useState("");
   const draft: ProductDraft = detailedProduct ? {
-    title: detailedProduct.title, description: detailedProduct.description || "", productType: detailedProduct.productType || "",
+    title: detailedProduct.title, customProductId: detailedProduct.customProductId || "", description: detailedProduct.description || "", productType: detailedProduct.productType || "",
     blouseAvailability: detailedProduct.blouseAvailability || "not_specified",
     tags: detailedProduct.tags.join(", "), fabric: parseClassificationValues(detailedProduct.fabric),
     regionalHandloom: parseClassificationValues(detailedProduct.regionalHandloom),
@@ -515,6 +532,19 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
   const busy = create.isPending || update.isPending;
   const save = (values: ProductDraft) => {
     setError("");
+    const customProductId = values.customProductId.trim();
+    if (!product && !customProductId) {
+      setError("Enter a custom product ID.");
+      return;
+    }
+    if (product && detailedProduct?.customProductId && !customProductId) {
+      setError("Enter a replacement custom product ID or restore the saved value.");
+      return;
+    }
+    if (customProductId.length > 255) {
+      setError("The custom product ID can contain up to 255 characters.");
+      return;
+    }
     const attributes = {
       fabric: serializeClassificationValues(values.fabric),
       regionalHandloom: serializeClassificationValues(values.regionalHandloom),
@@ -529,6 +559,7 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
     }
     const input = {
       title: values.title.trim(), description: values.description, productType: values.productType.trim(),
+      ...(customProductId ? { customProductId } : {}),
       blouseAvailability: values.blouseAvailability,
       productDetails: {
         fabricComposition: values.productDetails.fabricComposition.trim(),
@@ -558,6 +589,7 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
     else create.mutate({
       data: {
         ...input,
+        customProductId,
         price: Number(values.price),
         inventoryQuantity: Number(values.inventoryQuantity),
         weightKg: Number(values.weightKg),

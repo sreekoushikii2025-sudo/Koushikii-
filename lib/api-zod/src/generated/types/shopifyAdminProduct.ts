@@ -19,6 +19,8 @@ export interface ShopifyAdminProduct {
   productType: string;
   status: ShopifyAdminProductStatus;
   tags: string[];
+  /** Merchant-entered product identifier stored separately from the SKU. */
+  customProductId: string;
   fabric: string;
   regionalHandloom: string;
   blouseAvailability: ShopifyAdminProductBlouseAvailability;

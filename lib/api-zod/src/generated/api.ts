@@ -2502,6 +2502,7 @@ export const GetShopifyAdminProductsResponse = zod.object({
   "productType": zod.string(),
   "status": zod.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']),
   "tags": zod.array(zod.string()),
+  "customProductId": zod.string().describe('Merchant-entered product identifier stored separately from the SKU.'),
   "fabric": zod.string(),
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
@@ -2557,6 +2558,8 @@ export const GetShopifyAdminProductsResponse = zod.object({
  */
 export const createShopifyAdminProductBodyTitleMax = 255;
 
+export const createShopifyAdminProductBodyCustomProductIdMax = 255;
+
 export const createShopifyAdminProductBodyDescriptionMax = 10000;
 
 export const createShopifyAdminProductBodyProductTypeMax = 100;
@@ -2606,6 +2609,7 @@ export const createShopifyAdminProductBodyWeightKgMax = 1000;
 
 export const CreateShopifyAdminProductBody = zod.object({
   "title": zod.string().min(1).max(createShopifyAdminProductBodyTitleMax),
+  "customProductId": zod.string().min(1).max(createShopifyAdminProductBodyCustomProductIdMax).describe('Required merchant-entered identifier; separate from the Shopify ID and SKU.'),
   "description": zod.string().max(createShopifyAdminProductBodyDescriptionMax),
   "productType": zod.string().max(createShopifyAdminProductBodyProductTypeMax).optional(),
   "tags": zod.array(zod.string().max(createShopifyAdminProductBodyTagsItemMax)).max(createShopifyAdminProductBodyTagsMax),
@@ -2660,6 +2664,7 @@ export const CreateShopifyAdminProductResponse = zod.object({
   "productType": zod.string(),
   "status": zod.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']),
   "tags": zod.array(zod.string()),
+  "customProductId": zod.string().describe('Merchant-entered product identifier stored separately from the SKU.'),
   "fabric": zod.string(),
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
@@ -2784,6 +2789,7 @@ export const GetShopifyAdminProductResponse = zod.object({
   "productType": zod.string(),
   "status": zod.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']),
   "tags": zod.array(zod.string()),
+  "customProductId": zod.string().describe('Merchant-entered product identifier stored separately from the SKU.'),
   "fabric": zod.string(),
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
@@ -2847,6 +2853,8 @@ export const UpdateShopifyAdminProductParams = zod.object({
 
 export const updateShopifyAdminProductBodyTitleMax = 255;
 
+export const updateShopifyAdminProductBodyCustomProductIdMax = 255;
+
 export const updateShopifyAdminProductBodyDescriptionMax = 10000;
 
 export const updateShopifyAdminProductBodyProductTypeMax = 100;
@@ -2889,6 +2897,7 @@ export const updateShopifyAdminProductBodyNewCollectionTitleMax = 120;
 
 export const UpdateShopifyAdminProductBody = zod.object({
   "title": zod.string().min(1).max(updateShopifyAdminProductBodyTitleMax).optional(),
+  "customProductId": zod.string().min(1).max(updateShopifyAdminProductBodyCustomProductIdMax).optional().describe('Optional replacement identifier; omit to keep the saved value unchanged.'),
   "description": zod.string().max(updateShopifyAdminProductBodyDescriptionMax).optional(),
   "productType": zod.string().max(updateShopifyAdminProductBodyProductTypeMax).optional(),
   "tags": zod.array(zod.string().max(updateShopifyAdminProductBodyTagsItemMax)).max(updateShopifyAdminProductBodyTagsMax).optional(),
@@ -2940,6 +2949,7 @@ export const UpdateShopifyAdminProductResponse = zod.object({
   "productType": zod.string(),
   "status": zod.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']),
   "tags": zod.array(zod.string()),
+  "customProductId": zod.string().describe('Merchant-entered product identifier stored separately from the SKU.'),
   "fabric": zod.string(),
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
@@ -3084,6 +3094,7 @@ export const UpdateShopifyAdminVariantResponse = zod.object({
   "productType": zod.string(),
   "status": zod.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']),
   "tags": zod.array(zod.string()),
+  "customProductId": zod.string().describe('Merchant-entered product identifier stored separately from the SKU.'),
   "fabric": zod.string(),
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
@@ -3168,6 +3179,7 @@ export const DeleteShopifyAdminVariantResponse = zod.object({
   "productType": zod.string(),
   "status": zod.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']),
   "tags": zod.array(zod.string()),
+  "customProductId": zod.string().describe('Merchant-entered product identifier stored separately from the SKU.'),
   "fabric": zod.string(),
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),
@@ -3273,6 +3285,7 @@ export const CreateShopifyAdminVariantResponse = zod.object({
   "productType": zod.string(),
   "status": zod.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']),
   "tags": zod.array(zod.string()),
+  "customProductId": zod.string().describe('Merchant-entered product identifier stored separately from the SKU.'),
   "fabric": zod.string(),
   "regionalHandloom": zod.string(),
   "blouseAvailability": zod.enum(['included', 'not_included', 'not_specified']),

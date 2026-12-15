@@ -92,6 +92,7 @@ type AdminProduct = {
   productType: string;
   status: "ACTIVE" | "DRAFT" | "ARCHIVED";
   tags: string[];
+  customProductIdMetafield: AdminProductMetafield | null;
   fabricMetafield: AdminProductMetafield | null;
   regionalHandloomMetafield: AdminProductMetafield | null;
   blouseAvailabilityMetafield: AdminProductMetafield | null;
@@ -201,6 +202,7 @@ const ADMIN_PRODUCT_FIELDS = `#graphql
   productType
   status
   tags
+  customProductIdMetafield: metafield(namespace: "chenetha", key: "custom_product_id") { key value }
   fabricMetafield: metafield(namespace: "chenetha", key: "fabric") { key value }
   regionalHandloomMetafield: metafield(namespace: "chenetha", key: "regional_handloom") { key value }
   blouseAvailabilityMetafield: metafield(namespace: "chenetha", key: "blouse_availability") { key value }
@@ -302,8 +304,11 @@ const ADMIN_COLLECTION_CREATE = `#graphql
 
 const ADMIN_PRODUCT_ATTRIBUTE_DEFINITIONS_QUERY = `#graphql
   query ChenethaProductAttributeDefinitions {
-    metafieldDefinitions(ownerType: PRODUCT, namespace: "chenetha", first: 20) {
-      nodes { id namespace key type { name } access { storefront } }
+    metafieldDefinitions(ownerType: PRODUCT, namespace: "chenetha", first: 100) {
+      nodes {
+        id namespace key type { name } access { storefront }
+        capabilities { uniqueValues { enabled } }
+      }
     }
   }
 `;
@@ -311,7 +316,10 @@ const ADMIN_PRODUCT_ATTRIBUTE_DEFINITIONS_QUERY = `#graphql
 const ADMIN_METAFIELD_DEFINITION_CREATE = `#graphql
   mutation ChenethaMetafieldDefinitionCreate($definition: MetafieldDefinitionInput!) {
     metafieldDefinitionCreate(definition: $definition) {
-      createdDefinition { id namespace key type { name } access { storefront } }
+      createdDefinition {
+        id namespace key type { name } access { storefront }
+        capabilities { uniqueValues { enabled } }
+      }
       userErrors { field message }
     }
   }
@@ -320,7 +328,10 @@ const ADMIN_METAFIELD_DEFINITION_CREATE = `#graphql
 const ADMIN_METAFIELD_DEFINITION_UPDATE = `#graphql
   mutation ChenethaMetafieldDefinitionUpdate($definition: MetafieldDefinitionUpdateInput!) {
     metafieldDefinitionUpdate(definition: $definition) {
-      updatedDefinition { id namespace key type { name } access { storefront } }
+      updatedDefinition {
+        id namespace key type { name } access { storefront }
+        capabilities { uniqueValues { enabled } }
+      }
       userErrors { field message }
     }
   }
@@ -356,6 +367,7 @@ const CHENETHA_PRODUCT_ATTRIBUTES = [
 
 let productAttributeDefinitionsReady: Promise<void> | undefined;
 let productDetailsDefinitionReady: Promise<void> | undefined;
+let customProductIdDefinitionReady: Promise<void> | undefined;
 
 const ADMIN_PRODUCT_MEDIA_QUERY = `#graphql
   query MerchantProductMedia($id: ID!, $after: String) {
@@ -719,6 +731,7 @@ function mapProduct(
     productType: product.productType ?? "",
     status: product.status,
     tags: product.tags,
+    customProductId: product.customProductIdMetafield?.value ?? "",
     fabric: metafield("fabric"),
     regionalHandloom: metafield("regional_handloom"),
     blouseAvailability: normalizeBlouseAvailability(metafield("blouse_availability")),
@@ -1002,6 +1015,129 @@ function ensureProductDetailsDefinition(): Promise<void> {
     });
   }
   return productDetailsDefinitionReady;
+}
+
+async function createCustomProductIdDefinition(): Promise<void> {
+  type CustomProductIdDefinition = {
+    id: string;
+    namespace: string;
+    key: string;
+    type: { name: string };
+    access: { storefront: string | null };
+    capabilities: { uniqueValues: { enabled: boolean } | null };
+  };
+  const existing = await shopifyAdminRequest<{
+    metafieldDefinitions: { nodes: CustomProductIdDefinition[] };
+  }>(ADMIN_PRODUCT_ATTRIBUTE_DEFINITIONS_QUERY);
+  let definition = existing.metafieldDefinitions.nodes.find(
+    (entry) => entry.namespace === "chenetha" && entry.key === "custom_product_id",
+  );
+
+  if (definition && definition.type.name !== "single_line_text_field") {
+    throw new ShopifyInputError(
+      "Shopify metafield chenetha.custom_product_id must use single-line text. Update its Shopify definition before saving custom product IDs.",
+    );
+  }
+  if (definition?.access.storefront === "PUBLIC_READ") {
+    throw new ShopifyInputError(
+      "Shopify metafield chenetha.custom_product_id must remain private to the merchant. Change its storefront access before saving custom product IDs.",
+    );
+  }
+
+  if (!definition) {
+    const created = await shopifyAdminRequest<{
+      metafieldDefinitionCreate: {
+        createdDefinition: CustomProductIdDefinition | null;
+        userErrors: ShopifyUserErrors;
+      };
+    }>(ADMIN_METAFIELD_DEFINITION_CREATE, {
+      definition: {
+        namespace: "chenetha",
+        key: "custom_product_id",
+        name: "Custom product ID",
+        description: "Unique merchant-entered product identifier, separate from SKU.",
+        ownerType: "PRODUCT",
+        type: "single_line_text_field",
+        access: { storefront: "NONE" },
+        capabilities: { uniqueValues: { enabled: true } },
+      },
+    });
+    assertNoUserErrors(created.metafieldDefinitionCreate.userErrors);
+    definition = created.metafieldDefinitionCreate.createdDefinition ?? undefined;
+    if (!definition) {
+      throw new ShopifyAdminError("Shopify did not create the custom product ID metafield.");
+    }
+  } else if (!definition.capabilities?.uniqueValues?.enabled) {
+    const updated = await shopifyAdminRequest<{
+      metafieldDefinitionUpdate: {
+        updatedDefinition: CustomProductIdDefinition | null;
+        userErrors: ShopifyUserErrors;
+      };
+    }>(ADMIN_METAFIELD_DEFINITION_UPDATE, {
+      definition: {
+        id: definition.id,
+        capabilities: { uniqueValues: { enabled: true } },
+      },
+    });
+    assertNoUserErrors(updated.metafieldDefinitionUpdate.userErrors);
+    definition = updated.metafieldDefinitionUpdate.updatedDefinition ?? definition;
+  }
+
+  if (!definition.capabilities?.uniqueValues?.enabled) {
+    throw new ShopifyAdminError(
+      "Shopify did not enable unique values for the custom product ID metafield.",
+    );
+  }
+}
+
+function ensureCustomProductIdDefinition(): Promise<void> {
+  if (!customProductIdDefinitionReady) {
+    customProductIdDefinitionReady = createCustomProductIdDefinition().catch((error: unknown) => {
+      customProductIdDefinitionReady = undefined;
+      throw error;
+    });
+  }
+  return customProductIdDefinitionReady;
+}
+
+function assertUniqueCustomProductId(userErrors: ShopifyUserErrors): void {
+  if (userErrors.some(({ message }) => /unique|duplicate|already.*(?:taken|used|exist)/i.test(message))) {
+    throw new ShopifyInputError(
+      "That custom product ID is already in use. Enter a different ID.",
+    );
+  }
+  assertNoUserErrors(userErrors);
+}
+
+function normalizeCustomProductId(value: string): string {
+  const customProductId = value.trim();
+  if (!customProductId || customProductId.length > 255 || /[\r\n]/.test(customProductId)) {
+    throw new ShopifyInputError("Enter a single-line custom product ID with 1 to 255 characters.");
+  }
+  return customProductId;
+}
+
+async function saveCustomProductId(
+  productId: string,
+  value: string,
+  existing?: AdminProductMetafield | null,
+): Promise<void> {
+  const customProductId = normalizeCustomProductId(value);
+  if (existing?.value === customProductId) return;
+
+  await ensureCustomProductIdDefinition();
+  const result = await shopifyAdminRequest<{
+    metafieldsSet: { userErrors: ShopifyUserErrors };
+  }>(ADMIN_METAFIELDS_SET, {
+    metafields: [{
+      ownerId: productId,
+      namespace: "chenetha",
+      key: "custom_product_id",
+      type: "single_line_text_field",
+      value: customProductId,
+    }],
+  });
+  assertUniqueCustomProductId(result.metafieldsSet.userErrors);
 }
 
 async function saveProductDetails(
@@ -1973,6 +2109,7 @@ router.post("/shopify/admin/products", async (req, res): Promise<void> => {
   const input = parsed.data;
   try {
     validatePublicImageUrl(input.imageUrl);
+    const customProductId = normalizeCustomProductId(input.customProductId);
     const selectedCollectionIds = uniqueCollectionIds(input.collectionIds ?? []);
     const newCollectionTitle = input.newCollectionTitle?.trim() ?? "";
     const availableCollections =
@@ -1980,6 +2117,7 @@ router.post("/shopify/admin/products", async (req, res): Promise<void> => {
         ? await fetchShopifyCollections()
         : [];
     validateCollectionSelection(selectedCollectionIds, newCollectionTitle, availableCollections);
+    await ensureCustomProductIdDefinition();
     const createResult = await shopifyAdminRequest<{
       productCreate: {
         product: { id: string } | null;
@@ -1992,6 +2130,12 @@ router.post("/shopify/admin/products", async (req, res): Promise<void> => {
         ...(input.productType?.trim() ? { productType: input.productType.trim() } : {}),
         tags: input.tags.map((tag) => tag.trim()).filter(Boolean),
         status: "DRAFT",
+        metafields: [{
+          namespace: "chenetha",
+          key: "custom_product_id",
+          type: "single_line_text_field",
+          value: customProductId,
+        }],
       },
       media: input.imageUrl
         ? [
@@ -2003,7 +2147,7 @@ router.post("/shopify/admin/products", async (req, res): Promise<void> => {
           ]
         : [],
     });
-    assertNoUserErrors(createResult.productCreate.userErrors);
+    assertUniqueCustomProductId(createResult.productCreate.userErrors);
     const productId = createResult.productCreate.product?.id;
     if (!productId) {
       throw new ShopifyAdminError("Shopify did not return the new product.");
@@ -2117,6 +2261,13 @@ router.patch(
     try {
       validatePublicImageUrl(input.imageUrl);
       const existing = await fetchProduct(productId);
+      if (input.customProductId !== undefined) {
+        await saveCustomProductId(
+          productId,
+          input.customProductId,
+          existing.product.customProductIdMetafield,
+        );
+      }
       const selectedCollectionIds =
         input.collectionIds === undefined
           ? undefined
@@ -2138,6 +2289,13 @@ router.patch(
               availableCollections,
             )
           : undefined;
+      if (input.customProductId !== undefined) {
+        await saveCustomProductId(
+          productId,
+          input.customProductId,
+          existing.product.customProductIdMetafield,
+        );
+      }
       const productInput: Record<string, unknown> = { id: productId };
       if (input.title !== undefined) productInput.title = input.title.trim();
       if (input.description !== undefined) {

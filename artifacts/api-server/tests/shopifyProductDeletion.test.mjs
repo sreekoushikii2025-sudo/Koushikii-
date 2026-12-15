@@ -181,7 +181,7 @@ test("permanent deletion refreshes shopper catalog, product detail lookup, merch
   const base = `http://127.0.0.1:${server.address().port}/api`;
 
   const catalogBefore = await fetch(`${base}/shopify/products`);
-  assert.equal(catalogBefore.status, 200);
+  assert.equal(catalogBefore.status, 200, await catalogBefore.clone().text());
   assert.equal(catalogBefore.headers.get("cache-control"), "no-store");
   const uncategorizedCatalog = await catalogBefore.json();
   assert.deepEqual(uncategorizedCatalog.products.map(({ id }) => id), [productId]);

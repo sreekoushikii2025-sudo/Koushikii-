@@ -980,6 +980,8 @@ export interface ShopifyAdminProduct {
   productType: string;
   status: ShopifyAdminProductStatus;
   tags: string[];
+  /** Merchant-entered product identifier stored separately from the SKU. */
+  customProductId: string;
   fabric: string;
   regionalHandloom: string;
   blouseAvailability: ShopifyAdminProductBlouseAvailability;
@@ -1124,6 +1126,12 @@ export interface ShopifyAdminProductInput {
      * @maxLength 255
      */
   title: string;
+  /**
+     * Required merchant-entered identifier; separate from the Shopify ID and SKU.
+     * @minLength 1
+     * @maxLength 255
+     */
+  customProductId: string;
   /** @maxLength 10000 */
   description: string;
   /** @maxLength 100 */
@@ -1180,6 +1188,12 @@ export interface ShopifyAdminProductUpdate {
      * @maxLength 255
      */
   title?: string;
+  /**
+     * Optional replacement identifier; omit to keep the saved value unchanged.
+     * @minLength 1
+     * @maxLength 255
+     */
+  customProductId?: string;
   /** @maxLength 10000 */
   description?: string;
   /** @maxLength 100 */

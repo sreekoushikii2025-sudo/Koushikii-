@@ -14,6 +14,12 @@ export interface ShopifyAdminProductUpdate {
      * @maxLength 255
      */
   title?: string;
+  /**
+     * Optional replacement identifier; omit to keep the saved value unchanged.
+     * @minLength 1
+     * @maxLength 255
+     */
+  customProductId?: string;
   /** @maxLength 10000 */
   description?: string;
   /** @maxLength 100 */

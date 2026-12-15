@@ -70,7 +70,7 @@ after(async () => {
   }
 });
 
-async function openForm({ mobile = false, edit = false, setup } = {}) {
+async function openForm({ mobile = false, edit = false, legacy = false, setup } = {}) {
   const context = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     isMobile: mobile,
@@ -136,6 +136,7 @@ async function openForm({ mobile = false, edit = false, setup } = {}) {
         productType: "Home textile",
         status: "ACTIVE",
         tags: [],
+        customProductId: "",
         fabric: '["Cotton","Linen"]',
         regionalHandloom: "Narayanpet",
         craftTechnique: '["Bagru","Ikkat"]',
@@ -164,6 +165,7 @@ async function openForm({ mobile = false, edit = false, setup } = {}) {
             productType: "Saree",
             status: "ACTIVE",
             tags: ["silk"],
+            customProductId: legacy ? "" : "KOU-EXISTING-001",
             fabric: "Silk",
             regionalHandloom: "",
             blouseAvailability: "included",
@@ -201,6 +203,7 @@ async function openForm({ mobile = false, edit = false, setup } = {}) {
   });
   await page.goto(`${origin}/tests/browser/fixture.html${edit ? "?edit=1" : ""}`);
   await page.getByRole("dialog").waitFor();
+  if (!edit) await page.getByTestId("input-product-custom-id").fill("KOU-TEST-001");
   return { context, page, setupResult };
 }
 
@@ -916,12 +919,16 @@ test("merchant can publish without a collection and later assign a Shopify colle
 
   const edited = await openForm({ edit: true });
   const updateMutations = await mockCreateOrUpdate(edited.page, { method: "PATCH" });
+  const customId = edited.page.getByTestId("input-product-custom-id");
+  assert.equal(await customId.inputValue(), "KOU-EXISTING-001");
+  await customId.fill("KOU-UPDATED-001");
   await edited.page.getByLabel("Create or assign a collection").fill("New Craft Collection");
   await edited.page.getByTestId("button-save-product").click();
   await edited.page.getByTestId("fixture-closed").waitFor();
   assert.equal(updateMutations.length, 1);
   assert.deepEqual(updateMutations[0].body.collectionIds, []);
   assert.equal(updateMutations[0].body.newCollectionTitle, "New Craft Collection");
+  assert.equal(updateMutations[0].body.customProductId, "KOU-UPDATED-001");
   await edited.context.close();
 });
 
@@ -1351,4 +1358,37 @@ test("merchant can assign a Koushikii’s Edit subclass in the product form", as
   assert.equal(createMutations.length, 1);
   assert.equal(createMutations[0].body.koushikiiEdit, "Festive");
   await created.context.close();
+});
+
+test("new products require a custom ID and send the trimmed value", async () => {
+  const created = await openForm();
+  const mutations = await mockCreateOrUpdate(created.page);
+  const customId = created.page.getByTestId("input-product-custom-id");
+
+  await customId.fill("   ");
+  await created.page.getByTestId("button-save-product").click();
+  await created.page.getByTestId("text-product-form-error").getByText("Enter a custom product ID.").waitFor();
+  assert.equal(mutations.length, 0);
+
+  await customId.fill("  KOU-NEW-042  ");
+  await created.page.getByTestId("button-save-product").click();
+  await created.page.getByTestId("fixture-closed").waitFor();
+  assert.equal(mutations.length, 1);
+  assert.equal(mutations[0].body.customProductId, "KOU-NEW-042");
+  await created.context.close();
+});
+
+test("legacy products without a custom ID remain editable without a backfill", async () => {
+  const edited = await openForm({ edit: true, legacy: true });
+  const mutations = await mockCreateOrUpdate(edited.page, { method: "PATCH" });
+  const customId = edited.page.getByTestId("input-product-custom-id");
+
+  assert.equal(await customId.inputValue(), "");
+  assert.equal(await customId.isRequired(), false);
+  await edited.page.getByTestId("input-product-title").fill("Legacy product still editable");
+  await edited.page.getByTestId("button-save-product").click();
+  await edited.page.getByTestId("fixture-closed").waitFor();
+  assert.equal(mutations.length, 1);
+  assert.equal(Object.hasOwn(mutations[0].body, "customProductId"), false);
+  await edited.context.close();
 });

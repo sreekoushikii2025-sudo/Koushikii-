@@ -98,6 +98,7 @@ function OrdersFixture() {
 const product: ShopifyAdminProduct = {
   id: "gid://shopify/Product/browser-fixture",
   title: "Fixture silk saree",
+  customProductId: "KOU-EXISTING-001",
   handle: "fixture-silk-saree",
   description: "Existing details",
   productType: "Saree",

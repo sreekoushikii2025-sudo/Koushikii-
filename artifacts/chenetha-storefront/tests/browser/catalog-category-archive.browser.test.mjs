@@ -344,6 +344,7 @@ test("empty Koushikii’s Edit field explains setup, then supports subclass assi
     await product.goto(`${origin}/tests/browser/fixture.html`);
     await product.getByRole("dialog").waitFor();
     await product.getByTestId("input-product-title").fill("Festive silk saree");
+    await product.getByTestId("input-product-custom-id").fill("KOU-TEST-FESTIVE-01");
     await product.getByTestId("input-product-price").fill("4200");
     await product.getByTestId("input-product-inventory").fill("2");
     await product.getByTestId("input-product-weight").fill("0.75");
@@ -354,6 +355,7 @@ test("empty Koushikii’s Edit field explains setup, then supports subclass assi
     await product.getByTestId("button-save-product").click();
     await product.getByTestId("fixture-closed").waitFor();
     assert.equal(productWrites.length, 1);
+    assert.equal(productWrites[0].customProductId, "KOU-TEST-FESTIVE-01");
     assert.equal(productWrites[0].koushikiiEdit, "Festive");
     await product.close();
   } finally {

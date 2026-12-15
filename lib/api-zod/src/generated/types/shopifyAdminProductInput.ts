@@ -14,6 +14,12 @@ export interface ShopifyAdminProductInput {
      * @maxLength 255
      */
   title: string;
+  /**
+     * Required merchant-entered identifier; separate from the Shopify ID and SKU.
+     * @minLength 1
+     * @maxLength 255
+     */
+  customProductId: string;
   /** @maxLength 10000 */
   description: string;
   /** @maxLength 100 */

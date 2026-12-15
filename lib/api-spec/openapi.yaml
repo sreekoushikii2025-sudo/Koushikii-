@@ -3729,6 +3729,9 @@ components:
           type: array
           items:
             type: string
+        customProductId:
+          type: string
+          description: Merchant-entered product identifier stored separately from the SKU.
         fabric:
           type: string
         regionalHandloom:
@@ -3761,7 +3764,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ShopifyAdminProductOption"
-      required: [id, title, handle, description, productType, status, tags, fabric, regionalHandloom, blouseAvailability, craftTechnique, koushikiiEdit, region, colour, productDetails, collectionIds, imageUrl, variants, options]
+      required: [id, title, handle, description, productType, status, tags, customProductId, fabric, regionalHandloom, blouseAvailability, craftTechnique, koushikiiEdit, region, colour, productDetails, collectionIds, imageUrl, variants, options]
     ShopifyAdminCollection:
       type: object
       properties:
@@ -3894,6 +3897,11 @@ components:
           type: string
           minLength: 1
           maxLength: 255
+        customProductId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Required merchant-entered identifier; separate from the Shopify ID and SKU.
         description:
           type: string
           maxLength: 10000
@@ -3952,7 +3960,7 @@ components:
           format: uri
         publishToWebsite:
           type: boolean
-      required: [title, description, tags, price, inventoryQuantity, weightKg, publishToWebsite]
+      required: [title, customProductId, description, tags, price, inventoryQuantity, weightKg, publishToWebsite]
     ShopifyAdminProductUpdate:
       type: object
       properties:
@@ -3960,6 +3968,11 @@ components:
           type: string
           minLength: 1
           maxLength: 255
+        customProductId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Optional replacement identifier; omit to keep the saved value unchanged.
         description:
           type: string
           maxLength: 10000

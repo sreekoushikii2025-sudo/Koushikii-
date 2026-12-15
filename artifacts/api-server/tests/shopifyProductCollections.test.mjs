@@ -90,6 +90,7 @@ function adminProductResponse(product) {
   const { metafields, ...rest } = structuredClone(product);
   return {
     ...rest,
+    customProductIdMetafield: metafields.find(({ key }) => key === "custom_product_id") ?? null,
     fabricMetafield: metafields.find(({ key }) => key === "fabric") ?? null,
     regionalHandloomMetafield: metafields.find(({ key }) => key === "regional_handloom") ?? null,
     blouseAvailabilityMetafield: metafields.find(({ key }) => key === "blouse_availability") ?? null,
@@ -104,6 +105,7 @@ function adminProductResponse(product) {
 function assertAdminProductMetafieldQuery(query) {
   assert.doesNotMatch(query, /metafields\s*\(\s*identifiers\s*:/);
   for (const [alias, key] of [
+    ["customProductIdMetafield", "custom_product_id"],
     ["fabricMetafield", "fabric"],
     ["regionalHandloomMetafield", "regional_handloom"],
     ["blouseAvailabilityMetafield", "blouse_availability"],
@@ -120,6 +122,7 @@ function assertAdminProductMetafieldQuery(query) {
 test("admin product list and detail use supported nullable Admin API metafield selectors", async (t) => {
   const product = createFixtureProduct();
   product.metafields = [
+    { key: "custom_product_id", value: "KOU-READ-1001" },
     { key: "fabric", value: "Cotton" },
     { key: "craft_technique", value: "Handwoven" },
     { key: "region", value: "Telangana" },
@@ -160,6 +163,7 @@ test("admin product list and detail use supported nullable Admin API metafield s
     assert.equal(response.status, 200);
     const body = await response.json();
     const result = body.products?.[0] ?? body.product;
+    assert.equal(result.customProductId, "KOU-READ-1001");
     assert.equal(result.fabric, "Cotton");
     assert.equal(result.craftTechnique, "Handwoven");
     assert.equal(result.region, "Telangana");
@@ -171,7 +175,21 @@ test("admin product list and detail use supported nullable Admin API metafield s
 });
 
 test("publishes an unassigned non-saree product, then adds it to a newly created collection", async (t) => {
-  const state = { product: null, collections: [], productCreateCount: 0, published: new Set() };
+  const state = {
+    product: null,
+    collections: [],
+    productCreateCount: 0,
+    published: new Set(),
+    metafieldDefinitions: ["fabric", "regional_handloom", "craft_technique", "koushikii_edit", "region", "colour"]
+      .map((key) => ({
+        id: `gid://shopify/MetafieldDefinition/${key}`,
+        namespace: "chenetha",
+        key,
+        type: { name: "single_line_text_field" },
+        access: { storefront: "PUBLIC_READ" },
+        capabilities: { uniqueValues: { enabled: false } },
+      })),
+  };
   const module = { exports: {} };
   new Function("require", "module", "exports", "sdkProxy", "storefrontProxy", compiled.outputFiles[0].text)(
     createRequire(import.meta.url),
@@ -182,6 +200,17 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
       const { query, variables = {} } = JSON.parse(request.body);
 
       if (query.includes("mutation MerchantProductCreate")) {
+        const customProductId = variables.product.metafields?.find(({ key }) => key === "custom_product_id")?.value;
+        if (customProductId && state.product?.metafields.some(({ key, value }) => key === "custom_product_id" && value === customProductId)) {
+          return Response.json({
+            data: {
+              productCreate: {
+                product: null,
+                userErrors: [{ field: ["product", "metafields", "0", "value"], message: "Value has already been taken." }],
+              },
+            },
+          });
+        }
         state.productCreateCount += 1;
         state.product = createFixtureProduct();
         state.product.status = variables.product.status;
@@ -189,6 +218,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
         state.product.description = variables.product.descriptionHtml;
         state.product.productType = variables.product.productType;
         state.product.tags = variables.product.tags;
+        state.product.metafields = (variables.product.metafields ?? []).map(({ key, value }) => ({ key, value }));
         return Response.json({ data: { productCreate: { product: { id: productId }, userErrors: [] } } });
       }
       if (query.includes("query MerchantProduct(")) {
@@ -214,15 +244,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
       if (query.includes("query ChenethaProductAttributeDefinitions")) {
         return Response.json({
           data: {
-            metafieldDefinitions: {
-            nodes: ["fabric", "regional_handloom", "craft_technique", "koushikii_edit", "region", "colour"].map((key) => ({
-                id: `gid://shopify/MetafieldDefinition/${key}`,
-                namespace: "chenetha",
-                key,
-                type: { name: "single_line_text_field" },
-                access: { storefront: "PUBLIC_READ" },
-              })),
-            },
+            metafieldDefinitions: { nodes: state.metafieldDefinitions },
           },
         });
       }
@@ -237,7 +259,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
             type: "single_line_text_field",
             access: { storefront: "PUBLIC_READ" },
           });
-        } else {
+        } else if (variables.definition.key === "product_details") {
           assert.deepEqual(variables.definition, {
             namespace: "chenetha",
             key: "product_details",
@@ -247,17 +269,33 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
             type: "json",
             access: { storefront: "PUBLIC_READ" },
           });
+        } else {
+          assert.deepEqual(variables.definition, {
+            namespace: "chenetha",
+            key: "custom_product_id",
+            name: "Custom product ID",
+            description: "Unique merchant-entered product identifier, separate from SKU.",
+            ownerType: "PRODUCT",
+            type: "single_line_text_field",
+            access: { storefront: "NONE" },
+            capabilities: { uniqueValues: { enabled: true } },
+          });
         }
+        const newDefinition = {
+          id: `gid://shopify/MetafieldDefinition/${variables.definition.key}`,
+          namespace: "chenetha",
+          key: variables.definition.key,
+          type: { name: variables.definition.type },
+          access: { storefront: variables.definition.access.storefront },
+          capabilities: {
+            uniqueValues: { enabled: variables.definition.capabilities?.uniqueValues?.enabled ?? false },
+          },
+        };
+        state.metafieldDefinitions.push(newDefinition);
         return Response.json({
           data: {
             metafieldDefinitionCreate: {
-              createdDefinition: {
-                id: `gid://shopify/MetafieldDefinition/${variables.definition.key}`,
-                namespace: "chenetha",
-                key: variables.definition.key,
-                type: { name: variables.definition.type },
-                access: { storefront: "PUBLIC_READ" },
-              },
+              createdDefinition: newDefinition,
               userErrors: [],
             },
           },
@@ -406,27 +444,36 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
     additionalInformation: "Woven in Telangana.",
   };
 
+  const createPayload = {
+    title: "Hand-block cotton table runner",
+    description: "A table textile.",
+    productType: "Home textile",
+    tags: [],
+    price: 1800,
+    inventoryQuantity: 4,
+    weightKg: 0.875,
+    publishToWebsite: true,
+    collectionIds: [],
+    fabric: "Cotton",
+    craftTechnique: "Block printing",
+    koushikiiEdit: "Festive",
+    region: "Telangana",
+    colour: "Indigo",
+    blouseAvailability: "included",
+    productDetails,
+  };
+  const missingCustomId = await fetch(`${base}/shopify/admin/products`, {
+    method: "POST",
+    headers: adminHeaders,
+    body: JSON.stringify(createPayload),
+  });
+  assert.equal(missingCustomId.status, 400);
+  assert.equal(state.productCreateCount, 0, "a missing custom ID must not create a Shopify product");
+
   const created = await fetch(`${base}/shopify/admin/products`, {
     method: "POST",
     headers: adminHeaders,
-    body: JSON.stringify({
-      title: "Hand-block cotton table runner",
-      description: "A table textile.",
-      productType: "Home textile",
-      tags: [],
-      price: 1800,
-      inventoryQuantity: 4,
-      weightKg: 0.875,
-      publishToWebsite: true,
-      collectionIds: [],
-      fabric: "Cotton",
-      craftTechnique: "Block printing",
-      koushikiiEdit: "Festive",
-      region: "Telangana",
-      colour: "Indigo",
-      blouseAvailability: "included",
-      productDetails,
-    }),
+    body: JSON.stringify({ ...createPayload, customProductId: "  KOU-P-1001  " }),
   });
   assert.equal(created.status, 201, await created.clone().text());
   const createdData = await created.json();
@@ -436,6 +483,8 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   assert.equal(state.product.variants.nodes[0].inventoryItem.measurement.weight.value, 0.875);
   assert.equal(state.product.variants.nodes[0].inventoryItem.measurement.weight.unit, "KILOGRAMS");
   assert.equal(createdData.product.variants[0].weightKg, 0.875);
+  assert.equal(createdData.product.customProductId, "KOU-P-1001");
+  assert.equal(state.product.metafields.find(({ key }) => key === "custom_product_id")?.value, "KOU-P-1001");
   assert.equal(createdData.product.blouseAvailability, "included");
   assert.equal(state.product.metafields.find(({ key }) => key === "blouse_availability")?.value, "included");
   assert.equal(createdData.product.koushikiiEdit, "Festive");
@@ -446,12 +495,22 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
     productDetails,
   );
 
+  const duplicateId = await fetch(`${base}/shopify/admin/products`, {
+    method: "POST",
+    headers: adminHeaders,
+    body: JSON.stringify({ ...createPayload, customProductId: "KOU-P-1001" }),
+  });
+  assert.equal(duplicateId.status, 400);
+  assert.match((await duplicateId.json()).error, /already in use/i);
+  assert.equal(state.productCreateCount, 1, "duplicate IDs must not create another Shopify product");
+
   const allProducts = await fetch(`${base}/shopify/products`);
   assert.equal(allProducts.status, 200, await allProducts.clone().text());
   const unassigned = await allProducts.json();
   assert.deepEqual(unassigned.products.map(({ id }) => id), [productId]);
   assert.deepEqual(unassigned.products[0].collections, []);
   assert.equal(unassigned.products[0].variants[0].sku, null);
+  assert.equal(Object.hasOwn(unassigned.products[0], "customProductId"), false, "merchant IDs stay out of shopper product responses");
   assert.equal(unassigned.products[0].attributes.blouseAvailability, "included");
   assert.deepEqual(unassigned.products[0].productDetails, productDetails);
 
@@ -462,6 +521,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
       collectionIds: [],
       newCollectionTitle: "The Crafts Edit",
       publishToWebsite: true,
+      customProductId: "KOU-P-1002",
       blouseAvailability: "not_included",
       koushikiiEdit: '["Festive","Evening"]',
       productDetails: {
@@ -471,7 +531,10 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
     }),
   });
   assert.equal(updated.status, 200, await updated.clone().text());
-  assert.equal((await updated.json()).product.blouseAvailability, "not_included");
+  const updatedBody = await updated.json();
+  assert.equal(updatedBody.product.blouseAvailability, "not_included");
+  assert.equal(updatedBody.product.customProductId, "KOU-P-1002");
+  assert.equal(state.product.metafields.find(({ key }) => key === "custom_product_id")?.value, "KOU-P-1002");
   assert.equal(state.product.metafields.find(({ key }) => key === "koushikii_edit")?.value, '["Festive","Evening"]');
   assert.equal(state.product.metafields.find(({ key }) => key === "blouse_availability")?.value, "not_included");
   assert.equal(
