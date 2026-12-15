@@ -70,6 +70,7 @@ export const returnRequestItemsTable = pgTable("return_request_items", {
   title: text("title").notNull(),
   variantTitle: text("variant_title"),
   sku: text("sku"),
+  customProductId: text("custom_product_id"),
   quantity: integer("quantity").notNull(),
   unitPrice: numeric("unit_price", { precision: 16, scale: 4 }).notNull(),
   totalPrice: numeric("total_price", { precision: 16, scale: 4 }).notNull(),

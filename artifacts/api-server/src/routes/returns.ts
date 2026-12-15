@@ -88,6 +88,9 @@ type ShopifyLine = {
   originalUnitPriceSet?: { shopMoney?: { amount?: string; currencyCode?: string } } | null;
   discountedTotalSet?: { shopMoney?: { amount?: string; currencyCode?: string } } | null;
   image?: { url?: string | null } | null;
+  product?: {
+    customProductIdMetafield?: { value?: string | null } | null;
+  } | null;
   variant?: {
     inventoryItem?: {
       measurement?: {
@@ -151,6 +154,9 @@ const ORDER_FOR_RETURN_QUERY = `#graphql
             variantTitle
             sku
             quantity
+            product {
+              customProductIdMetafield: metafield(namespace: "chenetha", key: "custom_product_id") { value }
+            }
             originalUnitPriceSet { shopMoney { amount currencyCode } }
             discountedTotalSet { shopMoney { amount currencyCode } }
             image { url }
@@ -389,7 +395,10 @@ async function getAdminClaimView(requestId: string) {
     deliveryConfirmedAt: claim.deliveryConfirmedAt.toISOString(),
     evidenceDueAt: claim.evidenceDueAt.toISOString(),
     evidenceStatus: evidence.some((entry) => entry.status === "received") ? "received" : "awaiting",
-    items: items.map(claimItem),
+    items: items.map((item) => ({
+      ...claimItem(item),
+      customProductId: item.customProductId ?? null,
+    })),
     shipment: providerShipment ? {
       ...publicShipment(providerShipment)!,
       manifestUrl: isSafeHttpsUrl(providerShipment.manifestUrl) ? providerShipment.manifestUrl : null,
@@ -674,6 +683,7 @@ router.post("/shopify/orders/:orderRef/returns", async (req, res): Promise<void>
         title: cleanText(line.title, 500) || "Handloom piece",
         variantTitle: line.variantTitle && line.variantTitle !== "Default Title" ? cleanText(line.variantTitle, 300) : null,
         sku: cleanText(line.sku, 200) || null,
+        customProductId: cleanText(line.product?.customProductIdMetafield?.value, 255) || null,
         quantity: requested.quantity,
         unitPrice: unitPrice.toFixed(4),
         totalPrice: (unitPrice * requested.quantity).toFixed(4),

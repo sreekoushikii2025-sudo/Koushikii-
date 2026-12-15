@@ -2691,6 +2691,15 @@ components:
           type: [string, "null"]
           format: uri
       required: [shopifyLineItemId, title, variantTitle, sku, quantity, currencyCode, imageUrl]
+    MerchantReturnClaimItem:
+      allOf:
+        - $ref: "#/components/schemas/ReturnClaimItem"
+        - type: object
+          properties:
+            customProductId:
+              type: [string, "null"]
+              description: Merchant-only product identifier stored separately from the SKU.
+          required: [customProductId]
     ReturnTrackingEvent:
       type: object
       properties:
@@ -2868,13 +2877,66 @@ components:
               type: integer
               minimum: 1
           required: [customerEmail, itemCount]
+    MerchantReturnClaimSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestCode:
+          type: string
+        orderRef:
+          type: string
+        shopifyOrderName:
+          type: string
+        reason:
+          $ref: "#/components/schemas/ReturnReason"
+        details:
+          type: [string, "null"]
+        status:
+          $ref: "#/components/schemas/ReturnRequestStatus"
+        createdAt:
+          type: string
+          format: date-time
+        deliveryConfirmedAt:
+          type: string
+          format: date-time
+        evidenceDueAt:
+          type: string
+          format: date-time
+        evidenceStatus:
+          type: string
+          enum: [awaiting, received, not_applicable]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MerchantReturnClaimItem"
+        shipment:
+          anyOf:
+            - $ref: "#/components/schemas/ReturnShipmentStatus"
+            - type: "null"
+        refunds:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnCustomerRefund"
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnTimelineEvent"
+        customerEmail:
+          type: string
+          format: email
+        itemCount:
+          type: integer
+          minimum: 1
+      required: [id, requestCode, orderRef, shopifyOrderName, reason, details, status, createdAt, deliveryConfirmedAt, evidenceDueAt, evidenceStatus, items, shipment, refunds, timeline, customerEmail, itemCount]
     ShopifyAdminReturnsResponse:
       type: object
       properties:
         returns:
           type: array
           items:
-            $ref: "#/components/schemas/ReturnClaimSummary"
+            $ref: "#/components/schemas/MerchantReturnClaimSummary"
         nextCursor:
           type: [string, "null"]
           description: Pass as cursor to fetch older claims; null when no more claims remain.
@@ -2998,7 +3060,7 @@ components:
           required: [actorType, actorId]
     ShopifyAdminReturn:
       allOf:
-        - $ref: "#/components/schemas/ReturnClaimSummary"
+        - $ref: "#/components/schemas/MerchantReturnClaimSummary"
         - type: object
           properties:
             decisionReason:

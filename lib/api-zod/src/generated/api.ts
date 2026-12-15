@@ -687,7 +687,7 @@ export const GetShopifyAdminReturnsQueryParams = zod.object({
 })
 
 
-export const getShopifyAdminReturnsResponseReturnsItemOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const getShopifyAdminReturnsResponseReturnsItemItemsItemOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
 
 
 
@@ -710,9 +710,11 @@ export const GetShopifyAdminReturnsResponse = zod.object({
   "variantTitle": zod.string().nullable(),
   "sku": zod.string().nullable(),
   "quantity": zod.int().min(1),
-  "currencyCode": zod.string().regex(getShopifyAdminReturnsResponseReturnsItemOneItemsItemCurrencyCodeRegExp),
+  "currencyCode": zod.string().regex(getShopifyAdminReturnsResponseReturnsItemItemsItemOneCurrencyCodeRegExp),
   "imageUrl": zod.url().nullable()
-})),
+}).and(zod.object({
+  "customProductId": zod.string().nullable().describe('Merchant-only product identifier stored separately from the SKU.')
+}))),
   "shipment": zod.union([zod.object({
   "status": zod.string(),
   "trackingStatus": zod.string().nullable(),
@@ -739,11 +741,10 @@ export const GetShopifyAdminReturnsResponse = zod.object({
   "action": zod.string(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
-}))
-}).and(zod.object({
+})),
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-}))),
+})),
   "nextCursor": zod.string().nullable().describe('Pass as cursor to fetch older claims; null when no more claims remain.')
 })
 
@@ -756,7 +757,7 @@ export const GetShopifyAdminReturnParams = zod.object({
 })
 
 
-export const getShopifyAdminReturnResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const getShopifyAdminReturnResponseReturnOneItemsItemOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
 
 
 
@@ -779,9 +780,11 @@ export const GetShopifyAdminReturnResponse = zod.object({
   "variantTitle": zod.string().nullable(),
   "sku": zod.string().nullable(),
   "quantity": zod.int().min(1),
-  "currencyCode": zod.string().regex(getShopifyAdminReturnResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "currencyCode": zod.string().regex(getShopifyAdminReturnResponseReturnOneItemsItemOneCurrencyCodeRegExp),
   "imageUrl": zod.url().nullable()
-})),
+}).and(zod.object({
+  "customProductId": zod.string().nullable().describe('Merchant-only product identifier stored separately from the SKU.')
+}))),
   "shipment": zod.union([zod.object({
   "status": zod.string(),
   "trackingStatus": zod.string().nullable(),
@@ -808,11 +811,10 @@ export const GetShopifyAdminReturnResponse = zod.object({
   "action": zod.string(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
-}))
-}).and(zod.object({
+})),
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-})).and(zod.object({
+}).and(zod.object({
   "decisionReason": zod.string().nullable(),
   "decidedBy": zod.string().nullable(),
   "decidedAt": zod.coerce.date().nullable(),
@@ -894,7 +896,7 @@ export const UpdateShopifyAdminReturnEvidenceBody = zod.object({
 })
 
 
-export const updateShopifyAdminReturnEvidenceResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const updateShopifyAdminReturnEvidenceResponseReturnOneItemsItemOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
 
 
 
@@ -917,9 +919,11 @@ export const UpdateShopifyAdminReturnEvidenceResponse = zod.object({
   "variantTitle": zod.string().nullable(),
   "sku": zod.string().nullable(),
   "quantity": zod.int().min(1),
-  "currencyCode": zod.string().regex(updateShopifyAdminReturnEvidenceResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "currencyCode": zod.string().regex(updateShopifyAdminReturnEvidenceResponseReturnOneItemsItemOneCurrencyCodeRegExp),
   "imageUrl": zod.url().nullable()
-})),
+}).and(zod.object({
+  "customProductId": zod.string().nullable().describe('Merchant-only product identifier stored separately from the SKU.')
+}))),
   "shipment": zod.union([zod.object({
   "status": zod.string(),
   "trackingStatus": zod.string().nullable(),
@@ -946,11 +950,10 @@ export const UpdateShopifyAdminReturnEvidenceResponse = zod.object({
   "action": zod.string(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
-}))
-}).and(zod.object({
+})),
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-})).and(zod.object({
+}).and(zod.object({
   "decisionReason": zod.string().nullable(),
   "decidedBy": zod.string().nullable(),
   "decidedAt": zod.coerce.date().nullable(),
@@ -1032,7 +1035,7 @@ export const DecideShopifyAdminReturnBody = zod.object({
 })
 
 
-export const decideShopifyAdminReturnResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const decideShopifyAdminReturnResponseReturnOneItemsItemOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
 
 
 
@@ -1055,9 +1058,11 @@ export const DecideShopifyAdminReturnResponse = zod.object({
   "variantTitle": zod.string().nullable(),
   "sku": zod.string().nullable(),
   "quantity": zod.int().min(1),
-  "currencyCode": zod.string().regex(decideShopifyAdminReturnResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "currencyCode": zod.string().regex(decideShopifyAdminReturnResponseReturnOneItemsItemOneCurrencyCodeRegExp),
   "imageUrl": zod.url().nullable()
-})),
+}).and(zod.object({
+  "customProductId": zod.string().nullable().describe('Merchant-only product identifier stored separately from the SKU.')
+}))),
   "shipment": zod.union([zod.object({
   "status": zod.string(),
   "trackingStatus": zod.string().nullable(),
@@ -1084,11 +1089,10 @@ export const DecideShopifyAdminReturnResponse = zod.object({
   "action": zod.string(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
-}))
-}).and(zod.object({
+})),
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-})).and(zod.object({
+}).and(zod.object({
   "decisionReason": zod.string().nullable(),
   "decidedBy": zod.string().nullable(),
   "decidedAt": zod.coerce.date().nullable(),
@@ -1170,7 +1174,7 @@ export const UpdateShopifyAdminReturnChecklistBody = zod.object({
 })
 
 
-export const updateShopifyAdminReturnChecklistResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const updateShopifyAdminReturnChecklistResponseReturnOneItemsItemOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
 
 
 
@@ -1193,9 +1197,11 @@ export const UpdateShopifyAdminReturnChecklistResponse = zod.object({
   "variantTitle": zod.string().nullable(),
   "sku": zod.string().nullable(),
   "quantity": zod.int().min(1),
-  "currencyCode": zod.string().regex(updateShopifyAdminReturnChecklistResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "currencyCode": zod.string().regex(updateShopifyAdminReturnChecklistResponseReturnOneItemsItemOneCurrencyCodeRegExp),
   "imageUrl": zod.url().nullable()
-})),
+}).and(zod.object({
+  "customProductId": zod.string().nullable().describe('Merchant-only product identifier stored separately from the SKU.')
+}))),
   "shipment": zod.union([zod.object({
   "status": zod.string(),
   "trackingStatus": zod.string().nullable(),
@@ -1222,11 +1228,10 @@ export const UpdateShopifyAdminReturnChecklistResponse = zod.object({
   "action": zod.string(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
-}))
-}).and(zod.object({
+})),
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-})).and(zod.object({
+}).and(zod.object({
   "decisionReason": zod.string().nullable(),
   "decidedBy": zod.string().nullable(),
   "decidedAt": zod.coerce.date().nullable(),
@@ -1305,7 +1310,7 @@ export const CreateShopifyAdminReturnShipmentBody = zod.object({
 })
 
 
-export const createShopifyAdminReturnShipmentResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const createShopifyAdminReturnShipmentResponseReturnOneItemsItemOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
 
 
 
@@ -1328,9 +1333,11 @@ export const CreateShopifyAdminReturnShipmentResponse = zod.object({
   "variantTitle": zod.string().nullable(),
   "sku": zod.string().nullable(),
   "quantity": zod.int().min(1),
-  "currencyCode": zod.string().regex(createShopifyAdminReturnShipmentResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "currencyCode": zod.string().regex(createShopifyAdminReturnShipmentResponseReturnOneItemsItemOneCurrencyCodeRegExp),
   "imageUrl": zod.url().nullable()
-})),
+}).and(zod.object({
+  "customProductId": zod.string().nullable().describe('Merchant-only product identifier stored separately from the SKU.')
+}))),
   "shipment": zod.union([zod.object({
   "status": zod.string(),
   "trackingStatus": zod.string().nullable(),
@@ -1357,11 +1364,10 @@ export const CreateShopifyAdminReturnShipmentResponse = zod.object({
   "action": zod.string(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
-}))
-}).and(zod.object({
+})),
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-})).and(zod.object({
+}).and(zod.object({
   "decisionReason": zod.string().nullable(),
   "decidedBy": zod.string().nullable(),
   "decidedAt": zod.coerce.date().nullable(),
@@ -1446,7 +1452,7 @@ export const CreateShopifyAdminReturnRefundBody = zod.object({
 })
 
 
-export const createShopifyAdminReturnRefundResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const createShopifyAdminReturnRefundResponseReturnOneItemsItemOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
 
 
 
@@ -1469,9 +1475,11 @@ export const CreateShopifyAdminReturnRefundResponse = zod.object({
   "variantTitle": zod.string().nullable(),
   "sku": zod.string().nullable(),
   "quantity": zod.int().min(1),
-  "currencyCode": zod.string().regex(createShopifyAdminReturnRefundResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "currencyCode": zod.string().regex(createShopifyAdminReturnRefundResponseReturnOneItemsItemOneCurrencyCodeRegExp),
   "imageUrl": zod.url().nullable()
-})),
+}).and(zod.object({
+  "customProductId": zod.string().nullable().describe('Merchant-only product identifier stored separately from the SKU.')
+}))),
   "shipment": zod.union([zod.object({
   "status": zod.string(),
   "trackingStatus": zod.string().nullable(),
@@ -1498,11 +1506,10 @@ export const CreateShopifyAdminReturnRefundResponse = zod.object({
   "action": zod.string(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
-}))
-}).and(zod.object({
+})),
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-})).and(zod.object({
+}).and(zod.object({
   "decisionReason": zod.string().nullable(),
   "decidedBy": zod.string().nullable(),
   "decidedAt": zod.coerce.date().nullable(),
@@ -1576,7 +1583,7 @@ export const RefreshShopifyAdminReturnRefundParams = zod.object({
 })
 
 
-export const refreshShopifyAdminReturnRefundResponseReturnOneOneItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const refreshShopifyAdminReturnRefundResponseReturnOneItemsItemOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
 
 
 
@@ -1599,9 +1606,11 @@ export const RefreshShopifyAdminReturnRefundResponse = zod.object({
   "variantTitle": zod.string().nullable(),
   "sku": zod.string().nullable(),
   "quantity": zod.int().min(1),
-  "currencyCode": zod.string().regex(refreshShopifyAdminReturnRefundResponseReturnOneOneItemsItemCurrencyCodeRegExp),
+  "currencyCode": zod.string().regex(refreshShopifyAdminReturnRefundResponseReturnOneItemsItemOneCurrencyCodeRegExp),
   "imageUrl": zod.url().nullable()
-})),
+}).and(zod.object({
+  "customProductId": zod.string().nullable().describe('Merchant-only product identifier stored separately from the SKU.')
+}))),
   "shipment": zod.union([zod.object({
   "status": zod.string(),
   "trackingStatus": zod.string().nullable(),
@@ -1628,11 +1637,10 @@ export const RefreshShopifyAdminReturnRefundResponse = zod.object({
   "action": zod.string(),
   "message": zod.string(),
   "createdAt": zod.coerce.date()
-}))
-}).and(zod.object({
+})),
   "customerEmail": zod.email(),
   "itemCount": zod.int().min(1)
-})).and(zod.object({
+}).and(zod.object({
   "decisionReason": zod.string().nullable(),
   "decidedBy": zod.string().nullable(),
   "decidedAt": zod.coerce.date().nullable(),

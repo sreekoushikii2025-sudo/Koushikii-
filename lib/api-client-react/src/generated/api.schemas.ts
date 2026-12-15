@@ -166,6 +166,14 @@ export interface ReturnClaimItem {
   imageUrl: string | null;
 }
 
+export type MerchantReturnClaimItem = ReturnClaimItem & ({
+  /**
+     * Merchant-only product identifier stored separately from the SKU.
+     * @nullable
+     */
+  customProductId: string | null;
+});
+
 export interface ReturnTrackingEvent {
   /** @nullable */
   occurredAt: string | null;
@@ -280,8 +288,39 @@ export type ReturnClaimSummary = ReturnClaim & {
   itemCount: number;
 };
 
+export type MerchantReturnClaimSummaryEvidenceStatus = typeof MerchantReturnClaimSummaryEvidenceStatus[keyof typeof MerchantReturnClaimSummaryEvidenceStatus];
+
+
+export const MerchantReturnClaimSummaryEvidenceStatus = {
+  awaiting: 'awaiting',
+  received: 'received',
+  not_applicable: 'not_applicable',
+} as const;
+
+export interface MerchantReturnClaimSummary {
+  id: string;
+  requestCode: string;
+  orderRef: string;
+  shopifyOrderName: string;
+  reason: ReturnReason;
+  /** @nullable */
+  details: string | null;
+  status: ReturnRequestStatus;
+  createdAt: string;
+  deliveryConfirmedAt: string;
+  evidenceDueAt: string;
+  evidenceStatus: MerchantReturnClaimSummaryEvidenceStatus;
+  items: MerchantReturnClaimItem[];
+  shipment: ReturnShipmentStatus | null;
+  refunds: ReturnCustomerRefund[];
+  timeline: ReturnTimelineEvent[];
+  customerEmail: string;
+  /** @minimum 1 */
+  itemCount: number;
+}
+
 export interface ShopifyAdminReturnsResponse {
-  returns: ReturnClaimSummary[];
+  returns: MerchantReturnClaimSummary[];
   /**
      * Pass as cursor to fetch older claims; null when no more claims remain.
      * @nullable
@@ -392,7 +431,7 @@ export type ReturnAdminTimelineEvent = ReturnTimelineEvent & ({
   actorId: string | null;
 });
 
-export type ShopifyAdminReturn = ReturnClaimSummary & ({
+export type ShopifyAdminReturn = MerchantReturnClaimSummary & ({
   /** @nullable */
   decisionReason: string | null;
   /** @nullable */

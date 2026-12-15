@@ -90,6 +90,7 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
       totalPriceSet: { shopMoney: { amount: "1000.00", currencyCode: "INR" } },
       lineItems: { nodes: [{
         id: `gid://shopify/LineItem/${seed}`, title: "TEST ONLY handloom", quantity: 2, sku: `TEST-${seed}`,
+        product: { customProductIdMetafield: { value: `CUSTOM-${seed}` } },
         originalUnitPriceSet: { shopMoney: { amount: "500.00", currencyCode: "INR" } },
         discountedTotalSet: { shopMoney: { amount: "1000.00", currencyCode: "INR" } },
         variant: { inventoryItem: { measurement: { weight: { value: 0.6, unit: "KILOGRAMS" } } } },
@@ -219,6 +220,11 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
     const id = created.body.return.id;
     assert.equal(created.body.return.evidenceStatus, "awaiting");
     assert.ok(created.body.return.requestCode.startsWith("RET-"));
+    const adminClaim = await call("GET", `/shopify/admin/returns/${id}`);
+    assert.equal(adminClaim.body.return.items[0].customProductId, `CUSTOM-${seed}`);
+    assert.equal(created.body.return.items[0].customProductId, undefined, "shopper submit response must not expose merchant custom IDs");
+    const listedClaim = await call("GET", `/shopify/admin/returns?search=${encodeURIComponent(state.order.name)}`);
+    assert.equal(listedClaim.body.returns[0].items[0].customProductId, `CUSTOM-${seed}`);
     assert.equal((await call("POST", `/shopify/orders/${orderRef}/returns`, submit, "shopper")).body.return.id, id);
     assert.equal((await call("POST", `/shopify/orders/${orderRef}/returns`, { ...submit, requestKey: randomUUID() }, "shopper")).status, 409);
     assert.equal((await call("GET", "/shopper/returns", null, "other")).body.returns.length, 0);
@@ -272,12 +278,17 @@ test("damage claims persist with ownership, approval, shipment and refund safegu
     const privateView = await call("GET", `/shopify/orders/${orderRef}/returns`, null, "shopper");
     assert.equal(privateView.body.returns[0].timeline.some((e) => e.action === "internal_note"), false);
     assert.equal(privateView.body.returns[0].adminRefunds, undefined);
+    assert.equal(privateView.body.returns[0].items[0].customProductId, undefined, "shopper return APIs must not expose merchant custom IDs");
     assert.equal(privateView.body.returns[0].status, "closed");
+    state.order.lineItems.nodes[0].product.customProductIdMetafield = null;
     const second = await call("POST", `/shopify/orders/${orderRef}/returns`, {
       ...submit, requestKey: randomUUID(),
     }, "shopper");
     assert.equal(second.status, 201, "one remaining unrefunded unit can be claimed after the first claim settles");
     const secondId = second.body.return.id;
+    const legacyAdminClaim = await call("GET", `/shopify/admin/returns/${secondId}`);
+    assert.equal(legacyAdminClaim.status, 200, "claims without a product custom ID still load");
+    assert.equal(legacyAdminClaim.body.return.items[0].customProductId, null);
     await call("PATCH", `/shopify/admin/returns/${secondId}/evidence`, { receivedVia: "whatsapp" });
     await call("PATCH", `/shopify/admin/returns/${secondId}/decision`, { decision: "approve" });
     state.failShipment = true;

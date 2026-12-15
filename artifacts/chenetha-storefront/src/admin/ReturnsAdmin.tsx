@@ -204,7 +204,7 @@ function ReturnDetail({ returnId }: { returnId: string }) {
         <p className="rx-muted">{r.customerEmail} · filed {when(r.createdAt)} · delivered {when(r.deliveryConfirmedAt)}</p></div>
       <span className={`rx-pill tone-${s.tone}`} data-testid="status-return">{s.label}</span>
     </header>
-    <ul className="rx-items">{r.items.map((i) => <li key={i.shopifyLineItemId}><b>{i.title}</b>{i.variantTitle && i.variantTitle !== "Default Title" ? ` · ${i.variantTitle}` : ""}{i.sku ? ` · ${i.sku}` : ""} <em>x{i.quantity}</em></li>)}</ul>
+    <ul className="rx-items">{r.items.map((i) => <li key={i.shopifyLineItemId}><b>{i.title}</b>{i.variantTitle && i.variantTitle !== "Default Title" ? ` · ${i.variantTitle}` : ""}{i.sku ? ` · ${i.sku}` : ""} <em>x{i.quantity}</em>{i.customProductId && <small data-testid={`text-claim-custom-id-${i.shopifyLineItemId}`}>Custom ID: {i.customProductId}</small>}</li>)}</ul>
     {r.details && <blockquote className="rx-quote">{r.details}</blockquote>}
     <div className="rx-grid">
       <EvidenceCard r={r} invalidate={invalidate} />

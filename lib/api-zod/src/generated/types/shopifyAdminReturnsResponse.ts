@@ -5,10 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { ReturnClaimSummary } from './returnClaimSummary';
+import type { MerchantReturnClaimSummary } from './merchantReturnClaimSummary';
 
 export interface ShopifyAdminReturnsResponse {
-  returns: ReturnClaimSummary[];
+  returns: MerchantReturnClaimSummary[];
   /**
      * Pass as cursor to fetch older claims; null when no more claims remain.
      * @nullable

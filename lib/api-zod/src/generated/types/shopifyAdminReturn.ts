@@ -6,15 +6,15 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdminReturnShipmentDetails } from './adminReturnShipmentDetails';
+import type { MerchantReturnClaimSummary } from './merchantReturnClaimSummary';
 import type { ReturnAdminTimelineEvent } from './returnAdminTimelineEvent';
 import type { ReturnChecklistRecord } from './returnChecklistRecord';
-import type { ReturnClaimSummary } from './returnClaimSummary';
 import type { ReturnEvidenceRecord } from './returnEvidenceRecord';
 import type { ReturnInspectionRecord } from './returnInspectionRecord';
 import type { ReturnOriginalPayment } from './returnOriginalPayment';
 import type { ReturnRefundRecord } from './returnRefundRecord';
 
-export type ShopifyAdminReturn = ReturnClaimSummary & ({
+export type ShopifyAdminReturn = MerchantReturnClaimSummary & ({
   /** @nullable */
   decisionReason: string | null;
   /** @nullable */
