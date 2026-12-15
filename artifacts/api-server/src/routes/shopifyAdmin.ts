@@ -1083,6 +1083,11 @@ async function createCustomProductIdDefinition(): Promise<void> {
     definition = updated.metafieldDefinitionUpdate.updatedDefinition ?? definition;
   }
 
+  if (definition.access.storefront === "PUBLIC_READ") {
+    throw new ShopifyInputError(
+      "Shopify metafield chenetha.custom_product_id must remain private to the merchant. Change its storefront access before saving custom product IDs.",
+    );
+  }
   if (!definition.capabilities?.uniqueValues?.enabled) {
     throw new ShopifyAdminError(
       "Shopify did not enable unique values for the custom product ID metafield.",
@@ -2261,13 +2266,6 @@ router.patch(
     try {
       validatePublicImageUrl(input.imageUrl);
       const existing = await fetchProduct(productId);
-      if (input.customProductId !== undefined) {
-        await saveCustomProductId(
-          productId,
-          input.customProductId,
-          existing.product.customProductIdMetafield,
-        );
-      }
       const selectedCollectionIds =
         input.collectionIds === undefined
           ? undefined

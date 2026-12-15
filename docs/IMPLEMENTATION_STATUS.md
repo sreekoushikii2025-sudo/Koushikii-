@@ -1,6 +1,6 @@
 # Implementation status
 
-**Snapshot date:** 2026-12-13
+**Snapshot date:** 2026-12-15
 **Scope:** Repository state plus the currently available conversation and
 project memory. This file does not claim that every provider flow was exercised
 in production.
@@ -81,6 +81,14 @@ in production.
   deployed to Railway. The development Neon branch now contains the root plus
   three example subclasses (Festive Edit, Everyday Edit, and Classic Drapes);
   no Shopify product assignments or production data were changed.
+- **Merchant-entered product identifiers:** new products now require a trimmed
+  1–255 character custom ID, stored separately from Shopify’s native product ID
+  and SKU in a private, unique `chenetha.custom_product_id` metafield. Editing
+  products can change the ID; legacy products without one remain editable
+  without a backfill. Shopify Admin API 2026-04 supports the unique-value
+  capability used for enforcement. API, focused browser, typecheck, and Railway
+  build checks passed. No Shopify products were created or modified, and this
+  change has not been deployed.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.

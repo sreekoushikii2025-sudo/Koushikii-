@@ -1364,6 +1364,10 @@ test("new products require a custom ID and send the trimmed value", async () => 
   const created = await openForm();
   const mutations = await mockCreateOrUpdate(created.page);
   const customId = created.page.getByTestId("input-product-custom-id");
+  await created.page.getByTestId("input-product-title").fill("Custom ID test saree");
+  await created.page.getByTestId("input-product-price").fill("2400");
+  await created.page.getByTestId("input-product-inventory").fill("1");
+  await created.page.getByTestId("input-product-weight").fill("0.65");
 
   await customId.fill("   ");
   await created.page.getByTestId("button-save-product").click();
@@ -1384,11 +1388,25 @@ test("legacy products without a custom ID remain editable without a backfill", a
   const customId = edited.page.getByTestId("input-product-custom-id");
 
   assert.equal(await customId.inputValue(), "");
-  assert.equal(await customId.isRequired(), false);
+  assert.equal(await customId.evaluate((element) => element.required), false);
   await edited.page.getByTestId("input-product-title").fill("Legacy product still editable");
   await edited.page.getByTestId("button-save-product").click();
   await edited.page.getByTestId("fixture-closed").waitFor();
   assert.equal(mutations.length, 1);
   assert.equal(Object.hasOwn(mutations[0].body, "customProductId"), false);
+  await edited.context.close();
+});
+
+test("editing a product shows and updates its saved custom ID", async () => {
+  const edited = await openForm({ edit: true });
+  const mutations = await mockCreateOrUpdate(edited.page, { method: "PATCH" });
+  const customId = edited.page.getByTestId("input-product-custom-id");
+
+  assert.equal(await customId.inputValue(), "KOU-EXISTING-001");
+  await customId.fill("KOU-EDIT-042");
+  await edited.page.getByTestId("button-save-product").click();
+  await edited.page.getByTestId("fixture-closed").waitFor();
+  assert.equal(mutations.length, 1);
+  assert.equal(mutations[0].body.customProductId, "KOU-EDIT-042");
   await edited.context.close();
 });

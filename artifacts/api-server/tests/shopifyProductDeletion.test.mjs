@@ -156,6 +156,18 @@ test("permanent deletion refreshes shopper catalog, product detail lookup, merch
           },
         });
       }
+      if (query.includes("query ShopifyVariantInventory")) {
+        return Response.json({
+          data: {
+            nodes: variables.ids.map((id) => ({
+              id,
+              inventoryQuantity: 4,
+              inventoryPolicy: "DENY",
+              inventoryItem: { tracked: true },
+            })),
+          },
+        });
+      }
       throw new Error(`Unexpected Shopify Admin query: ${query}`);
     },
     async (query) => {

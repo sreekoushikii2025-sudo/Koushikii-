@@ -302,6 +302,16 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
         });
       }
       if (query.includes("mutation ChenethaProductMetafieldsSet")) {
+        if (variables.metafields.some(({ key, value }) => key === "custom_product_id" && value === "KOU-P-REJECT")) {
+          return Response.json({
+            data: {
+              metafieldsSet: {
+                metafields: [],
+                userErrors: [{ field: ["metafields", "0", "value"], message: "Shopify rejected this custom product ID." }],
+              },
+            },
+          });
+        }
         for (const { key, value } of variables.metafields) {
           const current = state.product.metafields.find((entry) => entry.key === key);
           if (current) current.value = value;
@@ -535,6 +545,8 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   assert.equal(updatedBody.product.blouseAvailability, "not_included");
   assert.equal(updatedBody.product.customProductId, "KOU-P-1002");
   assert.equal(state.product.metafields.find(({ key }) => key === "custom_product_id")?.value, "KOU-P-1002");
+  assert.equal(state.product.id, productId);
+  assert.equal(state.product.variants.nodes[0].id, variantId);
   assert.equal(state.product.metafields.find(({ key }) => key === "koushikii_edit")?.value, '["Festive","Evening"]');
   assert.equal(state.product.metafields.find(({ key }) => key === "blouse_availability")?.value, "not_included");
   assert.equal(
@@ -545,6 +557,17 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   assert.equal(state.collections.length, 1);
   assert.equal(state.collections[0].title, "The Crafts Edit");
   assert.deepEqual(state.product.collections.nodes.map(({ id }) => id), [collectionId]);
+
+  const rejectedIdSave = await fetch(`${base}/shopify/admin/products/${encodeURIComponent(productId)}`, {
+    method: "PATCH",
+    headers: adminHeaders,
+    body: JSON.stringify({ customProductId: "KOU-P-REJECT" }),
+  });
+  assert.equal(rejectedIdSave.status, 400);
+  assert.match((await rejectedIdSave.json()).error, /Shopify rejected this custom product ID/);
+  assert.equal(state.product.metafields.find(({ key }) => key === "custom_product_id")?.value, "KOU-P-1002");
+  assert.equal(state.product.id, productId);
+  assert.equal(state.product.variants.nodes[0].id, variantId);
 
   const clearedDetails = await fetch(`${base}/shopify/admin/products/${encodeURIComponent(productId)}`, {
     method: "PATCH",
