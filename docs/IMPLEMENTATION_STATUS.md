@@ -86,9 +86,15 @@ in production.
   and SKU in a private, unique `chenetha.custom_product_id` metafield. Editing
   products can change the ID; legacy products without one remain editable
   without a backfill. Shopify Admin API 2026-04 supports the unique-value
-  capability used for enforcement. API, focused browser, typecheck, and Railway
-  build checks passed. No Shopify products were created or modified, and this
-  change has not been deployed.
+  capability used for enforcement. API product tests, focused browser tests,
+  workspace typecheck, and the Railway build passed. The production Neon
+  migration added the return-claims tables and nullable custom-ID snapshot
+  column; Railway deployed commit
+  `ec8d47443f06d170d20d92df68fbcd6964e0171f` on 2026-12-15. The homepage,
+  `/api/readyz`, and `/api/categories` returned HTTP 200, and Railway reported
+  the service online. No Shopify products or orders were created or modified.
+  The preview `test:returns` run had one claim-creation failure (HTTP 502);
+  it was not rerun after the production migration.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.
