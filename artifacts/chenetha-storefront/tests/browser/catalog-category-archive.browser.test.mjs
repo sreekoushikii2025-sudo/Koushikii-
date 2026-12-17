@@ -664,6 +664,57 @@ test("merchant can upload and save a category thumbnail", async () => {
   }
 });
 
+test("merchant can remove and save an existing category thumbnail", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const assetUrl = "/api/site-content/media/00000000-0000-4000-8000-000000000503";
+  const categories = [{ ...category("cotton-root", "Cotton"), imageUrl: assetUrl }];
+  let savedCategory;
+  await context.route("**/api/shopify/admin/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories }),
+  }));
+  await context.route("**/api/shopify/admin/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ currencyCode: "INR", products: [] }),
+  }));
+  await context.route("**/api/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories }),
+  }));
+  await context.route("**/api/shopify/admin/categories/cotton-root", async (route) => {
+    assert.equal(route.request().method(), "PATCH");
+    savedCategory = route.request().postDataJSON();
+    categories[0] = { ...categories[0], ...savedCategory };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ category: categories[0] }),
+    });
+  });
+
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}/tests/browser/fixture.html?screen=category-admin`);
+    await page.getByRole("heading", { name: "Category management" }).waitFor();
+    await page.getByTestId("category-node-cotton-root").getByRole("button", { name: "Edit" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByTestId("img-category-thumbnail-preview").waitFor();
+    await dialog.getByTestId("button-remove-category-thumbnail").click();
+    assert.equal(await dialog.getByTestId("img-category-thumbnail-preview").count(), 0);
+    assert.equal(await dialog.getByTestId("text-no-category-thumbnail").count(), 1);
+    assert.equal(await dialog.getByLabel("Image / thumbnail URL").inputValue(), "");
+    await dialog.getByRole("button", { name: "Save category" }).click();
+    await page.getByText("Category changes saved.", { exact: false }).waitFor();
+    assert.equal(savedCategory?.imageUrl, null);
+  } finally {
+    await page.close();
+    await context.close();
+  }
+});
+
 test("merchant can create a category with an uploaded site-media thumbnail path", async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const categories = [category("cotton-root", "Cotton")];

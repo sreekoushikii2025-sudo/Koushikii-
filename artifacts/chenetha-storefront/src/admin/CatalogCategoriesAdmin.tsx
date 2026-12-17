@@ -157,6 +157,11 @@ function CategoryEditor({
       setUploadingThumbnail(false);
     }
   };
+  const removeThumbnail = () => {
+    set("imageUrl", null);
+    setThumbnailPreview(null);
+    if (thumbnailInput.current) thumbnailInput.current.value = "";
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -214,10 +219,12 @@ function CategoryEditor({
         <label>Description<textarea maxLength={1000} rows={3} value={draft.description ?? ""} onChange={(event) => set("description", event.target.value || null)} placeholder="A short description for shoppers."/></label>
         <div className="category-thumbnail-field">
           <label htmlFor="category-thumbnail-url">Image / thumbnail URL<input id="category-thumbnail-url" type="text" value={draft.imageUrl ?? ""} onChange={(event) => { set("imageUrl", event.target.value || null); setThumbnailPreview(event.target.value || null); }} placeholder="https://… or upload below"/></label>
-          {thumbnailPreview ? <img src={thumbnailPreview} alt="Category thumbnail preview"/> : <span className="category-thumbnail-empty"><ImagePlus size={20}/>No thumbnail selected</span>}
+          {thumbnailPreview ? <img src={thumbnailPreview} alt="Category thumbnail preview" data-testid="img-category-thumbnail-preview"/> : <span className="category-thumbnail-empty" data-testid="text-no-category-thumbnail"><ImagePlus size={20}/>No thumbnail selected</span>}
           <div><input ref={thumbnailInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void uploadThumbnail(file); }}/>
             <button type="button" className="button button-quiet" onClick={() => thumbnailInput.current?.click()} disabled={busy}><Upload size={15}/>{uploadingThumbnail ? "Uploading…" : "Upload thumbnail"}</button>
+            {thumbnailPreview && <button type="button" className="button button-quiet category-thumbnail-remove" onClick={removeThumbnail} disabled={busy} data-testid="button-remove-category-thumbnail"><Trash2 size={14}/>Remove thumbnail</button>}
             <small>Optional · JPEG, PNG or WebP up to 10 MB. Secure image URLs are also accepted.</small>
+            {thumbnailPreview && <small>The thumbnail is removed from this category; the stored file is kept.</small>}
           </div>
         </div>
         <label>Display order<input type="number" min="0" max="10000" value={draft.displayOrder} onChange={(event) => set("displayOrder", Number(event.target.value))}/></label>

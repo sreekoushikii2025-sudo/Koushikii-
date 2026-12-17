@@ -41,6 +41,8 @@
 .merchant-app .category-thumbnail-field>img,.merchant-app .category-thumbnail-empty { display:grid; width:110px; height:82px; place-items:center; border:1px solid #e3d6cc; background:#faf4ec; color:#8a7973; object-fit:cover; font-size:10px; }
 .merchant-app .category-thumbnail-field>div { display:grid; justify-items:start; gap:5px; }
 .merchant-app .category-thumbnail-field .button { min-height:36px; }
+.merchant-app .category-thumbnail-field .category-thumbnail-remove { width:100%; min-width:0; padding:0 6px; gap:4px; font-size:10px; white-space:normal; }
+.merchant-app .category-thumbnail-field .category-thumbnail-remove svg { flex:0 0 auto; }
 .merchant-app .category-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .merchant-app .category-form-toggles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .merchant-app .category-form-toggles .check-line { display:flex; align-items:flex-start; gap:9px; padding:12px; border:1px solid #eadfd6; border-radius:6px; background:#faf4ec; }
