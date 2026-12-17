@@ -411,7 +411,6 @@ export function Collections() {
                   : <div className="empty"><span className="eyebrow">No matching products</span><h2 style={{ marginTop: 15 }}>No published products match these filters.</h2><p>{applied.query ? "Only products published to the website appear here. Check the product’s Publish to website setting or try another search." : "Change or clear the filters to see other products."}</p><button className="btn" onClick={clearAll}>Clear All</button></div>
             : <div className="empty"><span className="eyebrow">Our collection</span><h2 style={{ marginTop: 15 }}>No published products are available yet.</h2><p>Published products will appear here when available.</p></div>}
       {catalog.isError && catalog.data && <p role="status" className="shopify-catalog-status">Showing the last successfully loaded product list; the latest refresh failed.</p>}
-      <p className="muted" style={{ fontSize: 11, marginTop: 25 }}>Product names, photos, prices and collection membership are kept current for this store. Fabric, regional tradition, technique and origin details are managed separately.</p>
     </main>
   </Shell>;
 }
