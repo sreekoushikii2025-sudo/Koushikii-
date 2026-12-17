@@ -1718,7 +1718,10 @@ export interface CatalogCategory {
   parentId: string | null;
   /** @nullable */
   description: string | null;
-  /** @nullable */
+  /**
+     * HTTPS image URL or app-managed site-media path returned by upload.
+     * @nullable
+     */
   imageUrl: string | null;
   displayOrder: number;
   visible: boolean;
@@ -1769,7 +1772,10 @@ export interface CatalogCategoryInput {
      * @nullable
      */
   description: string | null;
-  /** @nullable */
+  /**
+     * HTTPS image URL or app-managed site-media path returned by upload.
+     * @nullable
+     */
   imageUrl: string | null;
   /**
      * @minimum 0
@@ -1815,7 +1821,10 @@ export interface CatalogCategoryUpdate {
      * @nullable
      */
   description?: string | null;
-  /** @nullable */
+  /**
+     * HTTPS image URL or app-managed site-media path returned by upload.
+     * @nullable
+     */
   imageUrl?: string | null;
   /**
      * @minimum 0

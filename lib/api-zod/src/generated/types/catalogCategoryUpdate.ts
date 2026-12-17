@@ -32,7 +32,10 @@ export interface CatalogCategoryUpdate {
      * @nullable
      */
   description?: string | null;
-  /** @nullable */
+  /**
+     * HTTPS image URL or app-managed site-media path returned by upload.
+     * @nullable
+     */
   imageUrl?: string | null;
   /**
      * @minimum 0

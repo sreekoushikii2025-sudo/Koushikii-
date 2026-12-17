@@ -663,3 +663,71 @@ test("merchant can upload and save a category thumbnail", async () => {
     await context.close();
   }
 });
+
+test("merchant can create a category with an uploaded site-media thumbnail path", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const categories = [category("cotton-root", "Cotton")];
+  const assetUrl = "/api/site-content/media/00000000-0000-4000-8000-000000000502";
+  let savedCategory;
+  await context.route("**/api/shopify/admin/categories", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ categories }),
+      });
+      return;
+    }
+    const body = route.request().postDataJSON();
+    savedCategory = { ...category("ikkat-category", body.name), ...body };
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({ category: savedCategory }),
+    });
+  });
+  await context.route("**/api/shopify/admin/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ currencyCode: "INR", products: [] }),
+  }));
+  await context.route("**/api/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories }),
+  }));
+  await context.route("**/api/site-content/uploads", (route) => route.fulfill({
+    status: 201,
+    contentType: "application/json",
+    body: JSON.stringify({
+      uploadUrl: "https://upload.example.test/signed",
+      objectPath: "/objects/uploads/00000000-0000-4000-8000-000000000502",
+      assetUrl,
+    }),
+  }));
+  await context.route("https://upload.example.test/signed", (route) => route.fulfill({ status: 200, body: "" }));
+
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}/tests/browser/fixture.html?screen=category-admin`);
+    await page.getByRole("heading", { name: "Category management" }).waitFor();
+    await page.getByRole("button", { name: "Add category" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Category name").fill("Ikkat");
+    await dialog.getByLabel("Product classification").selectOption("craftTechnique");
+    await page.locator('.category-editor input[type="file"]').setInputFiles({
+      name: "ikkat-thumbnail.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("small image fixture"),
+    });
+    await dialog.getByRole("img", { name: "Category thumbnail preview" }).waitFor();
+    await dialog.getByRole("button", { name: "Save category" }).click();
+    await page.getByText("Category changes saved.", { exact: false }).waitFor();
+    assert.equal(savedCategory?.imageUrl, assetUrl);
+    assert.equal(savedCategory?.categoryType, "Weave / Print");
+    assert.equal(savedCategory?.productField, "craftTechnique");
+  } finally {
+    await page.close();
+    await context.close();
+  }
+});

@@ -4526,7 +4526,9 @@ components:
           enum: [fabric, regionalHandloom, craftTechnique, koushikiiEdit]
         parentId: { type: ["string", "null"], format: uuid }
         description: { type: ["string", "null"] }
-        imageUrl: { type: ["string", "null"], format: uri }
+        imageUrl:
+          type: ["string", "null"]
+          description: HTTPS image URL or app-managed site-media path returned by upload.
         displayOrder: { type: integer }
         visible: { type: boolean }
         active: { type: boolean }
@@ -4555,7 +4557,9 @@ components:
           enum: [fabric, regionalHandloom, craftTechnique, koushikiiEdit]
         parentId: { type: ["string", "null"], format: uuid }
         description: { type: ["string", "null"], maxLength: 1000 }
-        imageUrl: { type: ["string", "null"], format: uri }
+        imageUrl:
+          type: ["string", "null"]
+          description: HTTPS image URL or app-managed site-media path returned by upload.
         displayOrder: { type: integer, minimum: 0, maximum: 10000 }
         visible: { type: boolean }
         active: { type: boolean }
@@ -4571,7 +4575,9 @@ components:
           enum: [fabric, regionalHandloom, craftTechnique, koushikiiEdit]
         parentId: { type: ["string", "null"], format: uuid }
         description: { type: ["string", "null"], maxLength: 1000 }
-        imageUrl: { type: ["string", "null"], format: uri }
+        imageUrl:
+          type: ["string", "null"]
+          description: HTTPS image URL or app-managed site-media path returned by upload.
         displayOrder: { type: integer, minimum: 0, maximum: 10000 }
         visible: { type: boolean }
         active: { type: boolean }
