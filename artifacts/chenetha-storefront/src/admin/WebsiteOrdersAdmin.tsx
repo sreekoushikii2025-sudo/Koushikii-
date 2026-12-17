@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, Mail, MapPin, PackageCheck, Phone, RefreshCw, Search, ShoppingBag } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetShopifyAdminWebsiteOrdersQueryKey,
   useGetShopifyAdminWebsiteOrders,
+  useRefreshShopifyAdminWebsiteOrderShipmentTracking,
   type ShopifyAdminWebsiteOrder,
 } from "@workspace/api-client-react";
 import { AdminLayout } from "./Admin";
@@ -65,7 +67,28 @@ function Address({ order }: { order: ShopifyAdminWebsiteOrder }) {
   return <address>{lines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}</address>;
 }
 
-function OrderDetails({ order }: { order: ShopifyAdminWebsiteOrder }) {
+const refreshableShipmentStatuses = new Set([
+  "booked",
+  "pickup_scheduled",
+  "picked_up",
+  "in_transit",
+  "out_for_delivery",
+  "delivered",
+  "cancelled",
+  "returned",
+]);
+
+function OrderDetails({
+  order,
+  onRefreshShipment,
+  refreshingShipmentId,
+  refreshErrorShipmentId,
+}: {
+  order: ShopifyAdminWebsiteOrder;
+  onRefreshShipment: (shipmentId: string) => void;
+  refreshingShipmentId: string | null;
+  refreshErrorShipmentId: string | null;
+}) {
   const address = order.address;
   return <article className="wo-detail" data-testid="panel-order-details">
     <header className="wo-detail-head">
@@ -126,6 +149,22 @@ function OrderDetails({ order }: { order: ShopifyAdminWebsiteOrder }) {
           </dl>
           {!shipment.isActive && <p className="wo-muted">Previous shipment record</p>}
           {shipment.trackingUrl && <a className="wo-track-link" href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer">Open tracking status <ExternalLink size={14} aria-hidden="true" /></a>}
+          {shipment.isActive &&
+            shipment.awbCode &&
+            shipment.shipmentStatus &&
+            refreshableShipmentStatuses.has(shipment.shipmentStatus) &&
+            /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(shipment.id) &&
+            <button
+              className="button button-quiet wo-refresh-shipment"
+              type="button"
+              disabled={refreshingShipmentId !== null}
+              onClick={() => onRefreshShipment(shipment.id)}
+              data-testid={`button-refresh-shipment-${shipment.id}`}
+            >
+              <RefreshCw size={14} className={refreshingShipmentId === shipment.id ? "wo-spin" : ""} />
+              {refreshingShipmentId === shipment.id ? "Refreshing tracking…" : "Refresh tracking"}
+            </button>}
+          {refreshErrorShipmentId === shipment.id && <p className="wo-refresh-error" role="alert">Tracking could not be refreshed. Try again shortly.</p>}
           {shipment.events.length > 0 && <ol className="wo-events">{shipment.events.map((event, index) =>
             <li key={`${event.occurredAt ?? "unknown"}-${index}`}><b>{event.status}</b><span>{event.description}</span><small>{[when(event.occurredAt), event.location].filter((part) => part && part !== "—").join(" · ")}</small></li>
           )}</ol>}
@@ -141,6 +180,9 @@ export function AdminWebsiteOrders() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
+  const [refreshErrorShipmentId, setRefreshErrorShipmentId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const trackingRefresh = useRefreshShopifyAdminWebsiteOrderShipmentTracking();
   useEffect(() => {
     const timer = window.setTimeout(() => setAppliedSearch(search.trim()), 250);
     return () => window.clearTimeout(timer);
@@ -166,6 +208,21 @@ export function AdminWebsiteOrders() {
   }, [pageOrders]);
 
   const selectedOrder = visibleOrders.find((order) => order.id === selectedId) ?? visibleOrders[0] ?? null;
+  const refreshShipment = (shipmentId: string) => {
+    if (!selectedOrder) return;
+    setRefreshErrorShipmentId(null);
+    trackingRefresh.mutate({
+      orderId: selectedOrder.id,
+      shipmentId,
+    }, {
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({
+          queryKey: getGetShopifyAdminWebsiteOrdersQueryKey(params),
+        });
+      },
+      onError: () => setRefreshErrorShipmentId(shipmentId),
+    });
+  };
   const updateSearch = (value: string) => {
     setSearch(value);
     setPageCursors([undefined]);
@@ -203,7 +260,12 @@ export function AdminWebsiteOrders() {
           </div>
         </section>
         <section className="wo-detail-pane" aria-live="polite">
-          {selectedOrder ? <OrderDetails order={selectedOrder} /> : <div className="wo-state">{appliedSearch ? "Search for an order to see its details." : "Select an order to see its details."}</div>}
+          {selectedOrder ? <OrderDetails
+            order={selectedOrder}
+            onRefreshShipment={refreshShipment}
+            refreshingShipmentId={trackingRefresh.isPending ? trackingRefresh.variables?.shipmentId ?? null : null}
+            refreshErrorShipmentId={refreshErrorShipmentId}
+          /> : <div className="wo-state">{appliedSearch ? "Search for an order to see its details." : "Select an order to see its details."}</div>}
         </section>
       </div>}
   </AdminLayout>;

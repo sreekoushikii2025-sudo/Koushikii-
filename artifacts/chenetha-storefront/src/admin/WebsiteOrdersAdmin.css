@@ -54,6 +54,8 @@
 .wo-shipment-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .wo-shipment-head strong { color: #4c3b40; font-size: 12px; }
 .wo-track-link { display: inline-flex; align-items: center; gap: 6px; width: max-content; color: #8e2426; font-size: 11px; font-weight: 700; text-decoration: none; }
+.wo-refresh-shipment { display: inline-flex; align-items: center; gap: 6px; width: max-content; min-height: 34px; padding: 0 10px; }
+.wo-refresh-error { margin: 0; color: #9b3d34; font-size: 11px; }
 .wo-events { display: grid; gap: 10px; margin: 0; padding: 0 0 0 16px; border-left: 1px solid #e3d6cb; list-style: none; }
 .wo-events li { position: relative; display: grid; gap: 3px; color: #65565a; font-size: 11px; }
 .wo-events li::before { position: absolute; top: 2px; left: -21px; width: 8px; height: 8px; border: 2px solid #b22222; border-radius: 50%; background: #fffdf9; content: ""; }

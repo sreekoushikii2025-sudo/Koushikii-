@@ -16,7 +16,7 @@
     "test:storefront-settings": "node --test tests/storefrontSettings.test.mjs",
     "test:cashfree-checkout": "node --test tests/checkoutPricing.test.mjs tests/cashfreeClient.test.mjs tests/shiprocketClient.test.mjs tests/shopifyCheckoutOrder.test.mjs tests/cashfreeCheckoutRoute.test.mjs",
     "test:shopper-orders": "node --test tests/shopperOrders.test.mjs",
-    "test:website-orders": "node --test tests/websiteOrdersAdmin.test.mjs",
+    "test:website-orders": "node --test tests/websiteOrdersAdmin.test.mjs tests/shiprocketStoredTracking.test.mjs",
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",

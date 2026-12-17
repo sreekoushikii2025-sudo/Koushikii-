@@ -71,7 +71,9 @@ const compiled = await build({
               then(resolve, reject) {
                 let rows = this.table === cashfreeCheckoutOrdersTable
                   ? [...state.checkouts].filter((row) => matches(row, this.condition)).sort((a,b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id))
-                  : state.shipments.filter((shipment) => this.condition?.op === "inArray" && this.condition.values.includes(shipment.checkoutOrderId));
+                  : this.condition?.op === "inArray"
+                    ? state.shipments.filter((shipment) => this.condition.values.includes(shipment.checkoutOrderId))
+                    : state.shipments.filter((shipment) => matches(shipment, this.condition));
                 return Promise.resolve(rows.slice(0, this.count)).then(resolve, reject);
               },
             }),
@@ -104,6 +106,16 @@ const compiled = await build({
             }
           };
           export const GetShopifyAdminWebsiteOrdersResponse = { parse(value) { return value; } };
+          export const RefreshShopifyAdminWebsiteOrderShipmentTrackingParams = {
+            safeParse(value) {
+              return /^[0-9a-f-]{36}$/i.test(value.orderId) && /^[0-9a-f-]{36}$/i.test(value.shipmentId)
+                ? { success: true, data: value }
+                : { success: false };
+            },
+          };
+          export const RefreshShopifyAdminWebsiteOrderShipmentTrackingResponse = {
+            parse(value) { return value; },
+          };
         `,
         shopify: `
           const state = globalThis.__websiteOrdersAdminTest;
@@ -112,6 +124,20 @@ const compiled = await build({
             return { nodes: state.shopifyOrders.filter((order) => variables.ids.includes(order.id)) };
           }
         `,
+        tracking: `
+          const state = globalThis.__websiteOrdersAdminTest;
+          export function isRefreshableShipmentStatus(status) {
+            return ["booked", "pickup_scheduled", "picked_up", "in_transit", "out_for_delivery", "delivered", "cancelled", "returned"].includes(status);
+          }
+          export async function refreshStoredShipmentTracking(shipmentId, awbCode) {
+            state.trackingCalls.push({ shipmentId, awbCode });
+            if (state.trackingError) throw state.trackingError;
+            return state.trackingResult;
+          }
+        `,
+        lifecycle: `export function shipmentLifecycleLabel(status) {
+          return status === "in_transit" ? "In transit" : status;
+        }`,
       };
       for (const [key, pattern] of [
         ["auth", /merchantAdminAuth$/],
@@ -119,6 +145,8 @@ const compiled = await build({
         ["drizzle", /drizzle-orm$/],
         ["apiZod", /@workspace\/api-zod$/],
         ["shopify", /shopifyAdminClient$/],
+        ["tracking", /shiprocketStoredTracking$/],
+        ["lifecycle", /shipmentLifecycle$/],
       ]) {
         builder.onResolve({ filter: pattern }, () => ({ path: key, namespace: "test" }));
       }
@@ -129,6 +157,7 @@ const compiled = await build({
 
 function createHarness(t, fixture) {
   globalThis.__websiteOrdersAdminTest = { ...fixture, shopifyCalls: [] };
+  globalThis.__websiteOrdersAdminTest.trackingCalls ??= [];
   const module = { exports: {} };
   new Function("require", "module", "exports", compiled.outputFiles[0].text)(
     createRequire(import.meta.url),
@@ -137,7 +166,7 @@ function createHarness(t, fixture) {
   );
   const app = express();
   app.use(express.json());
-  app.use((req, _res, next) => { req.log = { error() {} }; next(); });
+  app.use((req, _res, next) => { req.log = { error() {}, warn() {} }; next(); });
   app.use("/api", module.exports.default);
   const server = app.listen(0, "127.0.0.1");
   t.after(() => {
@@ -173,6 +202,26 @@ function checkout(id, date, shopifyOrderId = null) {
   };
 }
 
+function trackingUrl(orderId, shipmentId) {
+  return `${orderId}/shipments/${shipmentId}/tracking/refresh`;
+}
+
+function refreshableShipment(orderId, id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", overrides = {}) {
+  return {
+    id,
+    checkoutOrderId: orderId,
+    isActive: true,
+    status: "in_transit",
+    trackingStatus: "Package in transit",
+    awbCode: "AWB-EXAMPLE-42",
+    courierName: "Example Carrier",
+    trackingUrl: "https://tracking.example.invalid/awb/42",
+    estimatedDeliveryAt: null,
+    trackingEvents: [],
+    ...overrides,
+  };
+}
+
 test("customer and order details require merchant authorization", async (t) => {
   const { base } = await createHarness(t, {
     checkouts: [checkout("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", new Date("2026-05-06T10:00:00Z"))],
@@ -182,6 +231,90 @@ test("customer and order details require merchant authorization", async (t) => {
   const response = await fetch(base);
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { error: "Forbidden" });
+});
+
+test("shipment refresh requires merchant authorization and does not call the carrier", async (t) => {
+  const orderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const shipmentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const { base, state } = await createHarness(t, {
+    checkouts: [checkout(orderId, new Date("2026-05-06T10:00:00Z"))],
+    shipments: [refreshableShipment(orderId, shipmentId)],
+    shopifyOrders: [],
+  });
+  const response = await fetch(`${base}/${trackingUrl(orderId, shipmentId)}`, { method: "POST" });
+  assert.equal(response.status, 403);
+  assert.deepEqual(state.trackingCalls, []);
+});
+
+test("merchant refreshes saved tracking for an active booked shipment", async (t) => {
+  const orderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const shipmentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const { base, state } = await createHarness(t, {
+    checkouts: [checkout(orderId, new Date("2026-05-06T10:00:00Z"))],
+    shipments: [refreshableShipment(orderId, shipmentId)],
+    shopifyOrders: [],
+    trackingResult: {
+      status: "Package in transit",
+      statusCode: "5",
+      shipmentStatus: "in_transit",
+      awbCode: "AWB-EXAMPLE-42",
+      courierName: "Example Carrier",
+      trackingUrl: "https://tracking.example.invalid/awb/42",
+      estimatedDeliveryAt: null,
+      events: [{
+        occurredAt: "2026-05-07T08:00:00.000Z",
+        status: "In transit",
+        description: "Package reached the Hyderabad hub",
+        location: "Hyderabad",
+      }],
+    },
+  });
+  const response = await fetch(`${base}/${trackingUrl(orderId, shipmentId)}`, {
+    method: "POST",
+    headers: { "x-test-admin": "yes" },
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.id, shipmentId);
+  assert.equal(body.awbCode, "AWB-EXAMPLE-42");
+  assert.equal(body.shipmentStatus, "in_transit");
+  assert.equal(body.events[0].description, "Package reached the Hyderabad hub");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(state.trackingCalls, [{ shipmentId, awbCode: "AWB-EXAMPLE-42" }]);
+});
+
+test("inactive shipment history remains visible but cannot be refreshed", async (t) => {
+  const orderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const shipmentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const { base, state } = await createHarness(t, {
+    checkouts: [checkout(orderId, new Date("2026-05-06T10:00:00Z"))],
+    shipments: [refreshableShipment(orderId, shipmentId, { isActive: false })],
+    shopifyOrders: [],
+  });
+  const response = await fetch(`${base}/${trackingUrl(orderId, shipmentId)}`, {
+    method: "POST",
+    headers: { "x-test-admin": "yes" },
+  });
+  assert.equal(response.status, 409);
+  assert.deepEqual(state.trackingCalls, []);
+});
+
+test("carrier tracking failures return a retryable error without exposing provider details", async (t) => {
+  const orderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const shipmentId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const { base, state } = await createHarness(t, {
+    checkouts: [checkout(orderId, new Date("2026-05-06T10:00:00Z"))],
+    shipments: [refreshableShipment(orderId, shipmentId)],
+    shopifyOrders: [],
+    trackingError: new Error("private provider response"),
+  });
+  const response = await fetch(`${base}/${trackingUrl(orderId, shipmentId)}`, {
+    method: "POST",
+    headers: { "x-test-admin": "yes" },
+  });
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).error, "Carrier tracking could not be refreshed. Try again shortly.");
+  assert.equal(JSON.stringify(state.trackingCalls).includes("private provider response"), false);
 });
 
 test("merchant order list joins Shopify details and saved carrier tracking without refreshing providers", async (t) => {

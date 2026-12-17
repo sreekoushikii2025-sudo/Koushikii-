@@ -62,6 +62,7 @@ import type {
   ShopifyAdminReturnsResponse,
   ShopifyAdminVariantCreate,
   ShopifyAdminVariantUpdate,
+  ShopifyAdminWebsiteOrderShipment,
   ShopifyAdminWebsiteOrdersResponse,
   ShopifyAvailableCountriesResponse,
   ShopifyCartAddInput,
@@ -212,6 +213,83 @@ export function useGetShopifyAdminWebsiteOrders<TData = Awaited<ReturnType<typeo
 
 
 
+
+export const getRefreshShopifyAdminWebsiteOrderShipmentTrackingUrl = (orderId: string,
+    shipmentId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/orders/${encodeURIComponent(String(orderId))}/shipments/${encodeURIComponent(String(shipmentId))}/tracking/refresh`
+}
+
+/**
+ * Reads the carrier status for the AWB already stored on an active, booked shipment and updates its saved tracking data. This never creates or changes a shipment booking.
+ * @summary Refresh tracking for an existing active shipment
+ */
+export const refreshShopifyAdminWebsiteOrderShipmentTracking = async (orderId: string,
+    shipmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminWebsiteOrderShipment> => {
+
+  return customFetch<ShopifyAdminWebsiteOrderShipment>(getRefreshShopifyAdminWebsiteOrderShipmentTrackingUrl(orderId,shipmentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRefreshShopifyAdminWebsiteOrderShipmentTrackingMutationKey = () => ['refreshShopifyAdminWebsiteOrderShipmentTracking'] as const;
+
+export const getRefreshShopifyAdminWebsiteOrderShipmentTrackingMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshShopifyAdminWebsiteOrderShipmentTracking>>, TError,RefreshShopifyAdminWebsiteOrderShipmentTrackingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshShopifyAdminWebsiteOrderShipmentTracking>>, TError,RefreshShopifyAdminWebsiteOrderShipmentTrackingMutationVariables, TContext> => {
+
+const mutationKey = getRefreshShopifyAdminWebsiteOrderShipmentTrackingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshShopifyAdminWebsiteOrderShipmentTracking>>, RefreshShopifyAdminWebsiteOrderShipmentTrackingMutationVariables> = (props) => {
+          const {orderId,shipmentId} = props ?? {};
+
+          return  refreshShopifyAdminWebsiteOrderShipmentTracking(orderId,shipmentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshShopifyAdminWebsiteOrderShipmentTrackingMutationResult = NonNullable<Awaited<ReturnType<typeof refreshShopifyAdminWebsiteOrderShipmentTracking>>>
+
+    export type RefreshShopifyAdminWebsiteOrderShipmentTrackingMutationError = ErrorType<ApiError>
+    export type RefreshShopifyAdminWebsiteOrderShipmentTrackingMutationVariables = {orderId: string;shipmentId: string}
+
+    /**
+ * @summary Refresh tracking for an existing active shipment
+ */
+export const useRefreshShopifyAdminWebsiteOrderShipmentTracking = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshShopifyAdminWebsiteOrderShipmentTracking>>, TError,RefreshShopifyAdminWebsiteOrderShipmentTrackingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof refreshShopifyAdminWebsiteOrderShipmentTracking>>,
+        TError,
+        RefreshShopifyAdminWebsiteOrderShipmentTrackingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRefreshShopifyAdminWebsiteOrderShipmentTrackingMutationOptions(options));
+    }
 
 export const getHealthCheckUrl = () => {
 

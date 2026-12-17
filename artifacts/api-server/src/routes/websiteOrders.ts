@@ -3,6 +3,8 @@ import { Router, type IRouter } from "express";
 import {
   GetShopifyAdminWebsiteOrdersQueryParams,
   GetShopifyAdminWebsiteOrdersResponse,
+  RefreshShopifyAdminWebsiteOrderShipmentTrackingParams,
+  RefreshShopifyAdminWebsiteOrderShipmentTrackingResponse,
   type ShopifyAdminWebsiteOrderShipment,
 } from "@workspace/api-zod";
 import {
@@ -12,6 +14,11 @@ import {
 } from "@workspace/db";
 import { requireMerchantAdmin } from "../middlewares/merchantAdminAuth";
 import { shopifyAdminRequest } from "../lib/shopifyAdminClient";
+import {
+  isRefreshableShipmentStatus,
+  refreshStoredShipmentTracking,
+} from "../lib/shiprocketStoredTracking";
+import { shipmentLifecycleLabel } from "../lib/shipmentLifecycle";
 
 type MoneySet = { shopMoney?: { amount?: string | null; currencyCode?: string | null } | null } | null;
 type ShopifyOrderLine = {
@@ -388,5 +395,72 @@ router.get("/shopify/admin/orders", async (req, res): Promise<void> => {
     res.status(502).json({ error: "Website orders could not be loaded. Please try again." });
   }
 });
+
+router.post(
+  "/shopify/admin/orders/:orderId/shipments/:shipmentId/tracking/refresh",
+  async (req, res): Promise<void> => {
+    const parsed = RefreshShopifyAdminWebsiteOrderShipmentTrackingParams.safeParse(req.params);
+    if (!parsed.success) {
+      res.status(400).json({ error: "The order or shipment reference is invalid." });
+      return;
+    }
+
+    try {
+      const [checkout] = await db.select()
+        .from(cashfreeCheckoutOrdersTable)
+        .where(eq(cashfreeCheckoutOrdersTable.id, parsed.data.orderId))
+        .limit(1);
+      const [shipment] = await db.select()
+        .from(checkoutShipmentPackagesTable)
+        .where(and(
+          eq(checkoutShipmentPackagesTable.id, parsed.data.shipmentId),
+          eq(checkoutShipmentPackagesTable.checkoutOrderId, parsed.data.orderId),
+        ))
+        .limit(1);
+      if (!checkout || !shipment) {
+        res.status(404).json({ error: "This shipment could not be found for the order." });
+        return;
+      }
+      if (
+        shipment.isActive !== true ||
+        !shipment.awbCode ||
+        !isRefreshableShipmentStatus(shipment.status)
+      ) {
+        res.status(409).json({ error: "Only an active, booked shipment can be refreshed." });
+        return;
+      }
+
+      const tracking = await refreshStoredShipmentTracking(shipment.id, shipment.awbCode);
+      if (!tracking) {
+        res.status(409).json({ error: "This shipment is no longer eligible for a tracking refresh." });
+        return;
+      }
+
+      res.setHeader("Cache-Control", "no-store");
+      res.json(RefreshShopifyAdminWebsiteOrderShipmentTrackingResponse.parse({
+        id: shipment.id,
+        isActive: true,
+        status: shipmentLifecycleLabel(tracking.shipmentStatus),
+        shipmentStatus: tracking.shipmentStatus,
+        awbCode: tracking.awbCode,
+        courierName: tracking.courierName,
+        trackingUrl: tracking.trackingUrl,
+        estimatedDeliveryAt: tracking.estimatedDeliveryAt,
+        events: tracking.events.map((event) => ({
+          occurredAt: event.occurredAt,
+          status: event.status,
+          description: event.description,
+          location: event.location,
+        })),
+      }));
+    } catch (error) {
+      req.log.warn({
+        shipmentPackageId: parsed.data.shipmentId,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      }, "Merchant shipment tracking refresh failed");
+      res.status(502).json({ error: "Carrier tracking could not be refreshed. Try again shortly." });
+    }
+  },
+);
 
 export default router;

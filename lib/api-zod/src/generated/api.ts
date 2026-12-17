@@ -97,6 +97,33 @@ export const GetShopifyAdminWebsiteOrdersResponse = zod.object({
 
 
 /**
+ * Reads the carrier status for the AWB already stored on an active, booked shipment and updates its saved tracking data. This never creates or changes a shipment booking.
+ * @summary Refresh tracking for an existing active shipment
+ */
+export const RefreshShopifyAdminWebsiteOrderShipmentTrackingParams = zod.object({
+  "orderId": zod.uuid(),
+  "shipmentId": zod.uuid()
+})
+
+export const RefreshShopifyAdminWebsiteOrderShipmentTrackingResponse = zod.object({
+  "id": zod.string(),
+  "isActive": zod.boolean(),
+  "status": zod.string(),
+  "shipmentStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+}))
+})
+
+
+/**
  * Returns server health status
  * @summary Health check
  */

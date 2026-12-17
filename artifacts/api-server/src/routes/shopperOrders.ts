@@ -30,11 +30,14 @@ import {
 } from "../lib/shipmentLifecycle";
 import { shopifyAdminRequest } from "../lib/shopifyAdminClient";
 import {
-  getShiprocketTracking,
   mergeShiprocketTrackingSnapshot,
   parseShiprocketTrackingWebhook,
   type ShiprocketTracking,
 } from "../lib/shiprocketClient";
+import {
+  persistStoredShipmentTracking,
+  refreshStoredShipmentTracking,
+} from "../lib/shiprocketStoredTracking";
 import { logger } from "../lib/logger";
 
 type ShopifyMoney = { amount?: string | null; currencyCode?: string | null };
@@ -264,99 +267,6 @@ function parseTrackingDate(value: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-async function refreshStoredShipmentTracking(
-  shipmentPackageId: string,
-  expectedAwbCode: string,
-): Promise<(ShiprocketTracking & { shipmentStatus: ShipmentLifecycleStatus }) | null> {
-  const incoming = await getShiprocketTracking(expectedAwbCode);
-  return persistStoredShipmentTracking(shipmentPackageId, incoming, { awbCode: expectedAwbCode });
-}
-
-async function persistStoredShipmentTracking(
-  shipmentPackageId: string,
-  incoming: ShiprocketTracking,
-  expected: { awbCode?: string | null; shipmentId?: string | null; orderId?: string | null },
-): Promise<(ShiprocketTracking & { shipmentStatus: ShipmentLifecycleStatus }) | null> {
-  return db.transaction(async (tx) => {
-    const [current] = await tx.select()
-      .from(checkoutShipmentPackagesTable)
-      .where(eq(checkoutShipmentPackagesTable.id, shipmentPackageId))
-      .limit(1)
-      .for("update");
-    if (!current) return null;
-    if (current.isActive === false) return null;
-    if (expected.awbCode && current.awbCode && current.awbCode.toUpperCase() !== expected.awbCode.toUpperCase()) {
-      return null;
-    }
-    if (expected.shipmentId && current.shiprocketShipmentId &&
-        current.shiprocketShipmentId !== expected.shipmentId) return null;
-    if (expected.orderId && current.shiprocketOrderId &&
-        current.shiprocketOrderId !== expected.orderId) return null;
-
-    const [checkout] = await tx.select()
-      .from(cashfreeCheckoutOrdersTable)
-      .where(eq(cashfreeCheckoutOrdersTable.id, current.checkoutOrderId))
-      .limit(1)
-      .for("update");
-    if (
-      !checkout ||
-      checkout.paymentStatus !== "paid" ||
-      !checkout.shopifyOrderId ||
-      ["refund_pending", "refunded"].includes(checkout.status)
-    ) return null;
-
-    const merged = mergeShiprocketTrackingSnapshot({
-      status: current.trackingStatus,
-      events: current.trackingEvents ?? [],
-    }, incoming);
-    const incomingLifecycle = shipmentLifecycleFromTracking(
-      merged.status,
-      merged.statusCode,
-    );
-    const hasConfirmedAwb = Boolean(current.awbCode || incoming.awbCode);
-    const lifecycleStatus = advanceShipmentLifecycle(
-      current.status,
-      incomingLifecycle,
-      hasConfirmedAwb,
-    );
-    if (
-      isShipmentProgressStatus(incomingLifecycle) &&
-      !hasConfirmedAwb
-    ) return null;
-    const trackingUrl = incoming.trackingUrl ?? current.trackingUrl;
-    const estimatedDeliveryAt = incoming.estimatedDeliveryAt
-      ? new Date(incoming.estimatedDeliveryAt)
-      : current.estimatedDeliveryAt;
-    const now = new Date();
-    await tx.update(checkoutShipmentPackagesTable)
-      .set({
-        awbCode: current.awbCode ?? (incoming.awbCode || null),
-        status: lifecycleStatus,
-        courierId: incoming.courierId ?? current.courierId,
-        courierName: incoming.courierName ?? current.courierName,
-        trackingStatus: merged.status,
-        trackingEvents: merged.events,
-        trackingUrl,
-        estimatedDeliveryAt,
-        trackingUpdatedAt: now,
-        lastError: null,
-        updatedAt: now,
-      })
-      .where(eq(checkoutShipmentPackagesTable.id, current.id));
-
-    return {
-      ...incoming,
-      status: merged.status,
-      shipmentStatus: lifecycleStatus,
-      awbCode: incoming.awbCode || current.awbCode || "",
-      courierName: incoming.courierName ?? current.courierName,
-      trackingUrl,
-      estimatedDeliveryAt: estimatedDeliveryAt?.toISOString() ?? null,
-      events: merged.events,
-    };
-  });
 }
 
 async function persistReturnShipmentTracking(input: {
