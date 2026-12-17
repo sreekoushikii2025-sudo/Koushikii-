@@ -33,16 +33,33 @@ const compiled = await build({
             fn(condition);
             for (const child of condition.items ?? []) visit(child, fn);
           }
-          function applyCursor(rows, condition) {
-            let cursorDate = null;
-            let cursorId = null;
-            visit(condition, (part) => {
-              if (part.op === "eq" && part.column.name === "createdAt") cursorDate = part.value;
-              if (part.op === "lt" && part.column.name === "id") cursorId = part.value;
-            });
-            if (!cursorDate || !cursorId) return rows;
-            return rows.filter((row) => row.createdAt < cursorDate ||
-              (row.createdAt.getTime() === cursorDate.getTime() && row.id < cursorId));
+          function field(row, column) {
+            return row?.[column?.name];
+          }
+          function includes(value, pattern) {
+            return typeof value === "string" && value.toLowerCase().includes(String(pattern).replace(/^%|%$/g, "").replace(/\\\\([\\\\%_])/g, "$1").toLowerCase());
+          }
+          function matches(row, condition, contextRow = row) {
+            if (!condition) return true;
+            if (condition.op === "and") return condition.items.every((child) => matches(row, child, contextRow));
+            if (condition.op === "or") return condition.items.some((child) => matches(row, child, contextRow));
+            if (condition.op === "eq") return field(row, condition.column) ===
+              (condition.value?.name ? contextRow[condition.value.name] : condition.value);
+            if (condition.op === "lt") return field(row, condition.column) < condition.value;
+            if (condition.op === "isNotNull") return field(row, condition.column) != null;
+            if (condition.op === "ilike") return includes(field(row, condition.column), condition.value);
+            if (condition.op === "snapshotSearch") {
+              const snapshot = row.checkoutSnapshot;
+              const value = condition.path === "recipient"
+                ? snapshot.address?.recipient
+                : snapshot[condition.path];
+              return includes(value, condition.pattern);
+            }
+            if (condition.op === "exists") {
+              return state.shipments.some((shipment) =>
+                shipment.checkoutOrderId === row.id && matches(shipment, condition.condition, row));
+            }
+            return true;
           }
           export const db = {
             select: () => ({
@@ -53,7 +70,7 @@ const compiled = await build({
               limit(value) { this.count = value; return this; },
               then(resolve, reject) {
                 let rows = this.table === cashfreeCheckoutOrdersTable
-                  ? applyCursor([...state.checkouts].sort((a,b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id)), this.condition)
+                  ? [...state.checkouts].filter((row) => matches(row, this.condition)).sort((a,b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id))
                   : state.shipments.filter((shipment) => this.condition?.op === "inArray" && this.condition.values.includes(shipment.checkoutOrderId));
                 return Promise.resolve(rows.slice(0, this.count)).then(resolve, reject);
               },
@@ -66,6 +83,13 @@ const compiled = await build({
           export const or = (...items) => ({ op: "or", items });
           export const eq = op("eq");
           export const lt = op("lt");
+          export const ilike = op("ilike");
+          export const exists = (query) => ({ op: "exists", condition: query.condition });
+          export const sql = (parts, ...values) => {
+            const text = parts.join(" ");
+            const path = text.includes("'recipient'") ? "recipient" : text.includes("'phone'") ? "phone" : "email";
+            return { op: "snapshotSearch", path, pattern: values.at(-1) };
+          };
           export const desc = (column) => ({ op: "desc", column });
           export const isNotNull = (column) => ({ op: "isNotNull", column });
           export const inArray = (column, values) => ({ op: "inArray", column, values });
@@ -74,8 +98,8 @@ const compiled = await build({
           export const GetShopifyAdminWebsiteOrdersQueryParams = {
             safeParse(value) {
               const limit = Number(value.limit ?? 50);
-              return Number.isInteger(limit) && limit >= 1 && limit <= 100
-                ? { success: true, data: { limit, cursor: value.cursor } }
+              return Number.isInteger(limit) && limit >= 1 && limit <= 100 && String(value.search ?? "").length <= 200
+                ? { success: true, data: { limit, cursor: value.cursor, search: value.search } }
                 : { success: false };
             }
           };
@@ -247,4 +271,63 @@ test("order pages advance with a stable cursor without repeating older records",
   assert.equal(secondBody.orders.length, 1);
   assert.equal(secondBody.orders[0].id, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
   assert.equal(secondBody.nextCursor, null);
+});
+
+test("server-side search finds customer contacts and AWBs beyond the first page", async (t) => {
+  const olderId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const { base, state } = await createHarness(t, {
+    checkouts: [
+      checkout("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", new Date("2026-05-07T10:00:00Z")),
+      checkout(olderId, new Date("2026-05-06T10:00:00Z")),
+      checkout("cccccccc-cccc-4ccc-8ccc-cccccccccccc", new Date("2026-05-05T10:00:00Z")),
+    ],
+    shipments: [{
+      id: "older-awb",
+      checkoutOrderId: olderId,
+      isActive: true,
+      status: "in_transit",
+      trackingStatus: "In transit",
+      awbCode: "AWB-OLD-7788",
+      courierName: "Example Carrier",
+      trackingUrl: null,
+      estimatedDeliveryAt: null,
+      trackingEvents: [],
+    }],
+    shopifyOrders: [],
+  });
+  state.checkouts[1].shopifyOrderName = "#2002";
+  state.checkouts[1].checkoutSnapshot.email = "older.buyer@example.invalid";
+  state.checkouts[1].checkoutSnapshot.phone = "+919876543210";
+  state.checkouts[1].checkoutSnapshot.address.recipient = "Older Buyer";
+  const headers = { "x-test-admin": "yes" };
+
+  for (const term of ["#2002", "older.buyer@example.invalid", "+919876543210", "Older Buyer", "AWB-OLD-7788"]) {
+    const response = await fetch(`${base}?limit=1&search=${encodeURIComponent(term)}`, { headers });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.orders.length, 1, term);
+    assert.equal(body.orders[0].id, olderId, term);
+    assert.equal(body.nextCursor, null, term);
+  }
+});
+
+test("server-side order search preserves cursor pagination for matching results", async (t) => {
+  const { base } = await createHarness(t, {
+    checkouts: [
+      checkout("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", new Date("2026-05-07T10:00:00Z")),
+      checkout("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", new Date("2026-05-06T10:00:00Z")),
+    ],
+    shipments: [],
+    shopifyOrders: [],
+  });
+  const headers = { "x-test-admin": "yes" };
+  const firstResponse = await fetch(`${base}?limit=1&search=buyer@example.invalid`, { headers });
+  const first = await firstResponse.json();
+  assert.equal(first.orders.length, 1);
+  assert.ok(first.nextCursor);
+  const secondResponse = await fetch(`${base}?limit=1&search=buyer@example.invalid&cursor=${encodeURIComponent(first.nextCursor)}`, { headers });
+  const second = await secondResponse.json();
+  assert.equal(second.orders.length, 1);
+  assert.notEqual(second.orders[0].id, first.orders[0].id);
+  assert.equal(second.nextCursor, null);
 });

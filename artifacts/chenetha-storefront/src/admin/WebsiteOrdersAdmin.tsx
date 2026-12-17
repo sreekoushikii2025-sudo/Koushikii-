@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, Mail, MapPin, PackageCheck, Phone, RefreshCw, Search, ShoppingBag } from "lucide-react";
 import {
   getGetShopifyAdminWebsiteOrdersQueryKey,
@@ -140,8 +140,17 @@ export function AdminWebsiteOrders() {
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppliedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   const cursor = pageCursors[pageIndex];
-  const params = { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) };
+  const params = {
+    limit: PAGE_SIZE,
+    ...(cursor ? { cursor } : {}),
+    ...(appliedSearch ? { search: appliedSearch } : {}),
+  };
   const query = useGetShopifyAdminWebsiteOrders(params, {
     query: {
       queryKey: getGetShopifyAdminWebsiteOrdersQueryKey(params),
@@ -150,26 +159,24 @@ export function AdminWebsiteOrders() {
     },
   });
   const pageOrders = query.data?.orders ?? [];
-  const visibleOrders = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return pageOrders;
-    return pageOrders.filter((order) => [
-      order.orderName, order.customer.name, order.customer.email, order.customer.phone,
-      ...order.shipments.map((shipment) => shipment.awbCode),
-    ].some((value) => value?.toLowerCase().includes(term)));
-  }, [pageOrders, search]);
+  const visibleOrders = pageOrders;
 
   useEffect(() => {
     setSelectedId(pageOrders[0]?.id ?? null);
   }, [pageOrders]);
 
   const selectedOrder = visibleOrders.find((order) => order.id === selectedId) ?? visibleOrders[0] ?? null;
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setPageCursors([undefined]);
+    setPageIndex(0);
+    setSelectedId(null);
+  };
   const loadOlder = () => {
     const nextCursor = query.data?.nextCursor;
     if (!nextCursor) return;
     setPageCursors((current) => [...current.slice(0, pageIndex + 1), nextCursor]);
     setPageIndex((current) => current + 1);
-    setSearch("");
   };
 
   return <AdminLayout title="Website orders" eyebrow="STOREFRONT SALES" action={
@@ -180,23 +187,23 @@ export function AdminWebsiteOrders() {
     <p className="wo-intro">Orders placed through the Chenetha storefront, with customer, payment and shipment details.</p>
     {query.isPending ? <div className="wo-state" role="status">Loading website orders…</div>
       : query.isError ? <div className="wo-state wo-error" role="alert"><p>Website orders could not be loaded. Check the connection and try again.</p><button className="button button-primary" onClick={() => void query.refetch()}>Try again</button></div>
-      : pageOrders.length === 0 ? <div className="wo-state"><ShoppingBag size={25} /><h2>No website orders yet</h2><p>Paid orders from the storefront will appear here.</p></div>
+      : pageOrders.length === 0 && !appliedSearch && !search ? <div className="wo-state"><ShoppingBag size={25} /><h2>No website orders yet</h2><p>Paid orders from the storefront will appear here.</p></div>
       : <div className="wo-layout">
         <section className="wo-list-pane" aria-label="Website order list">
-          <label className="wo-search"><Search size={16} aria-hidden="true" /><span className="sr-only">Search orders on this page</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search this page by customer, order or AWB" data-testid="input-search-orders" /></label>
-          <p className="wo-page-caption">Page {pageIndex + 1} · {pageOrders.length} {pageOrders.length === 1 ? "order" : "orders"}</p>
+          <label className="wo-search"><Search size={16} aria-hidden="true" /><span className="sr-only">Search all website orders</span><input value={search} maxLength={200} onChange={(event) => updateSearch(event.target.value)} placeholder="Search all orders by customer, order or AWB" data-testid="input-search-orders" /></label>
+          <p className="wo-page-caption">{appliedSearch ? `Search results · Page ${pageIndex + 1} · ` : `Page ${pageIndex + 1} · `}{pageOrders.length} {pageOrders.length === 1 ? "order" : "orders"}</p>
           <div className="wo-order-list">
             {visibleOrders.length
               ? visibleOrders.map((order) => <OrderCard key={order.id} order={order} selected={selectedOrder?.id === order.id} onSelect={() => setSelectedId(order.id)} />)
-              : <p className="wo-muted wo-no-results">No orders on this page match that search.</p>}
+              : <p className="wo-muted wo-no-results">{appliedSearch ? "No orders match this search. Try a different name, email, phone or AWB." : "No website orders yet."}</p>}
           </div>
           <div className="wo-pagination">
             <button className="button button-quiet" disabled={pageIndex === 0 || query.isFetching} onClick={() => setPageIndex((current) => Math.max(0, current - 1))}>Newer orders</button>
-            <button className="button button-quiet" disabled={!query.data?.nextCursor || query.isFetching} onClick={loadOlder}>Older orders</button>
+            <button className="button button-quiet" disabled={!query.data?.nextCursor || query.isFetching} onClick={loadOlder}>{appliedSearch ? "More results" : "Older orders"}</button>
           </div>
         </section>
         <section className="wo-detail-pane" aria-live="polite">
-          {selectedOrder ? <OrderDetails order={selectedOrder} /> : <div className="wo-state">Select an order to see its details.</div>}
+          {selectedOrder ? <OrderDetails order={selectedOrder} /> : <div className="wo-state">{appliedSearch ? "Search for an order to see its details." : "Select an order to see its details."}</div>}
         </section>
       </div>}
   </AdminLayout>;

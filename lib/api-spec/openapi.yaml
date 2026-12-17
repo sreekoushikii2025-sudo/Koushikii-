@@ -22,8 +22,15 @@ paths:
       operationId: getShopifyAdminWebsiteOrders
       tags: [ShopifyAdmin]
       summary: List orders placed through the Chenetha website
-      description: Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records.
+      description: Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records. Search matches order names, customer names and contact details, and saved AWB numbers across the full order history before pagination.
       parameters:
+        - name: search
+          in: query
+          required: false
+          description: Search all website orders by order name, customer name, email, phone, or saved AWB number.
+          schema:
+            type: string
+            maxLength: 200
         - name: limit
           in: query
           required: false

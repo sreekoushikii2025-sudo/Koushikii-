@@ -9,9 +9,11 @@ import * as zod from 'zod';
 
 
 /**
- * Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records.
+ * Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records. Search matches order names, customer names and contact details, and saved AWB numbers across the full order history before pagination.
  * @summary List orders placed through the Chenetha website
  */
+export const getShopifyAdminWebsiteOrdersQuerySearchMax = 200;
+
 export const getShopifyAdminWebsiteOrdersQueryLimitDefault = 50;
 export const getShopifyAdminWebsiteOrdersQueryLimitMax = 100;
 
@@ -20,6 +22,7 @@ export const getShopifyAdminWebsiteOrdersQueryCursorMax = 512;
 
 
 export const GetShopifyAdminWebsiteOrdersQueryParams = zod.object({
+  "search": zod.coerce.string().max(getShopifyAdminWebsiteOrdersQuerySearchMax).optional().describe('Search all website orders by order name, customer name, email, phone, or saved AWB number.'),
   "limit": zod.coerce.number().int().min(1).max(getShopifyAdminWebsiteOrdersQueryLimitMax).default(getShopifyAdminWebsiteOrdersQueryLimitDefault),
   "cursor": zod.coerce.string().max(getShopifyAdminWebsiteOrdersQueryCursorMax).optional()
 })

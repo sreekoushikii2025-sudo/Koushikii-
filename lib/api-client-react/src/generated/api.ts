@@ -144,7 +144,7 @@ export const getGetShopifyAdminWebsiteOrdersUrl = (params?: GetShopifyAdminWebsi
 }
 
 /**
- * Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records.
+ * Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records. Search matches order names, customer names and contact details, and saved AWB numbers across the full order history before pagination.
  * @summary List orders placed through the Chenetha website
  */
 export const getShopifyAdminWebsiteOrders = async (params?: GetShopifyAdminWebsiteOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminWebsiteOrdersResponse> => {

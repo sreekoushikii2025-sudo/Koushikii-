@@ -8,6 +8,11 @@
 
 export type GetShopifyAdminWebsiteOrdersParams = {
 /**
+ * Search all website orders by order name, customer name, email, phone, or saved AWB number.
+ * @maxLength 200
+ */
+search?: string;
+/**
  * @minimum 1
  * @maximum 100
  */

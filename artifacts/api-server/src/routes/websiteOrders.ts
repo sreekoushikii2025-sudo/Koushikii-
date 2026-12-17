@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, lt, or } from "drizzle-orm";
+import { and, desc, eq, exists, ilike, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
   GetShopifyAdminWebsiteOrdersQueryParams,
@@ -298,6 +298,7 @@ router.get("/shopify/admin/orders", async (req, res): Promise<void> => {
     return;
   }
   const { limit = 50, cursor: rawCursor } = parsed.data;
+  const search = parsed.data.search?.trim();
   const cursor = decodeCursor(rawCursor);
   if (rawCursor && !cursor) {
     res.status(400).json({ error: "The order list cursor is invalid. Refresh the page and try again." });
@@ -312,8 +313,28 @@ router.get("/shopify/admin/orders", async (req, res): Promise<void> => {
       eq(cashfreeCheckoutOrdersTable.paymentStatus, "refunded"),
       eq(cashfreeCheckoutOrdersTable.paymentStatus, "reconciliation_required"),
     );
+    const searchFilter = search
+      ? (() => {
+          const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+          return or(
+            ilike(cashfreeCheckoutOrdersTable.shopifyOrderName, pattern),
+            sql`${cashfreeCheckoutOrdersTable.checkoutSnapshot}->>'email' ILIKE ${pattern}`,
+            sql`${cashfreeCheckoutOrdersTable.checkoutSnapshot}->>'phone' ILIKE ${pattern}`,
+            sql`${cashfreeCheckoutOrdersTable.checkoutSnapshot}->'address'->>'recipient' ILIKE ${pattern}`,
+            exists(
+              db.select({ id: checkoutShipmentPackagesTable.id })
+                .from(checkoutShipmentPackagesTable)
+                .where(and(
+                  eq(checkoutShipmentPackagesTable.checkoutOrderId, cashfreeCheckoutOrdersTable.id),
+                  ilike(checkoutShipmentPackagesTable.awbCode, pattern),
+                )),
+            ),
+          );
+        })()
+      : null;
     const conditions = [
       orderFilter,
+      ...(searchFilter ? [searchFilter] : []),
       ...(cursor ? [or(
         lt(cashfreeCheckoutOrdersTable.createdAt, cursor.createdAt),
         and(
