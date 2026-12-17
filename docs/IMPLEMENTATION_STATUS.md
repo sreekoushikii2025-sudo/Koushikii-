@@ -77,10 +77,11 @@ in production.
   root exists in production data yet, so create it and its subclasses in Admin
   before the storefront section has content. A follow-up browser test reproduced
   a blocked quick-add root form because its required slug was blank; the form
-  now pre-fills the name and slug in the workspace. This correction has not been
-  deployed to Railway. The development Neon branch now contains the root plus
+  now pre-fills the name and slug, and this correction is included in the
+  2026-12-17 Railway release. The development Neon branch contains the root plus
   three example subclasses (Festive Edit, Everyday Edit, and Classic Drapes);
-  no Shopify product assignments or production data were changed.
+  no production Koushikii’s Edit categories or Shopify product assignments were
+  changed.
 - **Merchant-entered product identifiers:** new products now require a trimmed
   1–255 character custom ID, stored separately from Shopify’s native product ID
   and SKU in a private, unique `chenetha.custom_product_id` metafield. Editing
@@ -102,15 +103,22 @@ in production.
   search returned the published product after the approved custom-ID update.
   No other Shopify product data was changed. Focused API/browser tests,
   workspace typecheck, and Railway build passed.
+- **New Arrivals “View all pieces”:** the homepage link now opens Collections
+  with a new-arrivals-only filter, using the new-arrival tag or Shopify’s New
+  Arrivals collection instead of the full catalog. Included in the
+  2026-12-17 Railway release; no Shopify data was changed.
 - **Our Story video management:** the caption no longer identifies the clip as
   client-supplied. The video has a dedicated Storefront content record and can
   be replaced from Admin; its source path is shown to the merchant, and the
-  story clip is kept out of the separate Videos feed. The current video record
-  and additive migrations are applied only to the Replit development database.
-  Workspace typecheck, the focused Admin upload test, video-feed tests, and
-  Our Story English/Telugu/Hindi tests passed. Production schema/data and
-  Railway have not been changed; apply the migration before deploying this
-  feature.
+  story clip is kept out of the separate Videos feed. After approval, production
+  Neon received the additive placement enum, unique index, and one published
+  video record. Railway deployed commit
+  `82f37a649048f6d1f3a4cbb74d0328dbc675300e` on 2026-12-17. The live
+  `/api/site-content` returns the record, the MP4 serves successfully, and `/`,
+  `/api/readyz`, and `/api/site-content` returned HTTP 200. Workspace typecheck,
+  Railway build, focused Admin upload and video-feed tests, Our Story
+  English/Telugu/Hindi tests, and category taxonomy/navigation/archive browser
+  tests passed.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.
