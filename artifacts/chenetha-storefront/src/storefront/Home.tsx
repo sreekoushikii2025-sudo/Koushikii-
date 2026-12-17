@@ -176,11 +176,11 @@ function MakingJourney(){
   </div>
  </div>;
 }
-function ProductCarousel({title,copy,collection,products}:{title:string;copy:string;collection?:ShopifyProduct["collections"][number];products:ShopifyProduct[]}){
+function ProductCarousel({title,copy,collection,products,newArrivals=false}:{title:string;copy:string;collection?:ShopifyProduct["collections"][number];products:ShopifyProduct[];newArrivals?:boolean}){
   if(!products.length)return null;
-  const destination=collection?base+"Collections?collection="+encodeURIComponent(collection.handle):base+"Collections";
+  const destination=newArrivals?base+"Collections?new=1":collection?base+"Collections?collection="+encodeURIComponent(collection.handle):base+"Collections";
   return <section className="section home-product-section"><div className="wrap">
-   <div className="section-head"><div><h2>{collection?.title||title}</h2><p>{copy}</p></div><a className="link" href={destination}>{collection?"View collection →":"View all pieces →"}</a></div>
+   <div className="section-head"><div><h2>{collection?.title||title}</h2><p>{copy}</p></div><a className="link" href={destination}>{collection&&!newArrivals?"View collection →":"View all pieces →"}</a></div>
    <div className="products" role="region" aria-label={collection?.title||title}>{products.slice(0,4).map(product=><ShopifyProductCard key={product.id} product={product}/>)}</div>
   </div></section>;
 }
@@ -491,7 +491,7 @@ export function Home(){
   </div></section>
        <KoushikiiEditSection roots={editRoots} categories={displayCategories} previewSamples={previewSamples}/>
       <PremiumFeature collections={premiumCollections}/>
-      <ProductCarousel title="New Arrivals" copy="Discover the newest pieces in the collection." collection={newArrivalsCollection} products={newArrivalProducts}/>
+      <ProductCarousel title="New Arrivals" copy="Discover the newest pieces in the collection." collection={newArrivalsCollection} products={newArrivalProducts} newArrivals/>
     <section className="section" id="making-process" style={{scrollMarginTop:110}}><div className="wrap"><div className="section-head"><div><span className="eyebrow">From yarn to you</span><h2>What it takes to weave a master piece</h2><p>Follow the journey of a handwoven piece in these steps, from preparing the yarn to weaving on the loom. Each fibre, region and weaver has their own way of doing it.</p></div></div><MakingJourney/></div></section>
    <IndiaWeaves products={storefrontProducts}/>
    <Reviews items={voices}/>

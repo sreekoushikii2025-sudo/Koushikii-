@@ -1812,6 +1812,69 @@ test("all published products appear without collections and dynamic filters use 
   await context.close();
 });
 
+test("New Arrivals view-all link shows only products in the New Arrivals section", async () => {
+  const newArrival = productResponse.products[0];
+  const regularProduct = {
+    ...newArrival,
+    id: "gid://shopify/Product/regular",
+    handle: "classic-fixture",
+    title: "Classic silk saree",
+    tags: ["silk"],
+  };
+  const collectionArrival = {
+    ...regularProduct,
+    id: "gid://shopify/Product/collection-arrival",
+    handle: "collection-arrival-fixture",
+    title: "New arrivals collection saree",
+    collections: [{
+      id: "gid://shopify/Collection/new-arrivals",
+      handle: "new-arrivals",
+      title: "New Arrivals",
+    }],
+  };
+  const products = [newArrival, collectionArrival, regularProduct];
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route("**/api/shopify/products", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ products }),
+  }));
+  await context.route("**/api/site-content", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ items: [] }),
+  }));
+  await context.route("**/api/categories", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ categories: [] }),
+  }));
+
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}${fixtureUrl}?screen=home`);
+    const section = page.locator(".home-product-section").filter({
+      has: page.getByRole("heading", { name: "New Arrivals", exact: true }),
+    });
+    const viewAll = section.getByRole("link", { name: "View all pieces →" });
+    assert.equal(await viewAll.getAttribute("href"), "/Collections?new=1");
+    await viewAll.click();
+    await page.waitForURL(/\/Collections\?new=1/);
+    await page.getByRole("heading", { name: "New Arrivals", exact: true }).waitFor();
+    await page.getByTestId("card-shopify-fixture-saree").waitFor();
+    await page.getByTestId("card-shopify-collection-arrival-fixture").waitFor();
+    assert.equal(await page.getByTestId("card-shopify-classic-fixture").count(), 0);
+    assert.equal(await page.locator("[data-testid^='card-shopify-']").count(), 2);
+    await page.reload();
+    await page.getByTestId("card-shopify-fixture-saree").waitFor();
+    await page.getByTestId("card-shopify-collection-arrival-fixture").waitFor();
+    assert.equal(await page.locator("[data-testid^='card-shopify-']").count(), 2);
+  } finally {
+    await page.close();
+    await context.close();
+  }
+});
+
 test("a Shopify catalog failure never substitutes the sample catalog", async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();

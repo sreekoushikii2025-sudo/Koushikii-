@@ -11,6 +11,7 @@ import type { CatalogFilters } from "./_shared/catalog-filter";
 import {
   filterShopifyProducts,
   getAvailableShopifyCollections,
+  isNewArrival,
   isInPremiumCategory,
   isPremiumProduct,
   ShopifyProductGrid,
@@ -57,6 +58,11 @@ function readPremiumOnly() {
   return params.get("premium") === "1" || params.get("edit") === "premium";
 }
 
+function readNewArrivalsOnly() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("new") === "1" || params.get("edit") === "new";
+}
+
 function readPremiumCategory() {
   return new URLSearchParams(window.location.search).get("premiumCategory") || "";
 }
@@ -88,6 +94,7 @@ export function Collections() {
   const [draftCategoryIds, setDraftCategoryIds] = useState(readCategoryIds);
   const [premiumOnly, setPremiumOnly] = useState(readPremiumOnly);
   const [premiumCategory, setPremiumCategory] = useState(readPremiumCategory);
+  const [newArrivalsOnly, setNewArrivalsOnly] = useState(readNewArrivalsOnly);
   const [customIdSearch, setCustomIdSearch] = useState("");
   const liveProducts = catalog.data?.products || [];
   const normalizedQuery = applied.query.trim();
@@ -112,6 +119,7 @@ export function Collections() {
   const draftSelectedCategoryIds = new Set(draftCategoryIds);
   const availableCollections = getAvailableShopifyCollections(liveProducts);
   const availableCollectionHandles = new Set(availableCollections.map(({ handle }) => handle));
+  const newArrivalsCollection = availableCollections.find(({ title }) => title.trim().toLowerCase() === "new arrivals");
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -132,13 +140,14 @@ export function Collections() {
     categoryIds.forEach((id) => params.append("categoryId", id));
     if (premiumOnly) params.set("premium", "1");
     if (premiumCategory) params.set("premiumCategory", premiumCategory);
+    if (newArrivalsOnly) params.set("new", "1");
     if (applied.sort !== defaultFilters.sort) params.set("sort", applied.sort);
     const search = params.toString();
     const nextUrl = window.location.pathname + (search ? `?${search}` : "") + window.location.hash;
     if (nextUrl !== window.location.pathname + window.location.search + window.location.hash) {
       window.history.replaceState(null, "", nextUrl);
     }
-  }, [applied, categoryIds, premiumOnly, premiumCategory]);
+  }, [applied, categoryIds, premiumOnly, premiumCategory, newArrivalsOnly]);
 
   useEffect(() => {
     const next = readFilters();
@@ -146,6 +155,7 @@ export function Collections() {
     setDraft(next);
     setPremiumOnly(readPremiumOnly());
     setPremiumCategory(readPremiumCategory());
+    setNewArrivalsOnly(readNewArrivalsOnly());
     setCategoryIds(readCategoryIds());
     setDraftCategoryIds(readCategoryIds());
   }, [search]);
@@ -193,15 +203,16 @@ export function Collections() {
         return Boolean(category && productMatchesCategory(product, category, categories));
       }));
     return matches
+      .filter((product) => !newArrivalsOnly || isNewArrival(product) || Boolean(newArrivalsCollection && product.collections.some(({ handle }) => handle === newArrivalsCollection.handle)))
       .filter((product) => !premiumOnly || isPremiumProduct(product))
       .filter((product) => !premiumCategory || isInPremiumCategory(product, premiumCategory));
-  }, [liveProducts, applied, categoryIds, categories, premiumOnly, premiumCategory, customIdLookup.data, customIdSearch, normalizedQuery]);
+  }, [liveProducts, applied, categoryIds, categories, premiumOnly, premiumCategory, newArrivalsOnly, newArrivalsCollection, customIdLookup.data, customIdSearch, normalizedQuery]);
   const categoryOptions = categories.map((category) => ({
     category,
     label: categoryPath(category, categories),
     count: getCategoryProductCount(liveProducts, category, categories),
   }));
-  const activeCount = selectedCount(applied) + categoryIds.length + Number(premiumOnly) + Number(Boolean(premiumCategory));
+  const activeCount = selectedCount(applied) + categoryIds.length + Number(premiumOnly) + Number(Boolean(premiumCategory)) + Number(newArrivalsOnly);
 
   function toggleDraft(key: FilterKey, value: string) {
     setDraft((current) => {
@@ -225,6 +236,7 @@ export function Collections() {
     setCategoryIds([]);
     setPremiumOnly(false);
     setPremiumCategory("");
+    setNewArrivalsOnly(false);
   }
 
   function removeChip(key: FilterKey, value: string) {
@@ -242,8 +254,8 @@ export function Collections() {
   return <Shell>
     <PageHero
       eyebrow="SHOP THE COLLECTION"
-      title={selectedCategory?.name || (premiumOnly || legacyEdit === "premium" ? "Premium Collection" : legacyEdit === "new" ? "New Arrivals" : "The Drape Archive")}
-      subtitle={selectedCategory?.description || (premiumOnly ? "Explore premium pieces in the selected collection or regional tradition." : legacyEdit === "premium" || legacyEdit === "new" ? "Explore available pieces. Refine by material, tradition, technique and more." : "Loomed Slowly, Sold Honestly")}
+      title={selectedCategory?.name || (premiumOnly || legacyEdit === "premium" ? "Premium Collection" : newArrivalsOnly ? "New Arrivals" : "The Drape Archive")}
+      subtitle={selectedCategory?.description || (premiumOnly ? "Explore premium pieces in the selected collection or regional tradition." : premiumOnly || newArrivalsOnly ? "Explore available pieces. Refine by material, tradition, technique and more." : "Loomed Slowly, Sold Honestly")}
     />
     <main className="content wrap">
       {selectedCategory && <nav className="category-breadcrumbs" aria-label="Breadcrumb">
