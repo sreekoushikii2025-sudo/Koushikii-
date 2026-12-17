@@ -1,5 +1,12 @@
 import { ArrowRight } from "lucide-react";
+import { useGetSiteContent, getGetSiteContentQueryKey } from "@workspace/api-client-react";
 import { Shell, PageHero, base } from "./_shared";
+import {
+  ORIGINAL_OUR_STORY_POSTER_URL,
+  ORIGINAL_OUR_STORY_VIDEO_URL,
+  OUR_STORY_VIDEO_CAPTION,
+  OUR_STORY_VIDEO_PLACEMENT,
+} from "./ourStoryVideo";
 import "./OurStory.css";
 
 const values = [
@@ -22,6 +29,16 @@ const values = [
 ];
 
 export function OurStory() {
+  const content = useGetSiteContent({
+    query: { queryKey: getGetSiteContentQueryKey(), staleTime: 60_000 },
+  });
+  const managedVideo = content.data?.items.find(item =>
+    item.kind === "video_post" &&
+    item.placement === OUR_STORY_VIDEO_PLACEMENT &&
+    item.published &&
+    item.mediaUrl,
+  );
+
   return (
     <Shell>
       <PageHero
@@ -37,21 +54,16 @@ export function OurStory() {
             <figure className="story-illustration story-media">
               <video
                 className="story-video"
+                src={managedVideo?.mediaUrl || ORIGINAL_OUR_STORY_VIDEO_URL}
                 controls
                 playsInline
                 preload="metadata"
-                poster="/images/koushikii-home-weaver-poster.jpg"
+                poster={managedVideo?.imageUrl || ORIGINAL_OUR_STORY_POSTER_URL}
                 aria-label="A short video of a weaver working at a handloom."
               >
-                <source
-                  src="/media/chenetha-weaver-story.mp4"
-                  type="video/mp4"
-                />
                 Your browser does not support embedded video.
               </video>
-              <figcaption>
-                Client-supplied footage · One weaving moment; methods vary across makers and regions.
-              </figcaption>
+              <figcaption>{managedVideo?.body || OUR_STORY_VIDEO_CAPTION}</figcaption>
             </figure>
           </div>
 

@@ -4338,7 +4338,7 @@ components:
           enum: [hero_slide, home_image, care_image, customer_voice, video_post]
         placement:
           type: ["string", "null"]
-          enum: [fabric_tile, weave_tile, regional_handloom_tile, null]
+          enum: [fabric_tile, weave_tile, regional_handloom_tile, our_story_video, null]
         title:
           type: string
         eyebrow:
@@ -4421,7 +4421,7 @@ components:
           enum: [hero_slide, home_image, care_image, customer_voice, video_post]
         placement:
           type: ["string", "null"]
-          enum: [fabric_tile, weave_tile, regional_handloom_tile, null]
+          enum: [fabric_tile, weave_tile, regional_handloom_tile, our_story_video, null]
         title:
           type: string
           minLength: 1

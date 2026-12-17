@@ -227,3 +227,19 @@ test("phone loading and empty feed states stay readable without horizontal scrol
   assert.ok(await page.getByText("New videos will appear here when the store publishes them.").isVisible());
   await context.close();
 });
+
+test("Our Story video is not duplicated in the shop video feed", async () => {
+  const storyVideo = {
+    ...videos[0],
+    id: "our-story-video-fixture",
+    title: "A moment at the loom",
+    placement: "our_story_video",
+    mediaUrl: "/media/chenetha-weaver-story.mp4",
+    linkedProductId: null,
+  };
+  const { context, page } = await openFeed({ items: [...videos, storyVideo] });
+  await page.getByRole("heading", { name: "MP4 handloom clip" }).waitFor();
+  assert.equal(await page.locator(".video-card").count(), 2);
+  assert.equal(await page.getByRole("heading", { name: "A moment at the loom" }).count(), 0);
+  await context.close();
+});

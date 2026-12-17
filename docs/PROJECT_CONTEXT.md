@@ -65,7 +65,9 @@ The app database stores operational/editorial data, not a replacement Shopify
 catalog:
 
 - `site_content_items`: hero, tile, Saree Care fabric images, video, and other
-  editorial content, including publication/approval controls.
+  editorial content, including publication/approval controls. The Our Story
+  loom video is a dedicated `video_post` placement, editable from Storefront
+  content; it stays separate from the shopper video feed.
 - `storefront_discount_promotions`: presentation/marketing metadata tied to
   Shopify discount identifiers.
 - `storefront_return_settings`: return-claim policy settings.

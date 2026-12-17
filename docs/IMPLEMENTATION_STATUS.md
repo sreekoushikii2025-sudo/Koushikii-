@@ -1,6 +1,6 @@
 # Implementation status
 
-**Snapshot date:** 2026-12-15
+**Snapshot date:** 2026-12-17
 **Scope:** Repository state plus the currently available conversation and
 project memory. This file does not claim that every provider flow was exercised
 in production.
@@ -102,6 +102,15 @@ in production.
   search returned the published product after the approved custom-ID update.
   No other Shopify product data was changed. Focused API/browser tests,
   workspace typecheck, and Railway build passed.
+- **Our Story video management:** the caption no longer identifies the clip as
+  client-supplied. The video has a dedicated Storefront content record and can
+  be replaced from Admin; its source path is shown to the merchant, and the
+  story clip is kept out of the separate Videos feed. The current video record
+  and additive migrations are applied only to the Replit development database.
+  Workspace typecheck, the focused Admin upload test, video-feed tests, and
+  Our Story English/Telugu/Hindi tests passed. Production schema/data and
+  Railway have not been changed; apply the migration before deploying this
+  feature.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.

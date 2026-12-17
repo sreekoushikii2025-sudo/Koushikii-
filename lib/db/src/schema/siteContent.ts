@@ -13,6 +13,7 @@ export const siteContentPlacementEnum = pgEnum("site_content_placement", [
   "fabric_tile",
   "weave_tile",
   "regional_handloom_tile",
+  "our_story_video",
 ]);
 export const siteContentImageFitEnum = pgEnum("site_content_image_fit", ["cover", "contain"]);
 export const siteContentImageAspectRatioEnum = pgEnum("site_content_image_aspect_ratio", [

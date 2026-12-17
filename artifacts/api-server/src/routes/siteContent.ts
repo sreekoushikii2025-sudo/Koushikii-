@@ -31,6 +31,7 @@ const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
 const CARE_FABRICS = ["Cotton", "Silk", "Cotton-silk", "Wool & other blends"] as const;
+const ORIGINAL_OUR_STORY_VIDEO_URL = "/media/chenetha-weaver-story.mp4";
 
 function toResponseItem(row: SiteContent) {
   return {
@@ -107,6 +108,15 @@ function invalidContentMessage(input: {
   if (input.kind === "customer_voice" && input.published && !input.approved) {
     return "Confirm the customer's approval before publishing their voice.";
   }
+  if (input.placement === "our_story_video" && input.kind !== "video_post") {
+    return "Only a video post can be assigned to the Our Story page.";
+  }
+  if (input.kind === "video_post" && input.placement && input.placement !== "our_story_video") {
+    return "Choose the Videos page or the Our Story page for this video.";
+  }
+  if (input.placement === "our_story_video" && !input.published) {
+    return "The Our Story video must stay published. Upload a replacement when needed.";
+  }
   if (input.kind === "video_post" && !input.mediaUrl) {
     return "Upload a video before saving this post.";
   }
@@ -133,8 +143,12 @@ async function normalizeMediaUrl(
   value: string | null,
   mediaKind: "image" | "video",
   ownerId: string,
+  allowOriginalOurStoryVideo = false,
 ) {
   if (!value) return null;
+  if (mediaKind === "video" && allowOriginalOurStoryVideo && value === ORIGINAL_OUR_STORY_VIDEO_URL) {
+    return value;
+  }
   const assetId = siteContentAssetIdFromUrl(value);
   if (assetId) {
     const file = await getSiteContentAssetFile(assetId);
@@ -170,7 +184,7 @@ async function normalizeMediaUrl(
 async function prepareInput(
   input: {
     kind: "hero_slide" | "home_image" | "care_image" | "customer_voice" | "video_post";
-    placement: "fabric_tile" | "weave_tile" | "regional_handloom_tile" | null;
+    placement: "fabric_tile" | "weave_tile" | "regional_handloom_tile" | "our_story_video" | null;
     title: string;
     eyebrow: string | null;
     body: string | null;
@@ -196,7 +210,12 @@ async function prepareInput(
   if (message) throw new Error(message);
   const imageUrl = await normalizeMediaUrl(input.imageUrl, "image", ownerId);
   const mobileImageUrl = await normalizeMediaUrl(input.mobileImageUrl, "image", ownerId);
-  const mediaUrl = await normalizeMediaUrl(input.mediaUrl, "video", ownerId);
+  const mediaUrl = await normalizeMediaUrl(
+    input.mediaUrl,
+    "video",
+    ownerId,
+    input.kind === "video_post" && input.placement === "our_story_video",
+  );
   return {
     ...input,
     title: input.kind === "care_image"
@@ -222,6 +241,16 @@ async function careImageTitleInUse(title: string, exceptId?: string) {
       sql`lower(${siteContentTable.title}) = ${title.trim().toLowerCase()}`,
     ));
   return matches.some((item) => item.id !== exceptId);
+}
+
+async function ourStoryVideoInUse(exceptId?: string) {
+  const [existing] = await db.select({ id: siteContentTable.id }).from(siteContentTable)
+    .where(and(
+      eq(siteContentTable.kind, "video_post"),
+      eq(siteContentTable.placement, "our_story_video"),
+    ))
+    .limit(1);
+  return Boolean(existing && existing.id !== exceptId);
 }
 
 async function removeUnreferencedAssets(candidates: Array<string | null>) {
@@ -294,6 +323,13 @@ router.post("/site-content", requireMerchantAdmin, async (req, res) => {
     if (parsed.data.kind === "care_image" && await careImageTitleInUse(parsed.data.title)) {
       return res.status(409).json({ error: "This fabric already has a Saree Care image. Edit its existing entry instead." });
     }
+    if (
+      parsed.data.kind === "video_post" &&
+      parsed.data.placement === "our_story_video" &&
+      await ourStoryVideoInUse()
+    ) {
+      return res.status(409).json({ error: "An Our Story video already exists. Edit that video instead." });
+    }
     if (parsed.data.kind === "home_image" && parsed.data.placement) {
       const [existing] = await db.select({ id: siteContentTable.id }).from(siteContentTable).where(and(
         eq(siteContentTable.kind, "home_image"),
@@ -329,10 +365,24 @@ router.put("/site-content/:id", requireMerchantAdmin, async (req, res) => {
       .where(eq(siteContentTable.id, params.data.id));
     if (!previous) return res.status(404).json({ error: "This content item no longer exists." });
     if (
+      previous.kind === "video_post" &&
+      previous.placement === "our_story_video" &&
+      (parsed.data.kind !== "video_post" || parsed.data.placement !== "our_story_video")
+    ) {
+      return res.status(409).json({ error: "The Our Story video record cannot be moved. Replace its media instead." });
+    }
+    if (
       parsed.data.kind === "care_image" &&
       await careImageTitleInUse(parsed.data.title, params.data.id)
     ) {
       return res.status(409).json({ error: "This fabric already has a Saree Care image. Edit its existing entry instead." });
+    }
+    if (
+      parsed.data.kind === "video_post" &&
+      parsed.data.placement === "our_story_video" &&
+      await ourStoryVideoInUse(params.data.id)
+    ) {
+      return res.status(409).json({ error: "An Our Story video already exists. Edit that video instead." });
     }
     const input = await prepareInput(parsed.data, ownerId);
     const [row] = await db.update(siteContentTable)
@@ -357,6 +407,12 @@ router.put("/site-content/:id", requireMerchantAdmin, async (req, res) => {
 router.delete("/site-content/:id", requireMerchantAdmin, async (req, res) => {
   const params = UpdateSiteContentParams.safeParse(req.params);
   if (!params.success) return res.status(400).json({ error: "Invalid content item." });
+  const [item] = await db.select().from(siteContentTable)
+    .where(eq(siteContentTable.id, params.data.id));
+  if (!item) return res.status(404).json({ error: "This content item no longer exists." });
+  if (item.kind === "video_post" && item.placement === "our_story_video") {
+    return res.status(409).json({ error: "The Our Story video record is protected. Upload a replacement instead." });
+  }
   const [row] = await db.delete(siteContentTable)
     .where(eq(siteContentTable.id, params.data.id))
     .returning();

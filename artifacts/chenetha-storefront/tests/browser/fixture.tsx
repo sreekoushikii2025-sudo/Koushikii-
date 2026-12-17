@@ -15,6 +15,13 @@ import { CatalogCategoriesAdmin } from "../../src/admin/CatalogCategoriesAdmin";
 import { Header } from "../../src/storefront/_shared";
 import { ShopperPreferencesProvider } from "../../src/storefront/ShopperPreferences";
 import { SareeCare } from "../../src/storefront/SareeCare";
+import {
+  ORIGINAL_OUR_STORY_POSTER_URL,
+  ORIGINAL_OUR_STORY_VIDEO_URL,
+  OUR_STORY_VIDEO_CAPTION,
+  OUR_STORY_VIDEO_PLACEMENT,
+  OUR_STORY_VIDEO_TITLE,
+} from "../../src/storefront/ourStoryVideo";
 
 const browserFixtureClerk = {
   loaded: true,
@@ -172,6 +179,31 @@ const existingHomeImage: SiteContentItem = {
   createdAt: "2026-11-19T00:00:00.000Z",
   updatedAt: "2026-11-19T00:00:00.000Z",
 };
+const ourStoryVideo: SiteContentItem = {
+  id: "our-story-video-fixture",
+  kind: "video_post",
+  placement: OUR_STORY_VIDEO_PLACEMENT,
+  title: OUR_STORY_VIDEO_TITLE,
+  eyebrow: null,
+  body: OUR_STORY_VIDEO_CAPTION,
+  imageUrl: ORIGINAL_OUR_STORY_POSTER_URL,
+  mobileImageUrl: null,
+  imageFit: "cover",
+  desktopImageAspectRatio: "4:3",
+  mobileImageAspectRatio: "5:4",
+  mediaUrl: ORIGINAL_OUR_STORY_VIDEO_URL,
+  altText: null,
+  focalPointX: null,
+  focalPointY: null,
+  ctaLabel: null,
+  ctaUrl: null,
+  linkedProductId: null,
+  sortOrder: 0,
+  published: true,
+  approved: false,
+  createdAt: "2026-12-17T00:00:00.000Z",
+  updatedAt: "2026-12-17T00:00:00.000Z",
+};
 
 function HeroEditorFixture({ orientation }: { orientation: string }) {
   const [closed, setClosed] = useState(false);
@@ -232,6 +264,9 @@ function Fixture() {
   if (screen === "home-image-editor") return closed
     ? <p data-testid="home-image-editor-closed">Home image editor closed</p>
     : <main className="merchant-app"><ContentEditor kind="home_image" existingItems={params.get("existing") === "1" ? [existingHomeImage] : []} onClose={() => setClosed(true)}/></main>;
+  if (screen === "our-story-video-editor") return closed
+    ? <p data-testid="our-story-video-editor-closed">Our Story video editor closed</p>
+    : <main className="merchant-app"><ContentEditor item={ourStoryVideo} kind="video_post" existingItems={[ourStoryVideo]} onClose={() => setClosed(true)}/></main>;
   if (screen === "care-image-editor") return closed
     ? <p data-testid="care-image-editor-closed">Care image editor closed</p>
     : <main className="merchant-app"><ContentEditor kind="care_image" onClose={() => setClosed(true)}/></main>;

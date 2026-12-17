@@ -16,4 +16,5 @@ export const SiteContentItemPlacement = {
   fabric_tile: 'fabric_tile',
   weave_tile: 'weave_tile',
   regional_handloom_tile: 'regional_handloom_tile',
+  our_story_video: 'our_story_video',
 } as const;

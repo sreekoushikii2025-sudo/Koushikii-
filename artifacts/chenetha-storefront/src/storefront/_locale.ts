@@ -827,7 +827,7 @@ const phrases: Record<string, [string, string]> = {
   "Rooted in Indian handloom traditions, Chenetha by Koushikii invites you to discover each weave and the hands behind it.": ["భారతీయ చేనేత సంప్రదాయాల్లో పాతుకుపోయిన Chenetha by Koushikii, ప్రతి నేతను మరియు దాని వెనుక ఉన్న చేతులను తెలుసుకోవాలని మిమ్మల్ని ఆహ్వానిస్తుంది.", "भारतीय हथकरघा परंपराओं से जुड़ा Chenetha by Koushikii आपको हर बुनाई और उसके पीछे के हाथों को जानने के लिए आमंत्रित करता है।"],
   "A moment at the loom": ["మగ్గం దగ్గర ఒక క్షణం", "करघे पर एक पल"],
   "A saree takes shape, one pass at a time.": ["ఒక్కో అల్లికతో చీర రూపం దాలుస్తుంది.", "हर चाल के साथ साड़ी आकार लेती है।"],
-  "Client-supplied footage · One weaving moment; methods vary across makers and regions.": ["క్లయింట్ అందించిన దృశ్యం · ఇది ఒక నేత విధానం మాత్రమే; ప్రాంతం, నేతగారిని బట్టి పద్ధతులు మారుతాయి.", "क्लाइंट द्वारा दिया गया वीडियो · बुनाई का एक पल; तरीके क्षेत्र और कारीगर के अनुसार बदलते हैं।"],
+  "One weaving moment; methods vary across makers and regions.": ["నేతలోని ఒక క్షణం; ప్రాంతం, నేతకారులను బట్టి పద్ధతులు మారుతాయి.", "बुनाई का एक पल; तरीके क्षेत्र और कारीगर के अनुसार बदलते हैं।"],
   "A short video of a weaver working at a handloom.": ["చేతిమగ్గంపై పని చేస్తున్న నేతగారి చిన్న వీడియో.", "हथकरघे पर काम करते बुनकर का छोटा वीडियो।"],
   "Your browser does not support embedded video.": ["మీ బ్రౌజర్ పొందుపరిచిన వీడియోను చూపలేకపోతోంది.", "आपका ब्राउज़र एम्बेड किया गया वीडियो नहीं चला सकता।"],
   "The beauty is in the making": ["అందం తయారీ విధానంలో ఉంది", "सुंदरता बनाने की प्रक्रिया में है"],

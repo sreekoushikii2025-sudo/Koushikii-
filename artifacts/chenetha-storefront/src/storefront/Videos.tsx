@@ -2,6 +2,7 @@ import { ArrowRight, CircleAlert, Film } from "lucide-react";
 import { useGetSiteContent, getGetSiteContentQueryKey, type ShopifyProduct, type SiteContentItem } from "@workspace/api-client-react";
 import { Shell, base } from "./_shared";
 import { useShopifyCatalog } from "./ShopifyCatalog";
+import { OUR_STORY_VIDEO_PLACEMENT } from "./ourStoryVideo";
 import "./_video-commerce.css";
 
 export function VideoPostCard({ post, product, disableProductLink = false }: {
@@ -22,7 +23,12 @@ export function VideoPostCard({ post, product, disableProductLink = false }: {
 export function Videos() {
   const content = useGetSiteContent({ query: { queryKey: getGetSiteContentQueryKey(), staleTime: 60_000 } });
   const catalog = useShopifyCatalog();
-  const posts = (content.data?.items || []).filter(item => item.kind === "video_post" && item.published && item.mediaUrl).sort((a, b) => a.sortOrder - b.sortOrder);
+  const posts = (content.data?.items || []).filter(item =>
+    item.kind === "video_post" &&
+    item.placement !== OUR_STORY_VIDEO_PLACEMENT &&
+    item.published &&
+    item.mediaUrl,
+  ).sort((a, b) => a.sortOrder - b.sortOrder);
   const products = catalog.data?.products || [];
   return <Shell>
     <main className="video-page">

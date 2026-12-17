@@ -70,29 +70,47 @@ after(async () => {
 test("Our Story language persists after reload and returning from another page", async () => {
   const page = await browser.newPage();
   try {
+    await page.route("**/api/site-content", route => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [{
+          id: "our-story-video-fixture",
+          kind: "video_post",
+          placement: "our_story_video",
+          title: "A moment at the loom",
+          eyebrow: null,
+          body: "One weaving moment; methods vary across makers and regions.",
+          imageUrl: "/images/koushikii-home-weaver-poster.jpg",
+          mediaUrl: "/media/chenetha-weaver-story.mp4",
+          published: true,
+        }],
+      }),
+    }));
     await page.goto(`${origin}/OurStory`);
     const language = page.getByTestId("select-language");
     const title = page.getByRole("heading", { level: 1 });
     const caption = page.locator(".story-media figcaption");
+    const videoSource = page.locator(".story-media video");
     const familyParagraph = page.locator(".story-origin-copy p").first();
     const fibreParagraph = page.locator(".story-origin-copy p").nth(2);
 
     const translations = {
       en: {
         title: "A story in every thread",
-        caption: /Client-supplied footage · One weaving moment/,
+        caption: /One weaving moment; methods vary across makers and regions/,
         family: /Every weave has a story; ours began with family/,
         fibre: /We believe true beauty lies in the purity of the thread/,
       },
       te: {
         title: "ప్రతి దారంలో ఒక కథ",
-        caption: /క్లయింట్ అందించిన దృశ్యం/,
+        caption: /నేతలోని ఒక క్షణం/,
         family: /మా కథ కుటుంబంతో మొదలైంది/,
         fibre: /నిజమైన అందం దారపు స్వచ్ఛతలోనే ఉందని మేము నమ్ముతాము/,
       },
       hi: {
         title: "हर धागे में एक कहानी",
-        caption: /क्लाइंट द्वारा दिया गया वीडियो/,
+        caption: /बुनाई का एक पल/,
         family: /हमारी शुरुआत परिवार से हुई/,
         fibre: /हम मानते हैं कि असली सुंदरता धागे की शुद्धता में है/,
       },
@@ -107,6 +125,8 @@ test("Our Story language persists after reload and returning from another page",
       assert.equal(await language.inputValue(), selectedLanguage);
       await title.getByText(expected.title, { exact: true }).waitFor();
       assert.match(await caption.textContent(), expected.caption);
+      assert.equal(await videoSource.getAttribute("src"), "/media/chenetha-weaver-story.mp4");
+      assert.doesNotMatch(await caption.textContent(), /Client-supplied footage/);
       assert.match(await familyParagraph.textContent(), expected.family);
       assert.match(await fibreParagraph.textContent(), expected.fibre);
     };

@@ -9,7 +9,7 @@ const storyCopy = [
   "A moment at the loom",
   "A short video of a weaver working at a handloom.",
   "Your browser does not support embedded video.",
-  "Client-supplied footage · One weaving moment; methods vary across makers and regions.",
+  "One weaving moment; methods vary across makers and regions.",
   "The thought behind Chenetha",
   "Look beyond the finished drape.",
   "Every weave has a story; ours began with family. What started as a heartfelt family conversation grew into a labour of love dedicated to celebrating India’s rich textile heritage.",

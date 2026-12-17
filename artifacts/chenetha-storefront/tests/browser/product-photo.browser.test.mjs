@@ -1410,3 +1410,43 @@ test("editing a product shows and updates its saved custom ID", async () => {
   assert.equal(mutations[0].body.customProductId, "KOU-EDIT-042");
   await edited.context.close();
 });
+
+test("Our Story video record shows its source and saves an uploaded replacement", async () => {
+  const { context, page } = await openForm();
+  let savedContent;
+
+  await page.route("**/api/site-content/uploads", route => route.fulfill({
+    status: 201,
+    contentType: "application/json",
+    body: JSON.stringify({
+      uploadUrl: "https://cdn.example.test/our-story-video-upload",
+      assetUrl: "/api/site-content/media/our-story-video-upload",
+    }),
+  }));
+  await page.route("https://cdn.example.test/our-story-video-upload", route => route.fulfill({ status: 200 }));
+  await page.route("**/api/site-content/our-story-video-fixture", async route => {
+    savedContent = route.request().postDataJSON();
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...savedContent, id: "our-story-video-fixture" }) });
+  });
+
+  await page.goto(`${origin}/tests/browser/fixture.html?screen=our-story-video-editor`);
+  await page.getByRole("dialog").waitFor();
+  await page.getByTestId("our-story-video-source").getByText(/Original site video file: \/media\/chenetha-weaver-story\.mp4/).waitFor();
+  assert.equal(await page.getByRole("textbox", { name: "Caption" }).inputValue(), "One weaving moment; methods vary across makers and regions.");
+  assert.equal(await page.getByRole("checkbox", { name: /Publish/ }).isDisabled(), true);
+
+  await page.getByRole("textbox", { name: "Caption" }).fill("A new approved caption.");
+  await page.locator('.content-media-field input[type="file"]').first().setInputFiles({
+    name: "loom-story.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("fixture video"),
+  });
+  await page.getByTestId("our-story-video-source").getByText(/Uploaded through Storefront content/).waitFor();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByTestId("our-story-video-editor-closed").waitFor();
+
+  assert.equal(savedContent.placement, "our_story_video");
+  assert.equal(savedContent.mediaUrl, "/api/site-content/media/our-story-video-upload");
+  assert.equal(savedContent.body, "A new approved caption.");
+  await context.close();
+});

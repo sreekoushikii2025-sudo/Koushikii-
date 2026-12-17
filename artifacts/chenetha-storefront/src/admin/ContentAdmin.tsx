@@ -11,10 +11,17 @@ import {
 import { AdminLayout } from "./Admin";
 import { ContentPreview } from "./ContentPreview";
 import { getCategoryRoots } from "../storefront/catalogTaxonomy";
+import {
+  ORIGINAL_OUR_STORY_POSTER_URL,
+  ORIGINAL_OUR_STORY_VIDEO_URL,
+  OUR_STORY_VIDEO_CAPTION,
+  OUR_STORY_VIDEO_PLACEMENT,
+  OUR_STORY_VIDEO_TITLE,
+} from "../storefront/ourStoryVideo";
 import "./ContentAdmin.css";
 
 type Kind = SiteContentInput["kind"];
-type Placement = "fabric_tile" | "weave_tile" | "regional_handloom_tile";
+type Placement = Exclude<NonNullable<SiteContentInput["placement"]>, null>;
 type Draft = SiteContentInput & { placement: Placement | null };
 const careFabricOptions = ["Cotton", "Silk", "Cotton-silk", "Wool & other blends"];
 const emptyDraft = (kind: Kind = "hero_slide"): Draft => ({
@@ -37,6 +44,17 @@ const labels: Record<Kind, string> = { hero_slide: "Hero slides", home_image: "H
 const acceptedImage = ["image/jpeg", "image/png", "image/webp"];
 const acceptedVideo = ["video/mp4", "video/webm"];
 const readable = (error: unknown) => error instanceof Error ? error.message.replace(/^HTTP \d+ [^:]*:\s*/, "") : "Please try again.";
+
+function videoSourceLabel(url: string | null) {
+  if (!url) return "No video file selected.";
+  if (url === ORIGINAL_OUR_STORY_VIDEO_URL) {
+    return `Original site video file: ${url}`;
+  }
+  if (url.startsWith("/api/site-content/media/")) {
+    return `Uploaded through Storefront content and stored as ${url}`;
+  }
+  return `Video source: ${url}`;
+}
 
 function uploadFile(file: File, uploadUrl: string, onProgress: (value: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -68,6 +86,7 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
   const previewTriggerRef = useRef<HTMLButtonElement>(null);
   const hadPreviewOpen = useRef(false);
   const busy = create.isPending || update.isPending || requestUpload.isPending || !!progress;
+  const isOurStoryVideo = kind === "video_post" && draft.placement === OUR_STORY_VIDEO_PLACEMENT;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(current => ({ ...current, [key]: value }));
   const homeField = draft.placement === "fabric_tile" ? "fabric"
     : draft.placement === "weave_tile" ? "craftTechnique"
@@ -113,6 +132,36 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
     }
     setTargetItem(undefined);
     setDraft(current => ({ ...current, title, placement: null }));
+  };
+  const chooseVideoPlacement = (value: string) => {
+    const placement = value ? value as Placement : null;
+    if (placement === OUR_STORY_VIDEO_PLACEMENT) {
+      const existing = existingItems.find(candidate =>
+        candidate.kind === "video_post" &&
+        candidate.placement === OUR_STORY_VIDEO_PLACEMENT &&
+        candidate.id !== targetItem?.id,
+      );
+      if (existing) {
+        setTargetItem(existing);
+        setDraft(draftFromItem(existing));
+        setPreviews({});
+        setError("");
+        return;
+      }
+    }
+    if (!item) setTargetItem(undefined);
+    setError("");
+    setDraft(current => ({
+      ...current,
+      placement,
+      ...(placement === OUR_STORY_VIDEO_PLACEMENT ? {
+        title: current.title || OUR_STORY_VIDEO_TITLE,
+        body: current.body || OUR_STORY_VIDEO_CAPTION,
+        mediaUrl: current.mediaUrl || ORIGINAL_OUR_STORY_VIDEO_URL,
+        imageUrl: current.imageUrl || ORIGINAL_OUR_STORY_POSTER_URL,
+        published: true,
+      } : {}),
+    }));
   };
   useEffect(() => () => localPreviewUrls.current.forEach(URL.revokeObjectURL), []);
   useEffect(() => {
@@ -180,6 +229,7 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
       <header className="modal-head"><div><span className="eyebrow">STOREFRONT CONTENT</span><h2 id="content-editor-title">{targetItem ? "Edit" : "Add"} {labels[kind].replace(/s$/, "").toLowerCase()}</h2></div><button className="icon-button" type="button" disabled={busy} onClick={onClose} aria-label="Close"><X size={18}/></button></header>
       <form className="admin-form" onSubmit={submit}>
           {kind === "home_image" && <label>Homepage row<select required value={draft.placement || ""} onChange={event => {const placement=(event.target.value||null) as Placement|null;if(!item)setTargetItem(undefined);setDraft(current=>({...current,placement,title:""}));}}><option value="">Choose a homepage row</option><option value="fabric_tile">Shop by Fabric</option><option value="weave_tile">Shop by Weave</option><option value="regional_handloom_tile">Shop by Collection</option></select><span className="field-note">Fabric and weave descriptions can be added without an image. Collection tiles still require an image.</span></label>}
+          {kind === "video_post" && <label>Video destination<select value={draft.placement || ""} onChange={event => chooseVideoPlacement(event.target.value)} disabled={Boolean(targetItem?.placement === OUR_STORY_VIDEO_PLACEMENT)}><option value="">Videos page</option><option value={OUR_STORY_VIDEO_PLACEMENT}>Our Story page{existingItems.some(existing => existing.kind === "video_post" && existing.placement === OUR_STORY_VIDEO_PLACEMENT && existing.id !== targetItem?.id) ? " · edit current" : ""}</option></select><span className="field-note">Choose Our Story to manage the video shown on the Our Story page.</span></label>}
          {kind === "home_image"
             ? <label>Category<select required value={draft.title} onChange={event => chooseHomeCategory(event.target.value)} disabled={!draft.placement || availableHomeImageOptions.length === 0}><option value="">Choose a category</option>{availableHomeImageOptions.map(value => {const exists=existingItems.some(existing=>existing.kind==="home_image"&&existing.placement===draft.placement&&existing.title.trim().toLowerCase()===value.trim().toLowerCase());return <option key={value} value={value}>{value}{exists?" · edit existing":""}</option>;})}</select><span className="field-note" data-testid="category-options-status">{availableHomeImageOptions.length ? "Categories come from Category Management; existing content can be selected and edited." : taxonomyQuery.isLoading ? "Loading managed categories…" : "No parent categories exist for this row yet. Add one in Category Management."}</span>{draft.placement && availableHomeImageOptions.length === 0 && !taxonomyQuery.isLoading && <button className="text-button" type="button" onClick={() => void taxonomyQuery.refetch()}>Retry loading categories</button>}</label>
             : kind === "care_image"
@@ -191,6 +241,7 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
         {kind === "customer_voice" && <label>Exact customer-supplied quote<textarea required rows={5} maxLength={3000} value={draft.body || ""} onChange={event => set("body", event.target.value || null)} placeholder="Paste the approved quote exactly as supplied"/></label>}
           {kind !== "video_post" ? <MediaField label="Image" url={previews.imageUrl || draft.imageUrl} required={kind === "hero_slide" || kind === "care_image" || (kind === "home_image" && draft.placement === "regional_handloom_tile")} accept="image/jpeg,image/png,image/webp" onFile={file => void upload(file, "imageUrl")} onUrl={url => { set("imageUrl", url || null); if ((kind === "hero_slide" || (kind === "home_image" && draft.placement === "regional_handloom_tile")) && url !== draft.imageUrl) setDraft(current => ({ ...current, focalPointX: null, focalPointY: null })); if (!url) setPreviews(current => ({ ...current, imageUrl: undefined })); }}/> :
           <><MediaField label="Video file" url={previews.mediaUrl || draft.mediaUrl} required accept="video/mp4,video/webm" video onFile={file => void upload(file, "mediaUrl")} onUrl={url => { set("mediaUrl", url || null); if (!url) setPreviews(current => ({ ...current, mediaUrl: undefined })); }}/><MediaField label="Poster image" url={previews.imageUrl || draft.imageUrl} accept="image/jpeg,image/png,image/webp" onFile={file => void upload(file, "imageUrl")} onUrl={url => { set("imageUrl", url || null); if (!url) setPreviews(current => ({ ...current, imageUrl: undefined })); }}/></>}
+          {isOurStoryVideo && <p className="field-note" data-testid="our-story-video-source">{videoSourceLabel(draft.mediaUrl)}</p>}
          {kind === "home_image" && draft.placement === "regional_handloom_tile" && <>
            <MediaField label="Mobile image" url={previews.mobileImageUrl || draft.mobileImageUrl} accept="image/jpeg,image/png,image/webp" onFile={file => void upload(file, "mobileImageUrl")} onUrl={url => { set("mobileImageUrl", url || null); if (!url) setPreviews(current => ({ ...current, mobileImageUrl: undefined })); }}/>
            <CollectionImageSettings
@@ -205,7 +256,7 @@ export function ContentEditor({ item, kind, onClose, existingItems = [] }: { ite
         {kind === "hero_slide" && <div className="form-row"><label>Button label<input maxLength={80} value={draft.ctaLabel || ""} onChange={event => set("ctaLabel", event.target.value || null)} placeholder="Explore the collection"/></label><label>Button destination<input maxLength={2048} value={draft.ctaUrl || ""} onChange={event => set("ctaUrl", event.target.value || null)} placeholder="/Collections"/></label></div>}
         {kind === "video_post" && <label>Link to a live Shopify product <span className="label-hint">Optional</span><select value={draft.linkedProductId || ""} onChange={event => set("linkedProductId", event.target.value || null)}><option value="">No linked product</option>{(shopify.data?.products || []).filter(product => product.status === "ACTIVE").map(product => <option key={product.id} value={product.id}>{product.title}</option>)}</select></label>}
         {kind === "customer_voice" && <label className="check-line"><input type="checkbox" checked={draft.approved} onChange={event => set("approved", event.target.checked)}/><span><b>Quote approved for publication</b><small>Only publish the exact quote supplied and approved by the customer.</small></span></label>}
-        <div className="form-row"><label>Display order<input type="number" min="0" max="10000" value={draft.sortOrder} onChange={event => set("sortOrder", Number(event.target.value))}/></label><label className="check-line content-publish"><input type="checkbox" checked={draft.published} onChange={event => set("published", event.target.checked)}/><span><b>Publish</b><small>Visible on the public storefront.</small></span></label></div>
+         <div className="form-row"><label>Display order<input type="number" min="0" max="10000" value={draft.sortOrder} onChange={event => set("sortOrder", Number(event.target.value))}/></label><label className="check-line content-publish"><input type="checkbox" checked={draft.published} disabled={isOurStoryVideo} onChange={event => set("published", event.target.checked)}/><span><b>Publish</b><small>{isOurStoryVideo ? "This Our Story video stays published; upload a replacement to change it." : "Visible on the public storefront."}</small></span></label></div>
         {progress && <div className="content-upload-progress" role="status"><span>{progress.label}</span><progress max="100" value={progress.value}/><b>{progress.value}%</b></div>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="modal-actions content-editor-actions"><button ref={previewTriggerRef} className="button button-quiet" type="button" disabled={busy} onClick={() => setPreviewOpen(true)}><Eye size={15}/> Preview</button><span className="content-editor-actions-spacer"/><button className="button button-quiet" type="button" disabled={busy} onClick={onClose}>Cancel</button><button className="button button-primary" type="submit" disabled={busy || !draft.title.trim()}>{busy ? "Working…" : targetItem ? "Save changes" : "Save content"}</button></div>
@@ -376,9 +427,9 @@ export function AdminContent() {
     {content.isLoading ? <div className="content-skeleton" aria-label="Loading content"><span/><span/><span/></div> : content.isError ? <div className="content-empty"><CircleAlert size={22}/><h2>Content could not load</h2><p>{readable(content.error)}</p><button className="button button-quiet" onClick={() => void content.refetch()}><RefreshCw size={15}/> Try again</button></div> :
       items.length ? <div className="content-item-list">{items.map(item => <article className="content-row" key={item.id}>
         <div className="content-preview">{item.kind === "video_post" ? item.imageUrl ? <img src={item.imageUrl} alt=""/> : <Film size={22}/> : item.imageUrl ? <img src={item.imageUrl} alt=""/> : <MessageSquareQuote size={22}/>}</div>
-          <div className="content-row-copy"><span className="eyebrow">{item.kind === "home_image" ? item.placement === "fabric_tile" ? "Shop by Fabric" : item.placement === "weave_tile" ? "Shop by Weave" : "Shop by Collection" : item.eyebrow || labels[item.kind]}</span><h2>{item.title}</h2><p>{item.kind === "customer_voice" ? item.body : item.kind === "video_post" ? item.body || "Video post" : item.body || item.altText || "No category description yet"}</p></div>
+           <div className="content-row-copy"><span className="eyebrow">{item.kind === "home_image" ? item.placement === "fabric_tile" ? "Shop by Fabric" : item.placement === "weave_tile" ? "Shop by Weave" : "Shop by Collection" : item.kind === "video_post" && item.placement === OUR_STORY_VIDEO_PLACEMENT ? "Our Story video" : item.eyebrow || labels[item.kind]}</span><h2>{item.title}</h2><p>{item.kind === "customer_voice" ? item.body : item.kind === "video_post" ? item.body || "Video post" : item.body || item.altText || "No category description yet"}</p>{item.kind === "video_post" && item.placement === OUR_STORY_VIDEO_PLACEMENT && <small className="field-note">{videoSourceLabel(item.mediaUrl)}</small>}</div>
         <div className="content-row-state"><span className={`status-pill ${item.published ? "status-active" : "status-draft"}`}>{item.published ? "Published" : "Draft"}</span>{item.kind === "customer_voice" && <span className={`status-pill ${item.approved ? "status-active" : "status-draft"}`}>{item.approved ? "Approved" : "Needs approval"}</span>}</div>
-        <div className="content-row-actions"><button className="text-button" onClick={() => setEditing(item)}><Pencil size={14}/> Edit</button><button className="text-button danger-text" disabled={remove.isPending} onClick={() => deleteItem(item)}><Trash2 size={14}/> Delete</button></div>
+         <div className="content-row-actions"><button className="text-button" onClick={() => setEditing(item)}><Pencil size={14}/> Edit</button>{item.kind === "video_post" && item.placement === OUR_STORY_VIDEO_PLACEMENT ? <span className="field-note">Protected</span> : <button className="text-button danger-text" disabled={remove.isPending} onClick={() => deleteItem(item)}><Trash2 size={14}/> Delete</button>}</div>
       </article>)}</div> : <div className="content-empty">{icon}<h2>No {labels[kind].toLowerCase()} yet</h2><p>Add a real piece of storefront content when it is ready. Nothing is shown publicly until it is published.</p><button className="button button-primary" onClick={() => setCreating(true)}><Plus size={16}/> Add {labels[kind].replace(/s$/, "").toLowerCase()}</button></div>}
      {(creating || editing) && <ContentEditor key={editing?.id || kind} item={editing || undefined} kind={editing?.kind || kind} existingItems={content.data?.items || []} onClose={() => { setCreating(false); setEditing(null); }}/>}
   </AdminLayout>;
