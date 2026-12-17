@@ -15,9 +15,10 @@ in production.
 - **Category navigation and thumbnail updates:** the production build includes
   the dynamic Collections mega menu, balanced Cotton subcategory columns,
   collapsed Regional Handlooms subcategories, category thumbnail upload
-  support, and category media visibility checks. Live `/api/categories`
-  returned 34 categories after deployment. Browser, API, taxonomy, and
-  navigation tests passed before release.
+  support, thumbnail removal from a category (without deleting the stored
+  file), and category media visibility checks. Live `/api/categories` returned
+  34 categories after deployment. Browser, API, taxonomy, and navigation tests
+  passed before release.
 - **Nested Collections navigation:** direct categories and expanded descendant
   levels are live on Railway. The production API returned the expected 34
   categories and child counts; the Cotton, Mercerized cotton, Handloom Cotton,
