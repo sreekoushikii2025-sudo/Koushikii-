@@ -24,7 +24,8 @@
 }
 
 .kq .home-koushikii-edit-grid {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 21px;
   align-items: start;
 }
 
@@ -38,15 +39,16 @@
 .kq .home-koushikii-edit-card>.textile {
   display: block;
   width: 100%;
-  height: 190px;
+  height: 330px;
   object-fit: cover;
   border: 1px solid var(--gold);
+  border-radius: 12px;
 }
 
 .kq .home-koushikii-edit-card h3 {
-  margin: 11px 0 4px;
+  margin: 14px 0 6px;
   color: var(--ink);
-  font-size: 23px;
+  font-size: 25px;
 }
 
 .kq .home-koushikii-edit-card p {
@@ -174,9 +176,20 @@
     display: grid;
   }
 
+  .kq .home-koushikii-edit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
   .kq .home-koushikii-edit-card>img,
   .kq .home-koushikii-edit-card>.textile {
-    height: 150px;
+    height: auto;
+    aspect-ratio: 4 / 5;
+  }
+
+  .kq .home-koushikii-edit-card h3 {
+    margin: 10px 0 5px;
+    font-size: 21px;
   }
 
   .kq .home-koushikii-edit-empty {
