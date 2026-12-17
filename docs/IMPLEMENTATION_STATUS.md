@@ -120,15 +120,22 @@ in production.
   Railway build, focused Admin upload and video-feed tests, Our Story
   English/Telugu/Hindi tests, and category taxonomy/navigation/archive browser
   tests passed.
-- **Merchant website orders view:** Admin now has a protected, paginated list
-  of paid checkouts originating on the website, joined with Shopify customer,
+- **Merchant website orders view:** Admin has a protected, paginated list of
+  paid checkouts originating on the website, joined with Shopify customer,
   address, item, payment/fulfilment, and saved Shiprocket tracking details.
-  Tracking links are HTTPS-only, the view does not refresh providers or modify
-  orders, and pending Shopify syncs remain visible from their saved checkout
-  details. Focused authorization/data/pagination tests, workspace typecheck,
-  Railway build, and development API auth smoke test passed. The authenticated
-  screen was not visually checked because the preview browser is not signed in.
-  This change is not deployed to Railway; no production order data was changed.
+  Pending Shopify syncs remain visible from saved checkout details. Merchants
+  can search across order history by customer, order, or AWB and manually
+  refresh tracking for an active booked shipment with an assigned AWB. Refresh
+  uses Shiprocket's read-only tracking lookup and saves returned status/events;
+  a quote without an AWB is not eligible. Tracking links are HTTPS-only, and
+  the view does not modify orders or book shipments. Focused order, tracking,
+  authorization, and pagination tests, workspace typecheck, and Railway build
+  passed. Railway deployed commit
+  `be0466e33c32a14d52417aa3f84abc528224da66` on 2026-12-17; `/`,
+  `/api/readyz`, and `/admin/orders` returned HTTP 200, while the unauthenticated
+  orders API correctly returned HTTP 401. The authenticated order list was not
+  visually checked because the preview browser is not signed in. No production
+  order or shipment data was changed.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.
