@@ -9,6 +9,7 @@ import shopperOrdersRouter from "./shopperOrders";
 import storefrontSettingsRouter from "./storefrontSettings";
 import returnsRouter from "./returns";
 import catalogCategoriesRouter from "./catalogCategories";
+import websiteOrdersRouter from "./websiteOrders";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(siteContentRouter);
 router.use(storefrontSettingsRouter);
 router.use(returnsRouter);
 router.use(catalogCategoriesRouter);
+router.use(websiteOrdersRouter);
 
 export default router;

@@ -1,0 +1,203 @@
+import { useEffect, useMemo, useState } from "react";
+import { ExternalLink, Mail, MapPin, PackageCheck, Phone, RefreshCw, Search, ShoppingBag } from "lucide-react";
+import {
+  getGetShopifyAdminWebsiteOrdersQueryKey,
+  useGetShopifyAdminWebsiteOrders,
+  type ShopifyAdminWebsiteOrder,
+} from "@workspace/api-client-react";
+import { AdminLayout } from "./Admin";
+import "./WebsiteOrdersAdmin.css";
+
+const PAGE_SIZE = 50;
+
+function when(value: string | null | undefined) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function money(amount: string, currency: string) {
+  try {
+    return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(Number(amount));
+  } catch {
+    return `${currency} ${amount}`;
+  }
+}
+
+function label(value: string | null | undefined) {
+  return value ? value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Not available";
+}
+
+function statusTone(value: string | null | undefined) {
+  const normalized = value?.toLowerCase() ?? "";
+  if (/paid|fulfilled|delivered|success/.test(normalized)) return "good";
+  if (/failed|cancel|refund|error/.test(normalized)) return "bad";
+  if (/pending|processing|transit|open|partial/.test(normalized)) return "wait";
+  return "neutral";
+}
+
+function ContactLink({ value, kind }: { value: string | null; kind: "phone" | "email" }) {
+  if (!value) return <span className="wo-muted">Not provided</span>;
+  return kind === "phone"
+    ? <a href={`tel:${value.replace(/[^\d+]/g, "")}`}><Phone size={14} aria-hidden="true" />{value}</a>
+    : <a href={`mailto:${value}`}><Mail size={14} aria-hidden="true" />{value}</a>;
+}
+
+function OrderCard({ order, selected, onSelect }: { order: ShopifyAdminWebsiteOrder; selected: boolean; onSelect: () => void }) {
+  return <button className={`wo-order-row${selected ? " is-selected" : ""}`} onClick={onSelect} aria-pressed={selected} data-testid={`button-order-${order.id}`}>
+    <span className="wo-row-top"><strong>{order.orderName ?? "Website order"}</strong><span className={`wo-pill tone-${statusTone(order.paymentStatus)}`}>{label(order.paymentStatus)}</span></span>
+    <span className="wo-row-customer">{order.customer.name ?? "Customer name unavailable"}</span>
+    <span className="wo-row-bottom"><span>{when(order.paidAt ?? order.createdAt)}</span><strong>{money(order.totalAmount, order.currencyCode)}</strong></span>
+  </button>;
+}
+
+function Address({ order }: { order: ShopifyAdminWebsiteOrder }) {
+  const address = order.address;
+  const lines = [
+    address.address1,
+    address.address2,
+    [address.city, address.province, address.zip].filter(Boolean).join(", "),
+    address.country,
+  ].filter(Boolean);
+  if (!lines.length) return <p className="wo-muted">Shipping address unavailable.</p>;
+  return <address>{lines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}</address>;
+}
+
+function OrderDetails({ order }: { order: ShopifyAdminWebsiteOrder }) {
+  const address = order.address;
+  return <article className="wo-detail" data-testid="panel-order-details">
+    <header className="wo-detail-head">
+      <div><span className="eyebrow">WEBSITE ORDER</span><h2>{order.orderName ?? "Awaiting Shopify order sync"}</h2><p>Placed {when(order.paidAt ?? order.createdAt)}</p></div>
+      <span className={`wo-pill tone-${statusTone(order.financialStatus)}`}>{label(order.financialStatus)}</span>
+    </header>
+    {!order.shopifyOrderId && <p className="wo-notice" role="status">Payment was recorded. Shopify order creation is still pending.</p>}
+
+    <section className="wo-section">
+      <h3>Customer</h3>
+      <dl className="wo-contact">
+        <div><dt>Name</dt><dd>{order.customer.name ?? "Not available"}</dd></div>
+        <div><dt>Phone</dt><dd><ContactLink value={order.customer.phone} kind="phone" /></dd></div>
+        <div><dt>Email</dt><dd><ContactLink value={order.customer.email} kind="email" /></dd></div>
+      </dl>
+      <div className="wo-address-title"><MapPin size={15} aria-hidden="true" /><b>Delivery address</b></div>
+      {address.name && <p className="wo-recipient">{address.name}</p>}
+      <Address order={order} />
+    </section>
+
+    <section className="wo-section">
+      <h3>Items</h3>
+      {order.lineItems.length ? <ul className="wo-item-list">{order.lineItems.map((item) =>
+        <li key={item.id}>
+          <span><b>{item.title}</b>{item.variantTitle && item.variantTitle !== item.title && <small>{item.variantTitle}</small>}{item.sku && <small>SKU {item.sku}</small>}</span>
+          <span className="wo-item-price"><small>Qty {item.quantity}</small><b>{money(item.totalPrice, item.currencyCode)}</b></span>
+        </li>
+      )}</ul> : <p className="wo-muted">Item details are not available yet.</p>}
+      <dl className="wo-totals">
+        <div><dt>Items</dt><dd>{money(order.itemSubtotal, order.currencyCode)}</dd></div>
+        <div><dt>Discount</dt><dd>−{money(order.discountAmount, order.currencyCode)}</dd></div>
+        <div><dt>Shipping</dt><dd>{money(order.shippingAmount, order.currencyCode)}</dd></div>
+        <div className="wo-grand-total"><dt>Order total</dt><dd>{money(order.totalAmount, order.currencyCode)}</dd></div>
+      </dl>
+    </section>
+
+    <section className="wo-section">
+      <h3>Payment &amp; fulfilment</h3>
+      <dl className="wo-contact">
+        <div><dt>Payment</dt><dd><span className={`wo-pill tone-${statusTone(order.paymentStatus)}`}>{label(order.paymentStatus)}</span></dd></div>
+        <div><dt>Shopify</dt><dd><span className={`wo-pill tone-${statusTone(order.financialStatus)}`}>{label(order.financialStatus)}</span></dd></div>
+        <div><dt>Fulfilment</dt><dd><span className={`wo-pill tone-${statusTone(order.fulfillmentStatus)}`}>{label(order.fulfillmentStatus)}</span></dd></div>
+        <div><dt>Checkout sync</dt><dd>{label(order.checkoutStatus)}</dd></div>
+      </dl>
+    </section>
+
+    <section className="wo-section">
+      <div className="wo-section-title"><h3>Shipment tracking</h3><PackageCheck size={17} aria-hidden="true" /></div>
+      {order.shipments.length ? <div className="wo-shipments">{order.shipments.map((shipment) =>
+        <div className={`wo-shipment${shipment.isActive ? "" : " is-inactive"}`} key={shipment.id}>
+          <div className="wo-shipment-head">
+            <strong>{shipment.courierName ?? "Courier not assigned"}</strong>
+            <span className={`wo-pill tone-${statusTone(shipment.status)}`}>{label(shipment.status)}</span>
+          </div>
+          <dl className="wo-contact">
+            <div><dt>Tracking / AWB</dt><dd>{shipment.awbCode ?? "Not assigned"}</dd></div>
+            {shipment.estimatedDeliveryAt && <div><dt>Estimated delivery</dt><dd>{when(shipment.estimatedDeliveryAt)}</dd></div>}
+          </dl>
+          {!shipment.isActive && <p className="wo-muted">Previous shipment record</p>}
+          {shipment.trackingUrl && <a className="wo-track-link" href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer">Open tracking status <ExternalLink size={14} aria-hidden="true" /></a>}
+          {shipment.events.length > 0 && <ol className="wo-events">{shipment.events.map((event, index) =>
+            <li key={`${event.occurredAt ?? "unknown"}-${index}`}><b>{event.status}</b><span>{event.description}</span><small>{[when(event.occurredAt), event.location].filter((part) => part && part !== "—").join(" · ")}</small></li>
+          )}</ol>}
+        </div>
+      )}</div> : <p className="wo-muted">No shipment or tracking details have been recorded yet.</p>}
+    </section>
+  </article>;
+}
+
+export function AdminWebsiteOrders() {
+  const [pageCursors, setPageCursors] = useState<Array<string | undefined>>([undefined]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const cursor = pageCursors[pageIndex];
+  const params = { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) };
+  const query = useGetShopifyAdminWebsiteOrders(params, {
+    query: {
+      queryKey: getGetShopifyAdminWebsiteOrdersQueryKey(params),
+      refetchOnWindowFocus: false,
+      staleTime: 15_000,
+    },
+  });
+  const pageOrders = query.data?.orders ?? [];
+  const visibleOrders = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return pageOrders;
+    return pageOrders.filter((order) => [
+      order.orderName, order.customer.name, order.customer.email, order.customer.phone,
+      ...order.shipments.map((shipment) => shipment.awbCode),
+    ].some((value) => value?.toLowerCase().includes(term)));
+  }, [pageOrders, search]);
+
+  useEffect(() => {
+    setSelectedId(pageOrders[0]?.id ?? null);
+  }, [pageOrders]);
+
+  const selectedOrder = visibleOrders.find((order) => order.id === selectedId) ?? visibleOrders[0] ?? null;
+  const loadOlder = () => {
+    const nextCursor = query.data?.nextCursor;
+    if (!nextCursor) return;
+    setPageCursors((current) => [...current.slice(0, pageIndex + 1), nextCursor]);
+    setPageIndex((current) => current + 1);
+    setSearch("");
+  };
+
+  return <AdminLayout title="Website orders" eyebrow="STOREFRONT SALES" action={
+    <button className="button button-quiet" onClick={() => void query.refetch()} disabled={query.isFetching} data-testid="button-refresh-orders">
+      <RefreshCw size={15} className={query.isFetching ? "wo-spin" : ""} /> Refresh
+    </button>
+  }>
+    <p className="wo-intro">Orders placed through the Chenetha storefront, with customer, payment and shipment details.</p>
+    {query.isPending ? <div className="wo-state" role="status">Loading website orders…</div>
+      : query.isError ? <div className="wo-state wo-error" role="alert"><p>Website orders could not be loaded. Check the connection and try again.</p><button className="button button-primary" onClick={() => void query.refetch()}>Try again</button></div>
+      : pageOrders.length === 0 ? <div className="wo-state"><ShoppingBag size={25} /><h2>No website orders yet</h2><p>Paid orders from the storefront will appear here.</p></div>
+      : <div className="wo-layout">
+        <section className="wo-list-pane" aria-label="Website order list">
+          <label className="wo-search"><Search size={16} aria-hidden="true" /><span className="sr-only">Search orders on this page</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search this page by customer, order or AWB" data-testid="input-search-orders" /></label>
+          <p className="wo-page-caption">Page {pageIndex + 1} · {pageOrders.length} {pageOrders.length === 1 ? "order" : "orders"}</p>
+          <div className="wo-order-list">
+            {visibleOrders.length
+              ? visibleOrders.map((order) => <OrderCard key={order.id} order={order} selected={selectedOrder?.id === order.id} onSelect={() => setSelectedId(order.id)} />)
+              : <p className="wo-muted wo-no-results">No orders on this page match that search.</p>}
+          </div>
+          <div className="wo-pagination">
+            <button className="button button-quiet" disabled={pageIndex === 0 || query.isFetching} onClick={() => setPageIndex((current) => Math.max(0, current - 1))}>Newer orders</button>
+            <button className="button button-quiet" disabled={!query.data?.nextCursor || query.isFetching} onClick={loadOlder}>Older orders</button>
+          </div>
+        </section>
+        <section className="wo-detail-pane" aria-live="polite">
+          {selectedOrder ? <OrderDetails order={selectedOrder} /> : <div className="wo-state">Select an order to see its details.</div>}
+        </section>
+      </div>}
+  </AdminLayout>;
+}

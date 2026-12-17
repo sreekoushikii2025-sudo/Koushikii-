@@ -35,6 +35,7 @@ const AdminSettings = lazy(() => import("./admin/StorefrontSettings").then((modu
 const AdminContent = lazy(() => import("./admin/ContentAdmin").then((module) => ({ default: module.AdminContent })));
 const AdminCategories = lazy(() => import("./admin/CatalogCategoriesAdmin").then((module) => ({ default: module.CatalogCategoriesAdmin })));
 const AdminReturns = lazy(() => import("./admin/ReturnsAdmin").then((module) => ({ default: module.AdminReturns })));
+const AdminWebsiteOrders = lazy(() => import("./admin/WebsiteOrdersAdmin").then((module) => ({ default: module.AdminWebsiteOrders })));
 const SignInPage = lazy(() => import("./AuthPages").then((module) => ({ default: module.SignInPage })));
 const SignUpPage = lazy(() => import("./AuthPages").then((module) => ({ default: module.SignUpPage })));
 
@@ -103,7 +104,7 @@ const pageTitles: Record<string,string> = {
   "/Profile": "Your details", "/Orders": "Your orders", "/Videos": "Videos",
   "/admin": "Merchant workroom", "/admin/products": "Manage products",
   "/admin/discounts": "Manage discounts", "/admin/content": "Storefront content", "/sign-in": "Account sign in",
-  "/admin/settings": "Store settings", "/admin/returns": "Returns & Refunds", "/admin/categories": "Category management",
+  "/admin/settings": "Store settings", "/admin/returns": "Returns & Refunds", "/admin/orders": "Website orders", "/admin/categories": "Category management",
   "/sign-up": "Create an account",
 };
 
@@ -162,6 +163,7 @@ function Router() {
         <Route path="/admin/categories"><ProtectedAdmin page={<AdminCategories/>}/></Route>
         <Route path="/admin/returns/:returnId"><ProtectedAdmin page={<AdminReturns/>}/></Route>
         <Route path="/admin/returns"><ProtectedAdmin page={<AdminReturns/>}/></Route>
+        <Route path="/admin/orders"><ProtectedAdmin page={<AdminWebsiteOrders/>}/></Route>
         <Route path="/admin/settings"><ProtectedAdmin page={<AdminSettings/>}/></Route>
           <Route path="/" component={Home}/>
         <Route path="/Home" component={Home}/>

@@ -9,6 +9,91 @@ import * as zod from 'zod';
 
 
 /**
+ * Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records.
+ * @summary List orders placed through the Chenetha website
+ */
+export const getShopifyAdminWebsiteOrdersQueryLimitDefault = 50;
+export const getShopifyAdminWebsiteOrdersQueryLimitMax = 100;
+
+export const getShopifyAdminWebsiteOrdersQueryCursorMax = 512;
+
+
+
+export const GetShopifyAdminWebsiteOrdersQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(getShopifyAdminWebsiteOrdersQueryLimitMax).default(getShopifyAdminWebsiteOrdersQueryLimitDefault),
+  "cursor": zod.coerce.string().max(getShopifyAdminWebsiteOrdersQueryCursorMax).optional()
+})
+
+
+export const getShopifyAdminWebsiteOrdersResponseOrdersItemLineItemsItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+export const getShopifyAdminWebsiteOrdersResponseOrdersItemCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const GetShopifyAdminWebsiteOrdersResponse = zod.object({
+  "orders": zod.array(zod.object({
+  "id": zod.uuid(),
+  "orderName": zod.string().nullable(),
+  "shopifyOrderId": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "paidAt": zod.coerce.date().nullable(),
+  "checkoutStatus": zod.string(),
+  "paymentStatus": zod.string(),
+  "financialStatus": zod.string(),
+  "fulfillmentStatus": zod.string().nullable(),
+  "customer": zod.object({
+  "name": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "phone": zod.string().nullable()
+}),
+  "address": zod.object({
+  "name": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "address1": zod.string().nullable(),
+  "address2": zod.string().nullable(),
+  "city": zod.string().nullable(),
+  "province": zod.string().nullable(),
+  "provinceCode": zod.string().nullable(),
+  "zip": zod.string().nullable(),
+  "country": zod.string().nullable(),
+  "countryCode": zod.string().nullable()
+}),
+  "lineItems": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "sku": zod.string().nullable(),
+  "quantity": zod.int().min(1),
+  "unitPrice": zod.string(),
+  "totalPrice": zod.string(),
+  "currencyCode": zod.string().regex(getShopifyAdminWebsiteOrdersResponseOrdersItemLineItemsItemCurrencyCodeRegExp)
+})),
+  "itemSubtotal": zod.string(),
+  "discountAmount": zod.string(),
+  "shippingAmount": zod.string(),
+  "totalAmount": zod.string(),
+  "currencyCode": zod.string().regex(getShopifyAdminWebsiteOrdersResponseOrdersItemCurrencyCodeRegExp),
+  "shipments": zod.array(zod.object({
+  "id": zod.string(),
+  "isActive": zod.boolean(),
+  "status": zod.string(),
+  "shipmentStatus": zod.string().nullable(),
+  "awbCode": zod.string().nullable(),
+  "courierName": zod.string().nullable(),
+  "trackingUrl": zod.url().nullable(),
+  "estimatedDeliveryAt": zod.coerce.date().nullable(),
+  "events": zod.array(zod.object({
+  "occurredAt": zod.coerce.date().nullable(),
+  "status": zod.string(),
+  "description": zod.string(),
+  "location": zod.string().nullable()
+}))
+}))
+})),
+  "nextCursor": zod.string().nullable()
+})
+
+
+/**
  * Returns server health status
  * @summary Health check
  */

@@ -120,6 +120,15 @@ in production.
   Railway build, focused Admin upload and video-feed tests, Our Story
   English/Telugu/Hindi tests, and category taxonomy/navigation/archive browser
   tests passed.
+- **Merchant website orders view:** Admin now has a protected, paginated list
+  of paid checkouts originating on the website, joined with Shopify customer,
+  address, item, payment/fulfilment, and saved Shiprocket tracking details.
+  Tracking links are HTTPS-only, the view does not refresh providers or modify
+  orders, and pending Shopify syncs remain visible from their saved checkout
+  details. Focused authorization/data/pagination tests, workspace typecheck,
+  Railway build, and development API auth smoke test passed. The authenticated
+  screen was not visually checked because the preview browser is not signed in.
+  This change is not deployed to Railway; no production order data was changed.
 - **Shipment lifecycle:** quote, booking controls, tracking callback, and
   return-shipment code exist. Real carrier acceptance is not established by a
   quote or sandbox test.

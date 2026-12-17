@@ -123,6 +123,111 @@ export interface ShopifyOrderTrackingResponse {
   shipments: ShopifyOrderTrackingShipment[];
 }
 
+export interface ShopifyAdminWebsiteOrderCustomer {
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+}
+
+export interface ShopifyAdminWebsiteOrderAddress {
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  phone: string | null;
+  /** @nullable */
+  address1: string | null;
+  /** @nullable */
+  address2: string | null;
+  /** @nullable */
+  city: string | null;
+  /** @nullable */
+  province: string | null;
+  /** @nullable */
+  provinceCode: string | null;
+  /** @nullable */
+  zip: string | null;
+  /** @nullable */
+  country: string | null;
+  /** @nullable */
+  countryCode: string | null;
+}
+
+export interface ShopifyAdminWebsiteOrderLine {
+  id: string;
+  title: string;
+  /** @nullable */
+  variantTitle: string | null;
+  /** @nullable */
+  sku: string | null;
+  /** @minimum 1 */
+  quantity: number;
+  unitPrice: string;
+  totalPrice: string;
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode: string;
+}
+
+export interface ShopifyAdminWebsiteOrderEvent {
+  /** @nullable */
+  occurredAt: string | null;
+  status: string;
+  description: string;
+  /** @nullable */
+  location: string | null;
+}
+
+export interface ShopifyAdminWebsiteOrderShipment {
+  id: string;
+  isActive: boolean;
+  status: string;
+  /** @nullable */
+  shipmentStatus: string | null;
+  /** @nullable */
+  awbCode: string | null;
+  /** @nullable */
+  courierName: string | null;
+  /** @nullable */
+  trackingUrl: string | null;
+  /** @nullable */
+  estimatedDeliveryAt: string | null;
+  events: ShopifyAdminWebsiteOrderEvent[];
+}
+
+export interface ShopifyAdminWebsiteOrder {
+  id: string;
+  /** @nullable */
+  orderName: string | null;
+  /** @nullable */
+  shopifyOrderId: string | null;
+  createdAt: string;
+  /** @nullable */
+  paidAt: string | null;
+  checkoutStatus: string;
+  paymentStatus: string;
+  financialStatus: string;
+  /** @nullable */
+  fulfillmentStatus: string | null;
+  customer: ShopifyAdminWebsiteOrderCustomer;
+  address: ShopifyAdminWebsiteOrderAddress;
+  lineItems: ShopifyAdminWebsiteOrderLine[];
+  itemSubtotal: string;
+  discountAmount: string;
+  shippingAmount: string;
+  totalAmount: string;
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode: string;
+  shipments: ShopifyAdminWebsiteOrderShipment[];
+}
+
+export interface ShopifyAdminWebsiteOrdersResponse {
+  orders: ShopifyAdminWebsiteOrder[];
+  /** @nullable */
+  nextCursor: string | null;
+}
+
 export type ReturnRequestStatus = typeof ReturnRequestStatus[keyof typeof ReturnRequestStatus];
 
 
@@ -1850,6 +1955,18 @@ export interface CatalogCategoriesImportResponse {
   imported: number;
   categories: CatalogCategory[];
 }
+
+export type GetShopifyAdminWebsiteOrdersParams = {
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @maxLength 512
+ */
+cursor?: string;
+};
 
 export type SearchShopifyProductsByCustomIdParams = {
 /**

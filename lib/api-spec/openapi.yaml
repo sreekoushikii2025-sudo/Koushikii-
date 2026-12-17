@@ -17,6 +17,58 @@ tags:
   - name: content
     description: Storefront editorial content
 paths:
+  /shopify/admin/orders:
+    get:
+      operationId: getShopifyAdminWebsiteOrders
+      tags: [ShopifyAdmin]
+      summary: List orders placed through the Chenetha website
+      description: Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+      responses:
+        "200":
+          description: A page of website orders and shipment information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminWebsiteOrdersResponse"
+        "400":
+          description: Invalid pagination parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Store owner access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Website orders could not be loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /healthz:
     get:
       operationId: healthCheck
@@ -2683,6 +2735,159 @@ components:
           items:
             $ref: "#/components/schemas/ShopifyOrderTrackingShipment"
       required: [orderRef, shipments]
+    ShopifyAdminWebsiteOrderCustomer:
+      type: object
+      properties:
+        name:
+          type: [string, "null"]
+        email:
+          type: [string, "null"]
+        phone:
+          type: [string, "null"]
+      required: [name, email, phone]
+    ShopifyAdminWebsiteOrderAddress:
+      type: object
+      properties:
+        name:
+          type: [string, "null"]
+        phone:
+          type: [string, "null"]
+        address1:
+          type: [string, "null"]
+        address2:
+          type: [string, "null"]
+        city:
+          type: [string, "null"]
+        province:
+          type: [string, "null"]
+        provinceCode:
+          type: [string, "null"]
+        zip:
+          type: [string, "null"]
+        country:
+          type: [string, "null"]
+        countryCode:
+          type: [string, "null"]
+      required: [name, phone, address1, address2, city, province, provinceCode, zip, country, countryCode]
+    ShopifyAdminWebsiteOrderLine:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        variantTitle:
+          type: [string, "null"]
+        sku:
+          type: [string, "null"]
+        quantity:
+          type: integer
+          minimum: 1
+        unitPrice:
+          type: string
+        totalPrice:
+          type: string
+        currencyCode:
+          type: string
+          pattern: "^[A-Z]{3}$"
+      required: [id, title, variantTitle, sku, quantity, unitPrice, totalPrice, currencyCode]
+    ShopifyAdminWebsiteOrderEvent:
+      type: object
+      properties:
+        occurredAt:
+          type: [string, "null"]
+          format: date-time
+        status:
+          type: string
+        description:
+          type: string
+        location:
+          type: [string, "null"]
+      required: [occurredAt, status, description, location]
+    ShopifyAdminWebsiteOrderShipment:
+      type: object
+      properties:
+        id:
+          type: string
+        isActive:
+          type: boolean
+        status:
+          type: string
+        shipmentStatus:
+          type: [string, "null"]
+        awbCode:
+          type: [string, "null"]
+        courierName:
+          type: [string, "null"]
+        trackingUrl:
+          type: [string, "null"]
+          format: uri
+        estimatedDeliveryAt:
+          type: [string, "null"]
+          format: date-time
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopifyAdminWebsiteOrderEvent"
+      required: [id, isActive, status, shipmentStatus, awbCode, courierName, trackingUrl, estimatedDeliveryAt, events]
+    ShopifyAdminWebsiteOrder:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderName:
+          type: [string, "null"]
+        shopifyOrderId:
+          type: [string, "null"]
+        createdAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: [string, "null"]
+          format: date-time
+        checkoutStatus:
+          type: string
+        paymentStatus:
+          type: string
+        financialStatus:
+          type: string
+        fulfillmentStatus:
+          type: [string, "null"]
+        customer:
+          $ref: "#/components/schemas/ShopifyAdminWebsiteOrderCustomer"
+        address:
+          $ref: "#/components/schemas/ShopifyAdminWebsiteOrderAddress"
+        lineItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopifyAdminWebsiteOrderLine"
+        itemSubtotal:
+          type: string
+        discountAmount:
+          type: string
+        shippingAmount:
+          type: string
+        totalAmount:
+          type: string
+        currencyCode:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        shipments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopifyAdminWebsiteOrderShipment"
+      required: [id, orderName, shopifyOrderId, createdAt, paidAt, checkoutStatus, paymentStatus, financialStatus, fulfillmentStatus, customer, address, lineItems, itemSubtotal, discountAmount, shippingAmount, totalAmount, currencyCode, shipments]
+    ShopifyAdminWebsiteOrdersResponse:
+      type: object
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopifyAdminWebsiteOrder"
+        nextCursor:
+          type: [string, "null"]
+      required: [orders, nextCursor]
     ReturnRequestStatus:
       type: string
       enum:

@@ -37,8 +37,8 @@ Shiprocket clients, media access checks, and webhook handling. Shared DB schema
 and migrations are in `lib/db`.
 
 API route groups include `shopify`, `shopifyAdmin`, `shopper`, `shopperOrders`,
-`siteContent`, `storefrontSettings`, `catalogCategories`, `cashfreeCheckout`,
-`returns`, and `health`. The API mounts them below `/api`.
+`websiteOrders`, `siteContent`, `storefrontSettings`, `catalogCategories`,
+`cashfreeCheckout`, `returns`, and `health`. The API mounts them below `/api`.
 
 Important routes include:
 
@@ -56,7 +56,9 @@ Important routes include:
   `POST /api/events/delivery`.
 - Merchant: `/api/shopify/admin/...`, `/api/site-content/admin`,
   `/api/storefront-settings`, `/api/shopify/admin/categories`, and
-  `/api/shopify/admin/returns/...`. Mutations require server-side merchant
+  `/api/shopify/admin/returns/...`. `GET /api/shopify/admin/orders` lists
+  paid website checkouts with Shopify customer/order details and saved shipment
+  tracking. These customer details are returned only after server-side merchant
   authorization.
 
 ## 4. Database structure
@@ -75,6 +77,11 @@ catalog:
   self-reference, with indexes and uniqueness constraints for category slugs.
 - `cashfree_checkout_orders` and `cashfree_checkout_shipment_packages`: checkout
   snapshots/statuses and separately tracked shipping packages.
+- The merchant website-orders view joins those checkout/shipment records with
+  Shopify order data. Checkout snapshots may be reduced after shipment booking,
+  so Shopify supplies customer, address, and line-item details for synchronized
+  orders; the checkout snapshot supplies details for paid orders still awaiting
+  Shopify synchronization.
 - Return workflow: `return_requests`, `return_request_items`,
   `return_evidence`, `return_checklist`, `return_inspections`,
   `return_shipments`, `return_refunds`, and `return_timeline`. These records

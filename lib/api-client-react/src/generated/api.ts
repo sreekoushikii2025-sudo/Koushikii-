@@ -33,6 +33,7 @@ import type {
   CreateReturnShipmentBody,
   DecideReturnBody,
   GetShopifyAdminReturnsParams,
+  GetShopifyAdminWebsiteOrdersParams,
   GetShopifyCartParams,
   GetShopifyCheckoutPaymentStatusParams,
   GetShopifyOrdersParams,
@@ -61,6 +62,7 @@ import type {
   ShopifyAdminReturnsResponse,
   ShopifyAdminVariantCreate,
   ShopifyAdminVariantUpdate,
+  ShopifyAdminWebsiteOrdersResponse,
   ShopifyAvailableCountriesResponse,
   ShopifyCartAddInput,
   ShopifyCartBuyerIdentityInput,
@@ -125,6 +127,91 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetShopifyAdminWebsiteOrdersUrl = (params?: GetShopifyAdminWebsiteOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/shopify/admin/orders?${stringifiedParams}` : `/api/shopify/admin/orders`
+}
+
+/**
+ * Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records.
+ * @summary List orders placed through the Chenetha website
+ */
+export const getShopifyAdminWebsiteOrders = async (params?: GetShopifyAdminWebsiteOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminWebsiteOrdersResponse> => {
+
+  return customFetch<ShopifyAdminWebsiteOrdersResponse>(getGetShopifyAdminWebsiteOrdersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopifyAdminWebsiteOrdersQueryKey = (params?: GetShopifyAdminWebsiteOrdersParams,) => {
+    return [
+    `/api/shopify/admin/orders`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetShopifyAdminWebsiteOrdersQueryOptions = <TData = Awaited<ReturnType<typeof getShopifyAdminWebsiteOrders>>, TError = ErrorType<ApiError>>(params?: GetShopifyAdminWebsiteOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminWebsiteOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopifyAdminWebsiteOrdersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopifyAdminWebsiteOrders>>> = ({ signal }) => getShopifyAdminWebsiteOrders(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminWebsiteOrders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopifyAdminWebsiteOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof getShopifyAdminWebsiteOrders>>>
+export type GetShopifyAdminWebsiteOrdersQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary List orders placed through the Chenetha website
+ */
+
+export function useGetShopifyAdminWebsiteOrders<TData = Awaited<ReturnType<typeof getShopifyAdminWebsiteOrders>>, TError = ErrorType<ApiError>>(
+ params?: GetShopifyAdminWebsiteOrdersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminWebsiteOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopifyAdminWebsiteOrdersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getHealthCheckUrl = () => {
 

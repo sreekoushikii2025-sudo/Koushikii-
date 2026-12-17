@@ -32,7 +32,7 @@ import {
 import { useClerk } from "@clerk/react";
 import {
   ArrowDownRight, ArrowRight, BadgePercent, Box, Check, CircleAlert, Images, ListTree,
-  Clock3, ExternalLink, Layers3, LoaderCircle, MapPin, PackagePlus, Plus, RefreshCw,
+  Clock3, ExternalLink, Layers3, LoaderCircle, MapPin, PackagePlus, Plus, RefreshCw, ShoppingBag,
   Search, Settings, Tag, X, PackageX,
 } from "lucide-react";
 import "./Admin.css";
@@ -138,6 +138,9 @@ export function AdminLayout({ children, title, eyebrow, action }: { children: Re
         </Link>
         <Link href="/admin/returns" className={location.startsWith("/admin/returns") ? "nav-item active" : "nav-item"} data-testid="link-admin-returns">
           <PackageX size={18}/><span>Returns &amp; Refunds</span>
+        </Link>
+        <Link href="/admin/orders" className={location === "/admin/orders" ? "nav-item active" : "nav-item"} data-testid="link-admin-orders">
+          <ShoppingBag size={18}/><span>Website orders</span>
         </Link>
         <Link href="/admin/settings" className={location === "/admin/settings" ? "nav-item active" : "nav-item"} data-testid="link-admin-settings">
           <Settings size={18}/><span>Store settings</span>

@@ -1,0 +1,250 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { build } from "esbuild";
+import express from "express";
+
+const compiled = await build({
+  entryPoints: [new URL("../src/routes/websiteOrders.ts", import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: "cjs",
+  platform: "node",
+  external: ["express"],
+  plugins: [{
+    name: "website-orders-admin-fixtures",
+    setup(builder) {
+      const stubs = {
+        auth: `export const requireMerchantAdmin = (req, res, next) =>
+          req.get("x-test-admin") === "yes" ? next() : res.status(403).json({ error: "Forbidden" });`,
+        db: `
+          const state = globalThis.__websiteOrdersAdminTest;
+          const table = (names) => Object.fromEntries(names.map((name) => [name, { name }]));
+          export const cashfreeCheckoutOrdersTable = table([
+            "id","shopifyOrderId","shopifyOrderName","status","paymentStatus","checkoutSnapshot",
+            "currencyCode","itemSubtotal","discountAmount","shippingAmount","totalAmount","paidAt","createdAt"
+          ]);
+          export const checkoutShipmentPackagesTable = table([
+            "id","checkoutOrderId","isActive","status","trackingStatus","awbCode","courierName",
+            "trackingUrl","estimatedDeliveryAt","trackingEvents"
+          ]);
+          function visit(condition, fn) {
+            if (!condition) return;
+            fn(condition);
+            for (const child of condition.items ?? []) visit(child, fn);
+          }
+          function applyCursor(rows, condition) {
+            let cursorDate = null;
+            let cursorId = null;
+            visit(condition, (part) => {
+              if (part.op === "eq" && part.column.name === "createdAt") cursorDate = part.value;
+              if (part.op === "lt" && part.column.name === "id") cursorId = part.value;
+            });
+            if (!cursorDate || !cursorId) return rows;
+            return rows.filter((row) => row.createdAt < cursorDate ||
+              (row.createdAt.getTime() === cursorDate.getTime() && row.id < cursorId));
+          }
+          export const db = {
+            select: () => ({
+              table: null, condition: null, count: Infinity,
+              from(value) { this.table = value; return this; },
+              where(value) { this.condition = value; return this; },
+              orderBy() { return this; },
+              limit(value) { this.count = value; return this; },
+              then(resolve, reject) {
+                let rows = this.table === cashfreeCheckoutOrdersTable
+                  ? applyCursor([...state.checkouts].sort((a,b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id)), this.condition)
+                  : state.shipments.filter((shipment) => this.condition?.op === "inArray" && this.condition.values.includes(shipment.checkoutOrderId));
+                return Promise.resolve(rows.slice(0, this.count)).then(resolve, reject);
+              },
+            }),
+          };
+        `,
+        drizzle: `
+          const op = (name) => (column, value) => ({ op: name, column, value });
+          export const and = (...items) => ({ op: "and", items });
+          export const or = (...items) => ({ op: "or", items });
+          export const eq = op("eq");
+          export const lt = op("lt");
+          export const desc = (column) => ({ op: "desc", column });
+          export const isNotNull = (column) => ({ op: "isNotNull", column });
+          export const inArray = (column, values) => ({ op: "inArray", column, values });
+        `,
+        apiZod: `
+          export const GetShopifyAdminWebsiteOrdersQueryParams = {
+            safeParse(value) {
+              const limit = Number(value.limit ?? 50);
+              return Number.isInteger(limit) && limit >= 1 && limit <= 100
+                ? { success: true, data: { limit, cursor: value.cursor } }
+                : { success: false };
+            }
+          };
+          export const GetShopifyAdminWebsiteOrdersResponse = { parse(value) { return value; } };
+        `,
+        shopify: `
+          const state = globalThis.__websiteOrdersAdminTest;
+          export async function shopifyAdminRequest(query, variables) {
+            state.shopifyCalls.push({ query, variables });
+            return { nodes: state.shopifyOrders.filter((order) => variables.ids.includes(order.id)) };
+          }
+        `,
+      };
+      for (const [key, pattern] of [
+        ["auth", /merchantAdminAuth$/],
+        ["db", /@workspace\/db$/],
+        ["drizzle", /drizzle-orm$/],
+        ["apiZod", /@workspace\/api-zod$/],
+        ["shopify", /shopifyAdminClient$/],
+      ]) {
+        builder.onResolve({ filter: pattern }, () => ({ path: key, namespace: "test" }));
+      }
+      builder.onLoad({ filter: /.*/, namespace: "test" }, ({ path }) => ({ contents: stubs[path], loader: "js" }));
+    },
+  }],
+});
+
+function createHarness(t, fixture) {
+  globalThis.__websiteOrdersAdminTest = { ...fixture, shopifyCalls: [] };
+  const module = { exports: {} };
+  new Function("require", "module", "exports", compiled.outputFiles[0].text)(
+    createRequire(import.meta.url),
+    module,
+    module.exports,
+  );
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => { req.log = { error() {} }; next(); });
+  app.use("/api", module.exports.default);
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => {
+    server.close();
+    delete globalThis.__websiteOrdersAdminTest;
+  });
+  return new Promise((resolve) => server.once("listening", () => resolve({
+    state: globalThis.__websiteOrdersAdminTest,
+    base: `http://127.0.0.1:${server.address().port}/api/shopify/admin/orders`,
+  })));
+}
+
+function checkout(id, date, shopifyOrderId = null) {
+  return {
+    id,
+    shopifyOrderId,
+    shopifyOrderName: shopifyOrderId ? "#2001" : null,
+    status: shopifyOrderId ? "shopify_synced" : "payment_received",
+    paymentStatus: "paid",
+    checkoutSnapshot: {
+      email: "buyer@example.invalid",
+      phone: "+910000000000",
+      address: { recipient: "Example Buyer", street: "Test Road", city: "Hyderabad", pin: "500001", countryCode: "IN", countryName: "India" },
+      cart: { lines: { nodes: [] } },
+    },
+    currencyCode: "INR",
+    itemSubtotal: "1200.00",
+    discountAmount: "0.00",
+    shippingAmount: "80.00",
+    totalAmount: "1280.00",
+    paidAt: date,
+    createdAt: date,
+  };
+}
+
+test("customer and order details require merchant authorization", async (t) => {
+  const { base } = await createHarness(t, {
+    checkouts: [checkout("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", new Date("2026-05-06T10:00:00Z"))],
+    shipments: [],
+    shopifyOrders: [],
+  });
+  const response = await fetch(base);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "Forbidden" });
+});
+
+test("merchant order list joins Shopify details and saved carrier tracking without refreshing providers", async (t) => {
+  const orderId = "gid://shopify/Order/123";
+  const checkoutId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const { base, state } = await createHarness(t, {
+    checkouts: [checkout(checkoutId, new Date("2026-05-06T10:00:00Z"), orderId)],
+    shipments: [{
+      id: "shipment-record-1",
+      checkoutOrderId: checkoutId,
+      isActive: true,
+      status: "in_transit",
+      trackingStatus: "Package in transit",
+      awbCode: "AWB-EXAMPLE-42",
+      courierName: "Example Carrier",
+      trackingUrl: "https://tracking.example.invalid/awb/42",
+      estimatedDeliveryAt: new Date("2026-05-09T10:00:00Z"),
+      trackingEvents: [{ occurredAt: "2026-05-07T08:00:00Z", status: "in_transit", description: "Package moving", location: "Hub" }],
+    }],
+    shopifyOrders: [{
+      id: orderId,
+      name: "#2001",
+      email: "buyer@example.invalid",
+      phone: "+910000000000",
+      createdAt: "2026-05-06T10:00:00Z",
+      displayFinancialStatus: "PAID",
+      displayFulfillmentStatus: "IN_PROGRESS",
+      currentTotalPriceSet: { shopMoney: { amount: "1280.00", currencyCode: "INR" } },
+      customer: { displayName: "Example Buyer", email: "buyer@example.invalid", phone: "+910000000000" },
+      shippingAddress: { name: "Example Buyer", phone: "+910000000000", address1: "Test Road", city: "Hyderabad", zip: "500001", country: "India", countryCodeV2: "IN" },
+      lineItems: { nodes: [{ id: "line-1", title: "Handwoven saree", variantTitle: "Red", sku: "KO-TEST-1", quantity: 1, originalUnitPriceSet: { shopMoney: { amount: "1200.00", currencyCode: "INR" } }, discountedTotalSet: { shopMoney: { amount: "1200.00", currencyCode: "INR" } } }] },
+      fulfillments: [],
+    }],
+  });
+  const response = await fetch(`${base}?limit=10`, { headers: { "x-test-admin": "yes" } });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.orders.length, 1);
+  assert.equal(body.orders[0].orderName, "#2001");
+  assert.equal(body.orders[0].customer.name, "Example Buyer");
+  assert.equal(body.orders[0].customer.phone, "+910000000000");
+  assert.equal(body.orders[0].customer.email, "buyer@example.invalid");
+  assert.equal(body.orders[0].lineItems[0].title, "Handwoven saree");
+  assert.equal(body.orders[0].totalAmount, "1280.00");
+  assert.equal(body.orders[0].shipments[0].awbCode, "AWB-EXAMPLE-42");
+  assert.equal(body.orders[0].shipments[0].trackingUrl, "https://tracking.example.invalid/awb/42");
+  assert.equal(body.orders[0].shipments[0].events[0].description, "Package moving");
+  assert.equal(state.shopifyCalls.length, 1);
+  assert.match(state.shopifyCalls[0].query, /nodes\(ids:/);
+});
+
+test("paid checkouts awaiting Shopify sync retain their checkout contact and address details", async (t) => {
+  const { base, state } = await createHarness(t, {
+    checkouts: [checkout("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", new Date("2026-05-06T10:00:00Z"))],
+    shipments: [],
+    shopifyOrders: [],
+  });
+  const response = await fetch(base, { headers: { "x-test-admin": "yes" } });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.orders[0].shopifyOrderId, null);
+  assert.equal(body.orders[0].customer.name, "Example Buyer");
+  assert.equal(body.orders[0].customer.phone, "+910000000000");
+  assert.equal(body.orders[0].address.address1, "Test Road");
+  assert.equal(state.shopifyCalls.length, 0);
+});
+
+test("order pages advance with a stable cursor without repeating older records", async (t) => {
+  const { base } = await createHarness(t, {
+    checkouts: [
+      checkout("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", new Date("2026-05-07T10:00:00Z")),
+      checkout("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", new Date("2026-05-06T10:00:00Z")),
+    ],
+    shipments: [],
+    shopifyOrders: [],
+  });
+  const headers = { "x-test-admin": "yes" };
+  const first = await fetch(`${base}?limit=1`, { headers });
+  const firstBody = await first.json();
+  assert.equal(firstBody.orders.length, 1);
+  assert.equal(firstBody.orders[0].id, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  assert.ok(firstBody.nextCursor);
+
+  const second = await fetch(`${base}?limit=1&cursor=${encodeURIComponent(firstBody.nextCursor)}`, { headers });
+  const secondBody = await second.json();
+  assert.equal(second.status, 200);
+  assert.equal(secondBody.orders.length, 1);
+  assert.equal(secondBody.orders[0].id, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+  assert.equal(secondBody.nextCursor, null);
+});
