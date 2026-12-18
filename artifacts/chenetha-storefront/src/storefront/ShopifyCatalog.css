@@ -212,6 +212,15 @@
 .kq .shopify-product-summary{margin:16px 0 12px}
 .kq .shopify-product-summary h2{font-size:clamp(23px,2.4vw,29px)}
 .kq .shopify-product-summary p{font-size:13px;line-height:1.7}
+.kq .shopify-colour-variation-note{
+  margin:0 0 14px;
+  padding:8px 11px;
+  border-left:2px solid var(--red);
+  background:#fbf7ef;
+  color:#756a5f;
+  font-size:11px;
+  line-height:1.55
+}
 .kq .shopify-detail-price{margin:14px 0 5px;font-size:22px}
 .kq .shopify-availability{margin:5px 0 12px;font-size:12px}
 .kq .shopify-details-trigger{margin:7px 0 12px}

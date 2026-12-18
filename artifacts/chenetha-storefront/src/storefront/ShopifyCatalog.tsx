@@ -898,6 +898,9 @@ function ShopifyProductDetail({ product, catalogProducts }: {
               <h2>About the product</h2>
               <p>{productSummary}</p>
             </div>
+            <p className="shopify-colour-variation-note" data-testid="text-colour-variation-note">
+              Colours may vary slightly depending on your screen brightness and display settings.
+            </p>
             {attributeRows.length > 0 && <dl className="shopify-attribute-strip" aria-label="Textile attributes">
               {attributeRows.map(([label, value]) => <div key={label}>
                 <dt>{label}</dt>

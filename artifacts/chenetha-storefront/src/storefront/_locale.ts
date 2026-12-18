@@ -39,6 +39,7 @@ const phrases: Record<string, [string, string]> = {
   "This product is not available here.": ["ఈ ఉత్పత్తి ప్రస్తుతం అందుబాటులో లేదు.", "यह उत्पाद अभी उपलब्ध नहीं है।"],
   "Product details": ["ఉత్పత్తి వివరాలు", "उत्पाद की जानकारी"],
   "About the product": ["ఉత్పత్తి గురించి", "उत्पाद के बारे में"],
+  "Colours may vary slightly depending on your screen brightness and display settings.": ["మీ స్క్రీన్ ప్రకాశం మరియు డిస్‌ప్లే సెట్టింగ్‌లను బట్టి రంగులు స్వల్పంగా మారవచ్చు.", "आपकी स्क्रीन की चमक और डिस्प्ले सेटिंग के अनुसार रंगों में थोड़ा अंतर हो सकता है।"],
   "Blouse piece": ["జాకెట్ ముక్క", "ब्लाउज़ का कपड़ा"],
   "Blouse Piece Included": ["జాకెట్ ముక్క ఉంది", "ब्लाउज़ का कपड़ा शामिल है"],
   "Blouse Piece Not Included": ["జాకెట్ ముక్క లేదు", "ब्लाउज़ का कपड़ा शामिल नहीं है"],
