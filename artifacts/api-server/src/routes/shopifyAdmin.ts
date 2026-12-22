@@ -1823,7 +1823,7 @@ router.patch("/shopify/admin/products/:productId/media/order", async (req, res):
         productReorderMedia: { job: { id: string } | null; mediaUserErrors: ShopifyUserErrors };
       }>(ADMIN_PRODUCT_REORDER_MEDIA, {
         id: productId,
-        moves: requestedIds.map((id, newPosition) => ({ id, newPosition })),
+        moves: requestedIds.map((id, newPosition) => ({ id, newPosition: String(newPosition) })),
       });
       assertNoUserErrors(result.productReorderMedia.mediaUserErrors);
       if (result.productReorderMedia.job?.id) {

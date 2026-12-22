@@ -254,7 +254,9 @@ test("reorders the full gallery so the first image becomes featured", async () =
     const result = await request("PATCH", "/media/order", { expectedMediaIds, mediaIds: ids });
     assert.equal(result.status, 200);
     assert.deepEqual(result.data.media.map((item) => item.id), ids);
-    assert.deepEqual(state.calls.find((call) => call.query.includes("MerchantProductReorderMedia")).variables.moves.map((move) => move.newPosition), [0, 1, 2]);
+    const moves = state.calls.find((call) => call.query.includes("MerchantProductReorderMedia")).variables.moves;
+    assert.deepEqual(moves.map((move) => move.newPosition), ["0", "1", "2"]);
+    assert.equal(moves.every((move) => typeof move.newPosition === "string"), true, "Shopify UnsignedInt64 positions must be sent as decimal strings");
     assert.equal(state.calls.some((call) => call.query.includes("MerchantGalleryReorderJob")), true);
   });
 });
