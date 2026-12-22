@@ -38,6 +38,7 @@ import {
 import "./Admin.css";
 import { ProductPhotoPicker } from "./ProductPhotoPicker";
 import { VariantEditor } from "./VariantEditor";
+import { paginateProducts } from "./productPagination";
 import {
   isCustomerNavigationValue,
   parseClassificationValues,
@@ -655,6 +656,7 @@ function EmptyPanel({ icon, title, body, action }: { icon: ReactNode; title: str
 
 export function AdminProducts() {
   const [search, setSearch] = useState("");
+  const [productPage, setProductPage] = useState(1);
   const [editing, setEditing] = useState<ShopifyAdminProduct | null>(null);
   const [variantProduct, setVariantProduct] = useState<ShopifyAdminProduct | null>(null);
   const [creating, setCreating] = useState(false);
@@ -670,6 +672,7 @@ export function AdminProducts() {
       .toLowerCase()
       .includes(normalizedSearch),
   ), [products.data?.products, normalizedSearch]);
+  const pagination = useMemo(() => paginateProducts(rows, productPage), [rows, productPage]);
   const createRequested = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("create") === "1";
   const onArchive = (product: ShopifyAdminProduct) => {
     if (!window.confirm(`Archive “${product.title}”? It will be hidden from the storefront, but not permanently deleted.`)) return;
@@ -695,10 +698,25 @@ export function AdminProducts() {
     });
   };
   return <AdminLayout title="Your products" eyebrow="SHOPIFY CATALOG" action={<button className="button button-primary" onClick={() => setCreating(true)} data-testid="button-create-product"><Plus size={17}/> Add product</button>}>
-    <div className="catalog-toolbar"><div className="toolbar-count"><b>{products.data?.products.length ?? "—"}</b> products in your catalog</div><label className="search-field"><Search size={17}/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find by name, tag or custom ID" aria-label="Find by name, tag or custom ID" data-testid="input-search-products"/></label></div>
+    <div className="catalog-toolbar"><div className="toolbar-count"><b>{products.data?.products.length ?? "—"}</b> products in your catalog</div><label className="search-field"><Search size={17}/><input value={search} onChange={(e) => { setSearch(e.target.value); setProductPage(1); }} placeholder="Find by name, tag or custom ID" aria-label="Find by name, tag or custom ID" data-testid="input-search-products"/></label></div>
     {notice && <div className={`inline-notice ${notice.includes("Could not") ? "notice-error" : ""}`} role={notice.includes("Could not") ? "alert" : "status"} data-testid="status-product-notice">{notice.includes("Could not") ? <CircleAlert size={16} /> : <Check size={16} />}{notice}<button aria-label="Dismiss notice" onClick={() => setNotice("")} data-testid="button-dismiss-notice"><X size={15} /></button></div>}
     {products.isLoading ? <LoadingPanel/> : products.isError ? <ErrorPanel message={readableError(products.error, "We couldn’t reach your Shopify catalog.")} retry={() => void products.refetch()}/> :
-       rows.length ? <div className="catalog-table"><div className="table-head"><span>PRODUCT</span><span>PRICE</span><span>STATUS</span><span>ACTIONS</span></div>{rows.map((product) => <ProductRow key={product.id} product={product} currencyCode={products.data?.currencyCode} deletePending={deletingProductId === product.id} onEdit={() => setEditing(product)} onVariants={() => setVariantProduct(product)} onArchive={() => onArchive(product)} onDelete={() => onDelete(product)}/>)}</div> :
+       rows.length ? <>
+         <div className="catalog-table">
+           <div className="catalog-table-scroll" role="region" aria-label="Product list. Scroll to view more." tabIndex={0} data-testid="catalog-product-scroll">
+             <div className="table-head"><span>PRODUCT</span><span>PRICE</span><span>STATUS</span><span>ACTIONS</span></div>
+             {pagination.items.map((product) => <ProductRow key={product.id} product={product} currencyCode={products.data?.currencyCode} deletePending={deletingProductId === product.id} onEdit={() => setEditing(product)} onVariants={() => setVariantProduct(product)} onArchive={() => onArchive(product)} onDelete={() => onDelete(product)}/>)}
+           </div>
+         </div>
+         <nav className="catalog-pagination" aria-label="Product pagination" data-testid="catalog-product-pagination">
+           <span className="catalog-pagination-summary" aria-live="polite">Showing {pagination.firstItem}–{pagination.lastItem} of {rows.length} products</span>
+           <div className="catalog-pagination-controls">
+             <button className="catalog-page-button" type="button" onClick={() => setProductPage(pagination.page - 1)} disabled={pagination.page <= 1} data-testid="button-product-page-previous">Previous</button>
+             <span className="catalog-page-indicator" data-testid="text-product-page">Page {pagination.page} of {pagination.pageCount}</span>
+             <button className="catalog-page-button" type="button" onClick={() => setProductPage(pagination.page + 1)} disabled={pagination.page >= pagination.pageCount} data-testid="button-product-page-next">Next</button>
+           </div>
+         </nav>
+       </> :
         <EmptyPanel icon={<PackagePlus size={22}/>} title={normalizedSearch ? "No matching products" : "Your catalog is still unwoven"} body={normalizedSearch ? "Try another name, tag, or custom ID." : "Add your first saree and keep its price, stock and story together."} action={!normalizedSearch ? <button className="button button-primary" onClick={() => setCreating(true)} data-testid="button-empty-create-product"><Plus size={16}/> Add a product</button> : undefined}/>
     }
     {(creating || createRequested) && <ProductForm onClose={() => { setCreating(false); if (createRequested) window.history.replaceState({}, "", "/admin/products"); }} currencyCode={products.data?.currencyCode}/>}

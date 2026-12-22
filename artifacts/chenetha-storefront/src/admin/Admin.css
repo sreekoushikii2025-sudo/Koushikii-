@@ -182,7 +182,15 @@ body:has(.merchant-app, .auth-gate, .clerk-screen) {
 .search-field { width: min(100%, 265px); height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid #e7dbd3; border-radius: 6px; background: var(--admin-paper); color: #a08c89; }
 .search-field input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--admin-ink); font-size: 11px; }
 .search-field input::placeholder { color: #ad9e9e; }
-.table-head { display: grid; grid-template-columns: 1fr 100px 90px auto; gap: 15px; padding: 12px 18px; background: #f7f1eb; color: #9b8580; font: 700 9px 'Space Mono', monospace; letter-spacing: .1em; }
+.catalog-table-scroll { max-height: min(60vh, 600px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.catalog-table-scroll:focus-visible { outline: 2px solid #b22222; outline-offset: -2px; }
+.table-head { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr 100px 90px auto; gap: 15px; padding: 12px 18px; background: #f7f1eb; color: #9b8580; font: 700 9px 'Space Mono', monospace; letter-spacing: .1em; }
+.catalog-pagination { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 2px 0; }
+.catalog-pagination-summary { color: #928284; font-size: 11px; }
+.catalog-pagination-controls { display: flex; align-items: center; gap: 9px; }
+.catalog-page-button { min-height: 34px; padding: 0 11px; border: 1px solid #e7dbd3; border-radius: 6px; background: var(--admin-paper); color: #775063; font-size: 11px; font-weight: 700; }
+.catalog-page-button:disabled { color: #ad9e9e; cursor: not-allowed; opacity: .65; }
+.catalog-page-indicator { min-width: 76px; color: #74676c; font-size: 11px; text-align: center; }
 .row-actions { display: flex; gap: 11px; justify-content: flex-end; }
 .text-button { padding: 5px 2px; border: 0; background: transparent; color: #775063; font-size: 11px; font-weight: 700; }
 .text-button:disabled { opacity: .55; cursor: progress; }
@@ -272,6 +280,7 @@ body:has(.merchant-app, .auth-gate, .clerk-screen) {
   .nav-item { flex: 1; justify-content: center; gap: 7px; min-height: 38px; white-space: nowrap; font-size: 11px; padding: 0 8px; }
   .merchant-topbar { height: 48px; min-height: 48px; padding: 0 16px; }.merchant-name { display: none; }
   .merchant-content { padding: 25px 16px 35px; }.page-heading { align-items: center; margin-bottom: 20px; }.page-heading h1 { font-size: 25px; }
+  .catalog-table-scroll { max-height: min(52vh, 460px); }.catalog-pagination { align-items: stretch; flex-direction: column; }.catalog-pagination-controls { justify-content: space-between; }
   .page-heading > .button { padding: 0 11px; min-height: 38px; font-size: 11px; }
   .welcome-banner { min-height: 195px; padding: 25px 22px; }.welcome-banner h2 { font-size: 27px; }.welcome-banner p { max-width: 220px; line-height: 1.5; }.woven-stamp { width: 74px; height: 74px; margin-right: 0; }.woven-stamp b { font-size: 19px; }.woven-stamp span { font-size: 6px; }
   .overview-grid { grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 29px; }.overview-stat { min-height: 121px; padding: 15px; }.stat-value { font-size: 23px; }.stat-value span { display: block; margin-top: 1px; font-size: 10px; }.overview-tip { grid-column: 1 / -1; padding: 13px; min-height: 80px; }
