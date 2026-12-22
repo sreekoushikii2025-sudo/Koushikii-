@@ -1143,20 +1143,28 @@
 
 .kq .home-collection-track {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-start;
   --home-collection-gap: clamp(16px, 2.2vw, 28px);
   gap: var(--home-collection-gap);
   min-width: 0;
   width: 100%;
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1px;
+  scrollbar-color: var(--gold) transparent;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 0 12px 1px;
 }
 
 .kq .home-collection-track > a,
 .kq .home-collection-track > .home-collection-card {
   display: block;
-  flex: 0 1 calc((100% - var(--home-collection-gap)) / 2);
-  max-width: 360px;
+  flex: 0 0 clamp(280px, 44vw, 460px);
+  max-width: none;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -1164,7 +1172,12 @@
   color: inherit;
   box-shadow: none;
   text-decoration: none;
+  scroll-snap-align: start;
 }
+
+.kq .home-collection-track::-webkit-scrollbar { height: 8px; }
+.kq .home-collection-track::-webkit-scrollbar-track { background: transparent; }
+.kq .home-collection-track::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 99px; }
 
 .kq .home-collection-image {
   width: 100%;
@@ -1207,22 +1220,12 @@
 
 @media (max-width: 767px) {
   .kq .home-collection-track {
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: min(84%, 340px);
-    gap: 14px;
-    max-width: none;
-    margin-inline: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 1px;
-    scrollbar-color: var(--gold) transparent;
-    scrollbar-width: thin;
-    -webkit-overflow-scrolling: touch;
-    padding: 0 0 12px 1px;
+    --home-collection-gap: 14px;
+  }
+
+  .kq .home-collection-track > a,
+  .kq .home-collection-track > .home-collection-card {
+    flex-basis: min(84%, 340px);
   }
 
   .kq .home-collection-track > a {

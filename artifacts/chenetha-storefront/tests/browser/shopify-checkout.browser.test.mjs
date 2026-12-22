@@ -2994,7 +2994,7 @@ test("delivery progress never exposes tracking for an unpaid order", async () =>
   await context.close();
 });
 
-test("Shop by Collection cards keep their image ratios and phone carousel peek without regional subcategory boxes", async () => {
+test("Shop by Collection cards scroll horizontally on desktop and phones without subcategory boxes", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, hasTouch: true });
   const page = await context.newPage();
   const products = ["Narayanpet", "Pochampally"].map((tradition, index) => ({
@@ -3098,11 +3098,28 @@ test("Shop by Collection cards keep their image ratios and phone carousel peek w
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px page should not gain horizontal overflow`);
     } else {
       assert.ok(Math.abs(dimensions.cards[0].ratio - 4 / 3) < 0.03, `${width}px desktop card image should use 4:3 framing`);
-      assert.ok(Math.abs(dimensions.cards[0].cardRect.width - dimensions.cards[1].cardRect.width) < 1, `${width}px desktop cards should be balanced in two columns`);
+      assert.ok(Math.abs(dimensions.cards[0].cardRect.width - dimensions.cards[1].cardRect.width) < 1, `${width}px desktop cards should have consistent widths`);
       assert.ok(Math.abs(dimensions.cards[0].cardRect.y - dimensions.cards[1].cardRect.y) < 1, `${width}px desktop cards should share a row`);
-      assert.ok(dimensions.cards[0].cardRect.width <= 360, `${width}px desktop collection cards should stay compact`);
+      assert.ok(dimensions.cards[0].cardRect.width <= 460, `${width}px desktop collection cards should stay within the carousel width`);
       assert.ok(Math.abs(dimensions.cards[0].cardRect.x - dimensions.trackRect.x) < 2, `${width}px desktop cards should stay aligned to the collection section`);
-      assert.ok(dimensions.trackScrollWidth <= dimensions.trackClientWidth + 1, `${width}px desktop cards should wrap instead of overflowing`);
+      assert.equal(dimensions.overflowX, "auto");
+      const overflow = await track.evaluate(element => {
+        const extraCard = element.querySelector(":scope > a").cloneNode(true);
+        element.append(extraCard);
+        const trackRect = element.getBoundingClientRect();
+        const cards = [...element.querySelectorAll(":scope > a")].map(card => card.getBoundingClientRect());
+        const result = {
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          trackRect: trackRect.toJSON(),
+          cards: cards.map(rect => rect.toJSON()),
+        };
+        extraCard.remove();
+        return result;
+      });
+      assert.ok(overflow.scrollWidth > overflow.clientWidth, `${width}px desktop collection row should scroll horizontally`);
+      assert.ok(Math.abs(overflow.cards[2].y - overflow.cards[0].y) < 1, `${width}px additional collections should stay in the same row`);
+      assert.ok(overflow.cards[2].right > overflow.trackRect.right, `${width}px additional collections should extend past the right edge`);
     }
   }
 
@@ -3113,11 +3130,14 @@ test("Shop by Collection cards keep their image ratios and phone carousel peek w
     element.append(extraCard);
     const trackRect = element.getBoundingClientRect();
     const cards = [...element.querySelectorAll(":scope > a")].map(card => card.getBoundingClientRect());
+    const scrollWidth = element.scrollWidth;
+    const clientWidth = element.clientWidth;
     extraCard.remove();
-    return { trackRect: trackRect.toJSON(), cards: cards.map(rect => rect.toJSON()) };
+    return { trackRect: trackRect.toJSON(), cards: cards.map(rect => rect.toJSON()), scrollWidth, clientWidth };
   });
-  assert.ok(extraCollectionLayout.cards[2].y > extraCollectionLayout.cards[0].y, "additional collections should flow onto a new row when the current row is full");
-  assert.ok(Math.abs(extraCollectionLayout.cards[2].x - extraCollectionLayout.trackRect.x) < 2, "new collection rows should remain left-aligned");
+  assert.ok(Math.abs(extraCollectionLayout.cards[2].y - extraCollectionLayout.cards[0].y) < 1, "additional desktop collections should stay in the same row");
+  assert.ok(extraCollectionLayout.cards[2].right > extraCollectionLayout.trackRect.right, "additional desktop collections should extend past the right edge");
+  assert.ok(extraCollectionLayout.scrollWidth > extraCollectionLayout.clientWidth, "desktop collections should be scrollable");
   await context.close();
 });
 
