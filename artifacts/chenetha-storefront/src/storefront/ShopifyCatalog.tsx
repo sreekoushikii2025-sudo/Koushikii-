@@ -21,6 +21,7 @@ import { normalizeRegion } from "./_shared/catalog-filter";
 import { getAvailableShopifyCollections, getShopifyAttribute, getShopifyAttributeValues, getShopifyTagValue, isCustomerNavigationValue, matchesShopifyNavigationSelection, parseClassificationValues } from "./shopifyCatalogData";
 import { categoryHref, categoryPath } from "./catalogTaxonomy";
 import {
+  getShopifyProductDescription,
   getShopifyProductRecommendations,
   getShopifyProductSummary,
   isSareeProductType,
@@ -465,7 +466,7 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     () => getShopifyProductRecommendations(product, catalogProducts, 4, categories),
     [product, catalogProducts, categories],
   );
-  const productSummary = getShopifyProductSummary(product.description) ||
+  const productSummary = getShopifyProductDescription(product.description) ||
     "More details about this piece will be added soon.";
   const colourValues = getShopifyAttributeValues(product, "colour");
   const blouseAvailability = product.attributes?.blouseAvailability;

@@ -247,6 +247,8 @@ body:has(.merchant-app, .auth-gate, .clerk-screen) {
 .admin-form input:focus, .admin-form textarea:focus { border-color: #a87c82; box-shadow: 0 0 0 3px rgba(133,85,100,.11); }
 .admin-form textarea { resize: vertical; line-height: 1.5; }
 .admin-form input::placeholder, .admin-form textarea::placeholder { color: #b2a5a2; }
+.product-description-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: -7px; color: #8b7a77; font-size: 10px; font-weight: 400; line-height: 1.5; }
+.product-description-meta output { flex: 0 0 auto; color: #72585d; font: 600 10px 'Space Mono', monospace; white-space: nowrap; }
 .admin-form fieldset { min-width: 0; margin: 0; padding: 13px; border: 1px solid #e7dcd4; border-radius: 6px; background: #fffdf9; }
 .admin-form fieldset legend { padding: 0 5px; color: #75565c; font-size: 11px; font-weight: 800; }
 .admin-product-attributes, .admin-product-collections { display: grid; gap: 11px; }

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  getShopifyProductDescription,
   getShopifyProductRecommendations,
   getShopifyProductSummary,
   isSareeProductType,
@@ -143,4 +144,15 @@ test("product summary is a short safe text excerpt and saree relevance uses prod
   );
   assert.equal(isSareeProductType("Saree"), true);
   assert.equal(isSareeProductType("Dupatta"), false);
+});
+
+test("product descriptions preserve the full text while removing markup", () => {
+  assert.equal(
+    getShopifyProductDescription("<p>First sentence.</p><p>Full second sentence.</p>"),
+    "First sentence. Full second sentence.",
+  );
+
+  const longDescription = "Bold, rhythmic, and irresistibly captivating. ".repeat(8).trim();
+  assert.ok(longDescription.length > 200);
+  assert.equal(getShopifyProductDescription(longDescription), longDescription);
 });

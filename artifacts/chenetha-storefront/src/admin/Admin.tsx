@@ -68,6 +68,8 @@ type ProductDraft = {
   productDetails: ShopifyProductDetails;
 };
 
+const PRODUCT_DESCRIPTION_MAX_LENGTH = 10_000;
+
 const blankProductDetails: ShopifyProductDetails = {
   fabricComposition: "", sareeLength: "", blousePieceLength: "", borderDetails: "",
   designPattern: "", washCareInstructions: "", additionalInformation: "",
@@ -433,7 +435,21 @@ function ProductModal({ initial, onClose, onSave, busy, error, allowVariantEdits
         {allowVariantEdits && <p className="field-note">Used to calculate one combined parcel for the whole bag. Each size/color variant has its own weight in “Variants &amp; stock”.</p>}
         {!allowVariantEdits && <p className="field-note">Edit prices, piece weights, size/color values and stock per location using “Variants &amp; stock” in the product list.</p>}
          <label>Product type<input list="shopify-product-type-options" maxLength={100} value={draft.productType} onChange={(e) => change("productType", e.target.value)} placeholder="Search or add a type…" data-testid="input-product-type"/><datalist id="shopify-product-type-options">{productTypeSuggestions.map((value)=><option key={value} value={value}/>)}</datalist></label>
-        <label>Short description<textarea maxLength={10000} rows={3} value={draft.description} onChange={(e) => change("description", e.target.value)} placeholder="What makes this piece special?" data-testid="input-product-description"/></label>
+        <label htmlFor="input-product-description">Product description</label>
+        <textarea
+          id="input-product-description"
+          maxLength={PRODUCT_DESCRIPTION_MAX_LENGTH}
+          rows={3}
+          value={draft.description}
+          onChange={(e) => change("description", e.target.value)}
+          placeholder="What makes this piece special?"
+          aria-describedby="product-description-guidance"
+          data-testid="input-product-description"
+        />
+        <div className="product-description-meta" id="product-description-guidance">
+          <span>Maximum 10,000 characters. The full description appears on the product page.</span>
+          <output>{draft.description.length.toLocaleString()} / {PRODUCT_DESCRIPTION_MAX_LENGTH.toLocaleString()}</output>
+        </div>
         <label>Blouse piece availability
           <select required value={draft.blouseAvailability} onChange={(event) => change("blouseAvailability", event.target.value as ProductDraft["blouseAvailability"])} data-testid="select-blouse-availability">
             <option value="included">Included</option>

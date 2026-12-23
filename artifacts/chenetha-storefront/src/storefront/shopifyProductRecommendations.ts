@@ -155,6 +155,10 @@ export function getShopifyProductSummary(description: string, maxLength = 200) {
   return `${summary.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
 }
 
+export function getShopifyProductDescription(description: string) {
+  return description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function isSareeProductType(productType: string) {
   return /\b(sarees?|saris?)\b/i.test(productType.trim());
 }
