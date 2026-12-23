@@ -512,6 +512,9 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     ),
   );
   const collection = product.collections?.find((item) => item.handle && item.handle !== "frontpage");
+  const collectionHref = collection?.handle
+    ? `${base}Collections?collection=${encodeURIComponent(collection.handle)}`
+    : `${base}Collections`;
   const demo = isDemoProduct(product);
   const hasVariantChoice = product.variants.length > 1 ||
     (product.variants.length === 1 && !isDefaultShopifyVariantTitle(product.variants[0].title));
@@ -847,7 +850,7 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     <Shell>
       <main className="wrap">
         <nav className="product-breadcrumb" aria-label="Breadcrumb">
-          <a href={base}>Home</a><span>/</span><a href={`${base}Collections`}>{collection?.title || "Collections"}</a>
+          <a href={base}>Home</a><span>/</span><a href={collectionHref}>{collection?.title || "Collections"}</a>
           <span>/</span><span aria-current="page">{product.title}</span>
         </nav>
         <div className="splitdetail shopify-product-detail" style={{ paddingTop: 0 }}>

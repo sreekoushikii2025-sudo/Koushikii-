@@ -485,6 +485,41 @@ test("shows live blouse details and ranked, purchasable related products", async
   await mobile.context.close();
 });
 
+test("product breadcrumb opens its Shopify collection", async () => {
+  const silkProduct = {
+    ...productResponse.products[0],
+    collections: [{ id: "gid://shopify/Collection/silk", handle: "silk", title: "Silk" }],
+  };
+  const cottonProduct = {
+    ...productResponse.products[0],
+    id: "gid://shopify/Product/cotton-fixture",
+    handle: "cotton-fixture",
+    title: "Cotton handloom saree",
+    attributes: { ...productResponse.products[0].attributes, fabric: "Cotton" },
+    collections: [{ id: "gid://shopify/Collection/cotton", handle: "cotton", title: "Cotton" }],
+    variants: [{
+      ...productResponse.products[0].variants[0],
+      id: "gid://shopify/ProductVariant/cotton-fixture",
+    }],
+  };
+  const { context, page } = await openProduct({
+    catalog: { products: [silkProduct, cottonProduct] },
+  });
+  const silkBreadcrumb = page.getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Silk", exact: true });
+
+  assert.equal(await silkBreadcrumb.getAttribute("href"), "/Collections?collection=silk");
+  await silkBreadcrumb.click();
+  await page.waitForURL(/\/Collections\?collection=silk$/);
+  await page.getByTestId("card-shopify-fixture-saree").waitFor();
+  assert.equal(
+    await page.locator("[data-testid^='card-shopify-']").count(),
+    1,
+    "the Silk breadcrumb should open a Silk-only collection page",
+  );
+  await context.close();
+});
+
 test("shows blouse details only for sarees with configured availability", async () => {
   const dupatta = {
     ...productResponse.products[0],
