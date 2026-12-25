@@ -298,6 +298,33 @@ test("reports missing fulfillment permissions without hiding the saved tracking"
   assert.equal(state.shipments[0].awbCode, "AWB-12345");
 });
 
+for (const missingScope of [
+  "read_merchant_managed_fulfillment_orders",
+  "write_merchant_managed_fulfillment_orders",
+]) {
+  test(`reports only missing ${missingScope} and preserves tracking without creating fulfillment`, async (t) => {
+    const scopes = [
+      "read_merchant_managed_fulfillment_orders",
+      "write_merchant_managed_fulfillment_orders",
+    ].filter((scope) => scope !== missingScope);
+    const state = fixture({ scopes });
+    state.shipments[0].status = "picked_up";
+    state.shipments[0].trackingStatus = "Picked up";
+    const { syncShopifyShipmentTracking } = load(state);
+    t.after(() => { delete globalThis.__shopifyShipmentTrackingTest; });
+
+    const result = await syncShopifyShipmentTracking("shipment-1");
+
+    assert.equal(result.status, "failed");
+    assert.equal(result.error, `Shopify fulfillment sync requires ${missingScope} access scopes.`);
+    assert.equal(state.shipments[0].awbCode, "AWB-12345");
+    const attributes = new Map(state.attributes.map(({ key, value }) => [key, value]));
+    assert.equal(JSON.parse(attributes.get("Website parcel tracking 1")).awbCode, "AWB-12345");
+    assert.equal(state.createCalls, 0);
+    assert.equal(state.calls.some(({ query }) => query.includes("CreateWebsiteFulfillment")), false);
+  });
+}
+
 test("refuses to write tracking to a Shopify store different from the checkout store", async (t) => {
   const state = fixture({ domain: "another-shop.myshopify.com" });
   const { syncShopifyShipmentTracking } = load(state);
