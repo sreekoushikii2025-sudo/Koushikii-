@@ -25,8 +25,10 @@ const compiled = await build({
             "currencyCode","itemSubtotal","discountAmount","shippingAmount","totalAmount","paidAt","createdAt"
           ]);
           export const checkoutShipmentPackagesTable = table([
-            "id","checkoutOrderId","isActive","status","trackingStatus","awbCode","courierName",
-            "trackingUrl","estimatedDeliveryAt","trackingEvents"
+            "id","checkoutOrderId","packageIndex","isActive","status","trackingStatus","awbCode","courierId","courierName",
+            "quotedAmount","quoteInputs","confirmedCourierId","confirmedCourierName","reconciliationRequired",
+            "reconciliationMessage","shopifyTrackingSyncStatus","shopifyTrackingSyncedAt",
+            "shopifyTrackingFingerprint","shopifyTrackingSyncError","lastError","trackingUrl","estimatedDeliveryAt","trackingEvents"
           ]);
           function visit(condition, fn) {
             if (!condition) return;
@@ -329,7 +331,16 @@ test("merchant order list joins Shopify details and saved carrier tracking witho
       status: "in_transit",
       trackingStatus: "Package in transit",
       awbCode: "AWB-EXAMPLE-42",
-      courierName: "Example Carrier",
+      courierId: "44",
+      courierName: "Quoted Carrier",
+      quotedAmount: "80.00",
+      quoteInputs: { currencyCode: "INR" },
+      confirmedCourierId: "91",
+      confirmedCourierName: "Confirmed Carrier",
+      reconciliationRequired: true,
+      reconciliationMessage: "The confirmed courier differs from the paid quote.",
+      shopifyTrackingSyncStatus: "failed",
+      shopifyTrackingSyncError: "Shopify fulfillment permission is missing.",
       trackingUrl: "https://tracking.example.invalid/awb/42",
       estimatedDeliveryAt: new Date("2026-05-09T10:00:00Z"),
       trackingEvents: [{ occurredAt: "2026-05-07T08:00:00Z", status: "in_transit", description: "Package moving", location: "Hub" }],
@@ -361,9 +372,39 @@ test("merchant order list joins Shopify details and saved carrier tracking witho
   assert.equal(body.orders[0].totalAmount, "1280.00");
   assert.equal(body.orders[0].shipments[0].awbCode, "AWB-EXAMPLE-42");
   assert.equal(body.orders[0].shipments[0].trackingUrl, "https://tracking.example.invalid/awb/42");
+  assert.equal(body.orders[0].shipments[0].quotedCourierId, "44");
+  assert.equal(body.orders[0].shipments[0].quotedCourierName, "Quoted Carrier");
+  assert.equal(body.orders[0].shipments[0].confirmedCourierId, "91");
+  assert.equal(body.orders[0].shipments[0].reconciliationRequired, true);
+  assert.equal(body.orders[0].shipments[0].shopifyTrackingSyncStatus, "failed");
+  assert.equal(body.orders[0].shipments[0].shopifyTrackingSyncError, "Shopify fulfillment permission is missing.");
   assert.equal(body.orders[0].shipments[0].events[0].description, "Package moving");
   assert.equal(state.shopifyCalls.length, 1);
   assert.match(state.shopifyCalls[0].query, /nodes\(ids:/);
+});
+
+test("merchant order list exposes a stale paid booking that needs reconciliation", async (t) => {
+  const orderId = "gid://shopify/Order/123";
+  const checkoutId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const paidOrder = checkout(checkoutId, new Date("2026-05-06T10:00:00Z"), orderId);
+  paidOrder.status = "reconciliation_required";
+  paidOrder.lastError = "Verify the carrier booking before any manual retry.";
+  const { base } = await createHarness(t, {
+    checkouts: [paidOrder],
+    shipments: [refreshableShipment(checkoutId, "shipment-record-1", {
+      status: "booking_pending",
+      awbCode: null,
+      trackingStatus: null,
+      lastError: "The carrier may have accepted the request.",
+    })],
+    shopifyOrders: [],
+  });
+
+  const response = await fetch(`${base}?limit=10`, { headers: { "x-test-admin": "yes" } });
+  assert.equal(response.status, 200);
+  const shipment = (await response.json()).orders[0].shipments[0];
+  assert.equal(shipment.reconciliationRequired, true);
+  assert.equal(shipment.reconciliationMessage, "The carrier may have accepted the request.");
 });
 
 test("paid checkouts awaiting Shopify sync retain their checkout contact and address details", async (t) => {

@@ -410,9 +410,22 @@ test("returns all unique, serviceable rates ordered by quoted price without book
     }, async () => {
       const { quoteShiprocketPackageOptions } = loadModule();
       const options = await quoteShiprocketPackageOptions(baseInput);
+      const quoteInputs = {
+        pickupPostcode: "500007",
+        destinationPostcode: "500008",
+        destinationCountryCode: "IN",
+        currencyCode: "INR",
+        cod: 0,
+        weightKg: 1,
+        lengthCm: 33,
+        breadthCm: 37.5,
+        heightCm: 5,
+        declaredValue: "2500.00",
+        items: [{ sku: "SAREE-1", units: 1, sellingPrice: "2500.00" }],
+      };
       assert.deepEqual(options, [
-        { courierId: "10", courierName: "Economy", amount: "225.50", currencyCode: "INR" },
-        { courierId: "20", courierName: "Higher", amount: "325.00", currencyCode: "INR" },
+        { courierId: "10", courierName: "Economy", amount: "225.50", currencyCode: "INR", quoteInputs },
+        { courierId: "20", courierName: "Higher", amount: "325.00", currencyCode: "INR", quoteInputs },
       ]);
       assert.equal(calls.some((call) => call.url.pathname.includes("/orders/create/")), false);
       assert.equal(calls.some((call) => call.url.pathname.includes("/assign/awb")), false);

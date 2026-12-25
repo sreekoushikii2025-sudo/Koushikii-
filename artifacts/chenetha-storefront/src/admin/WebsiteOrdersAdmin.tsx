@@ -145,8 +145,15 @@ function OrderDetails({
           </div>
           <dl className="wo-contact">
             <div><dt>Tracking / AWB</dt><dd>{shipment.awbCode ?? "Not assigned"}</dd></div>
+            {shipment.quotedCourierName && <div><dt>Paid quote</dt><dd>{shipment.quotedCourierName}{shipment.quotedCourierId ? ` (${shipment.quotedCourierId})` : ""}{shipment.quotedAmount && shipment.quoteCurrencyCode ? ` · ${money(shipment.quotedAmount, shipment.quoteCurrencyCode)}` : ""}</dd></div>}
+            {(shipment.confirmedCourierName !== shipment.quotedCourierName || shipment.confirmedCourierId !== shipment.quotedCourierId) &&
+              (shipment.confirmedCourierName || shipment.confirmedCourierId) &&
+              <div><dt>Confirmed courier</dt><dd>{shipment.confirmedCourierName ?? "Courier name not provided"}{shipment.confirmedCourierId ? ` (${shipment.confirmedCourierId})` : ""}</dd></div>}
             {shipment.estimatedDeliveryAt && <div><dt>Estimated delivery</dt><dd>{when(shipment.estimatedDeliveryAt)}</dd></div>}
+            {shipment.shopifyTrackingSyncStatus !== "not_started" && <div><dt>Shopify tracking</dt><dd>{label(shipment.shopifyTrackingSyncStatus)}</dd></div>}
           </dl>
+          {shipment.reconciliationRequired && <p className="wo-refresh-error" role="alert">{shipment.reconciliationMessage ?? "This shipment needs merchant review. Keep the original quote and shipment references."}</p>}
+          {shipment.shopifyTrackingSyncError && <p className="wo-refresh-error" role="alert">Shopify tracking could not be synchronized: {shipment.shopifyTrackingSyncError}</p>}
           {!shipment.isActive && <p className="wo-muted">Previous shipment record</p>}
           {shipment.trackingUrl && <a className="wo-track-link" href={shipment.trackingUrl} target="_blank" rel="noopener noreferrer">Open tracking status <ExternalLink size={14} aria-hidden="true" /></a>}
           {shipment.isActive &&
@@ -162,7 +169,11 @@ function OrderDetails({
               data-testid={`button-refresh-shipment-${shipment.id}`}
             >
               <RefreshCw size={14} className={refreshingShipmentId === shipment.id ? "wo-spin" : ""} />
-              {refreshingShipmentId === shipment.id ? "Refreshing tracking…" : "Refresh tracking"}
+              {refreshingShipmentId === shipment.id
+                ? "Refreshing tracking…"
+                : shipment.shopifyTrackingSyncStatus === "failed"
+                  ? "Retry tracking and Shopify sync"
+                  : "Refresh tracking"}
             </button>}
           {refreshErrorShipmentId === shipment.id && <p className="wo-refresh-error" role="alert">Tracking could not be refreshed. Try again shortly.</p>}
           {shipment.events.length > 0 && <ol className="wo-events">{shipment.events.map((event, index) =>

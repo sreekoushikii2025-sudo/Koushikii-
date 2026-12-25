@@ -300,6 +300,26 @@ export async function createOrFindShopifyPaidOrder(input: {
     shippingAmount: string;
     shippingCurrencyCode: string;
     courierName: string;
+    shippingQuotes?: Array<{
+      courierId: string;
+      courierName: string;
+      amount: string;
+      currencyCode: string;
+      quoteInputs: {
+        pickupPostcode: string;
+        destinationPostcode?: string;
+        destinationCountryCode: string;
+        currencyCode: string;
+        cod: 0;
+        weightKg: number;
+        lengthCm: number;
+        breadthCm: number;
+        heightCm: number;
+        declaredValue: string;
+        mode?: "Surface" | "Air";
+        items: Array<{ sku: string; units: number; sellingPrice: string }>;
+      } | null;
+    }>;
     totalAmount: string;
     taxAmount: string;
     itemSubtotal: string;
@@ -326,6 +346,7 @@ export async function createOrFindShopifyPaidOrder(input: {
     );
   }
   const sandbox = getCashfreeEnvironment() === "sandbox";
+  const shippingQuotes = input.snapshot.shippingQuotes ?? [];
   const existing = await shopifyAdminRequest<{
     orders: { nodes: Array<{ id: string; name: string }> };
   }>(FIND_ORDER_QUERY, { query: `source_identifier:${sourceId}` });
@@ -375,7 +396,9 @@ export async function createOrFindShopifyPaidOrder(input: {
     tags: ["cashfree-checkout", tag],
     note: [
       `External payment: Cashfree ${input.orderId}`,
-      `Carrier quote: Shiprocket · ${input.snapshot.courierName}`,
+      ...shippingQuotes.map((quote, index) =>
+        `Carrier quote package ${index + 1}: Shiprocket · ${quote.courierName} (${quote.courierId}) · ${quote.amount} ${quote.currencyCode}`,
+      ),
       `Item subtotal before discounts: ${input.snapshot.itemSubtotal} ${currencyCode}`,
       `Discount applied: ${input.snapshot.discountAmount} ${currencyCode}`,
       "Catalog prices are final; checkout adds shipping only.",
@@ -386,6 +409,15 @@ export async function createOrFindShopifyPaidOrder(input: {
       { key: "Shipping carrier", value: "Shiprocket" },
       { key: "Shipping method", value: input.snapshot.courierName },
       { key: "Quote currency", value: currencyCode },
+      ...shippingQuotes.map((quote, index) => ({
+        key: `Website courier quote ${index + 1}`,
+        value: JSON.stringify({
+          courierId: quote.courierId,
+          courierName: quote.courierName,
+          amount: quote.amount,
+          currencyCode: quote.currencyCode,
+        }),
+      })),
       { key: "Items subtotal before discounts", value: input.snapshot.itemSubtotal },
       { key: "Discount applied", value: input.snapshot.discountAmount },
     ],

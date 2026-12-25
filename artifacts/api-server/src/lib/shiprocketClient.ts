@@ -43,6 +43,22 @@ export type ShiprocketQuote = {
   courierName: string;
   amount: string;
   currencyCode: "INR";
+  quoteInputs?: ShiprocketQuoteInputs;
+};
+
+export type ShiprocketQuoteInputs = {
+  pickupPostcode: string;
+  destinationPostcode?: string;
+  destinationCountryCode: string;
+  currencyCode: "INR";
+  cod: 0;
+  weightKg: number;
+  lengthCm: number;
+  breadthCm: number;
+  heightCm: number;
+  declaredValue: string;
+  mode?: ShiprocketMode;
+  items: Array<{ sku: string; units: number; sellingPrice: string }>;
 };
 
 export type ShiprocketTrackingEvent = {
@@ -616,10 +632,30 @@ export async function quoteShiprocketPackageOptions(
   const quotePath = international
     ? "/international/courier/serviceability"
     : "/courier/serviceability/";
+  const pickupPostcode = getConfiguredPickupPostcode();
+  const quoteInputs: ShiprocketQuoteInputs = {
+    pickupPostcode,
+    ...(!international ? { destinationPostcode: input.destination.postalCode } : {}),
+    destinationCountryCode: input.destination.countryCode,
+    currencyCode: "INR",
+    cod: 0,
+    weightKg: input.weightKg,
+    lengthCm: input.lengthCm,
+    breadthCm: input.breadthCm,
+    heightCm: input.heightCm,
+    declaredValue: input.sellingPrice,
+    ...(input.mode ? { mode: input.mode } : {}),
+    items: (input.orderItems?.length ? input.orderItems : [{
+      sku: input.sku,
+      units: 1,
+      sellingPrice: input.sellingPrice,
+      name: input.productName,
+    }]).map(({ sku, units, sellingPrice }) => ({ sku, units, sellingPrice })),
+  };
   const query = new URLSearchParams({
     weight: String(input.weightKg),
     cod: "0",
-    pickup_postcode: getConfiguredPickupPostcode(),
+    pickup_postcode: pickupPostcode,
     length: String(input.lengthCm),
     breadth: String(input.breadthCm),
     height: String(input.heightCm),
@@ -660,7 +696,7 @@ export async function quoteShiprocketPackageOptions(
     throw new ShiprocketError("Shiprocket did not return a supported INR shipping quote.");
   }
   return listServiceableCouriers(parseCouriers(serviceability), input.mode)
-    .map((option) => ({ ...option, currencyCode: "INR" }));
+    .map((option) => ({ ...option, currencyCode: "INR", quoteInputs }));
 }
 
 export async function quoteShiprocketPackage(

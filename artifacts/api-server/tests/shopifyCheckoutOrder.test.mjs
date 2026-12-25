@@ -229,6 +229,32 @@ test("creates an idempotent Shopify test order with the external payment referen
   assert.equal(state.calls.some((call) => call.query.includes("CreateCashfreePaidOrder")), false);
 });
 
+test("saves the selected courier ID, name, amount, and currency in Shopify metadata", async () => {
+  const state = fixtureState();
+  const input = orderInput();
+  input.snapshot.shippingQuotes = [{
+    courierId: "44",
+    courierName: "Surface Economy",
+    amount: "20.00",
+    currencyCode: "INR",
+    quoteInputs: null,
+  }];
+  const { createOrFindShopifyPaidOrder } = loadModule(state);
+
+  await createOrFindShopifyPaidOrder(input);
+
+  const quote = state.createdOrderInput.customAttributes.find((item) =>
+    item.key === "Website courier quote 1",
+  );
+  assert.deepEqual(JSON.parse(quote.value), {
+    courierId: "44",
+    courierName: "Surface Economy",
+    amount: "20.00",
+    currencyCode: "INR",
+  });
+  assert.match(state.createdOrderInput.note, /Surface Economy \(44\).*20\.00 INR/);
+});
+
 test("recovers an existing sandbox order when database amounts have trailing zero decimals", async () => {
   const state = fixtureState({
     existing: { id: "gid://shopify/Order/999", name: "#1001" },

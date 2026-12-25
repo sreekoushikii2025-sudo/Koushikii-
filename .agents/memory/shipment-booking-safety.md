@@ -1,6 +1,6 @@
 ---
 name: Shipment booking safety
-description: Product eligibility and explicit approval requirements for carrier booking.
+description: Product eligibility, carrier booking, and Shopify fulfillment safety.
 ---
 
 Keep shipments with unresolved product eligibility on hold. Do not remove a dangerous-goods flag or assign an AWB merely because a shipping quote is available. Confirm carrier acceptance and obtain final user approval before booking.
@@ -40,6 +40,18 @@ assigning the existing shipment with 43 returned the same ClientWarehouse error.
 **How to apply:** Compare the actual carrier names before treating another
 service ID as a fallback. Resolve the carrier-side mapping or confirm a different
 partner before another live attempt.
+
+An assigned AWB does not prove pickup and should not create a Shopify fulfillment.
+Save tracking metadata when the AWB is confirmed, but only fulfill Shopify line
+items after carrier status confirms pickup or later physical movement.
+
+**Why:** Shopify fulfillment marks products as physically shipped; creating it at
+AWB assignment can tell customers and commerce systems the parcel left before
+carrier handoff.
+
+**How to apply:** Keep AWB/tracking sync separate from fulfillment creation.
+Before creating a fulfillment, reconcile Shopify's open fulfillment-order lines
+against the saved parcel allocation and check required merchant-managed access.
 
 A merchant-created clone following Shiprocket support's instructions can replace
 a failed shipment on the same paid customer order, after its exact reference,

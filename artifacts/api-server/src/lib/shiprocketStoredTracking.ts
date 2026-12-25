@@ -17,6 +17,7 @@ import {
   mergeShiprocketTrackingSnapshot,
   type ShiprocketTracking,
 } from "./shiprocketClient";
+import { syncShopifyShipmentTracking } from "./shopifyShipmentTracking";
 
 export type StoredShipmentTracking = ShiprocketTracking & {
   shipmentStatus: ShipmentLifecycleStatus;
@@ -24,12 +25,28 @@ export type StoredShipmentTracking = ShiprocketTracking & {
 
 const refreshesInFlight = new Map<string, Promise<StoredShipmentTracking | null>>();
 
+function confirmedCourierMismatch(
+  current: typeof checkoutShipmentPackagesTable.$inferSelect,
+  courierId: string | null,
+  courierName: string | null,
+): boolean {
+  if (courierId) return courierId !== current.courierId;
+  if (current.confirmedCourierId) {
+    return current.confirmedCourierId !== current.courierId;
+  }
+  const expectedName = current.confirmedCourierName ?? current.courierName;
+  return Boolean(
+    courierName &&
+    courierName.trim().toLowerCase() !== expectedName.trim().toLowerCase(),
+  );
+}
+
 async function refreshShipment(
   shipmentPackageId: string,
   expectedAwbCode: string,
   requestedAt: number,
 ): Promise<StoredShipmentTracking | null> {
-  return db.transaction(async (tx) => {
+  const tracking = await db.transaction(async (tx) => {
     const [current] = await tx.select()
       .from(checkoutShipmentPackagesTable)
       .where(eq(checkoutShipmentPackagesTable.id, shipmentPackageId))
@@ -95,6 +112,7 @@ async function refreshShipment(
     if (isShipmentProgressStatus(incomingLifecycle) && !hasConfirmedAwb) return null;
 
     const trackingUrl = incoming.trackingUrl ?? current.trackingUrl;
+    const mismatch = confirmedCourierMismatch(current, incoming.courierId, incoming.courierName);
     const estimatedDeliveryAt = incoming.estimatedDeliveryAt
       ? new Date(incoming.estimatedDeliveryAt)
       : current.estimatedDeliveryAt;
@@ -102,8 +120,12 @@ async function refreshShipment(
     await tx.update(checkoutShipmentPackagesTable)
       .set({
         status: lifecycleStatus,
-        courierId: incoming.courierId ?? current.courierId,
-        courierName: incoming.courierName ?? current.courierName,
+        confirmedCourierId: incoming.courierId ?? current.confirmedCourierId,
+        confirmedCourierName: incoming.courierName ?? current.confirmedCourierName,
+        reconciliationRequired: current.reconciliationRequired || mismatch,
+        reconciliationMessage: mismatch
+          ? "Carrier tracking confirms a courier that differs from the paid quote. Keep the existing AWB and review the booking; do not change the customer charge."
+          : current.reconciliationMessage,
         trackingStatus: merged.status,
         trackingEvents: merged.events,
         trackingUrl,
@@ -113,18 +135,30 @@ async function refreshShipment(
         updatedAt: now,
       })
       .where(eq(checkoutShipmentPackagesTable.id, current.id));
+    if (mismatch) {
+      await tx.update(cashfreeCheckoutOrdersTable)
+        .set({
+          status: "reconciliation_required",
+          lastError: "Carrier tracking differs from the saved shipping quote; merchant review is required.",
+          updatedAt: now,
+        })
+        .where(eq(cashfreeCheckoutOrdersTable.id, checkout.id));
+    }
 
     return {
       ...incoming,
       status: merged.status,
       shipmentStatus: lifecycleStatus,
       awbCode: current.awbCode,
-      courierName: incoming.courierName ?? current.courierName,
+      courierId: incoming.courierId ?? current.confirmedCourierId ?? current.courierId,
+      courierName: incoming.courierName ?? current.confirmedCourierName ?? current.courierName,
       trackingUrl,
       estimatedDeliveryAt: estimatedDeliveryAt?.toISOString() ?? null,
       events: merged.events,
     };
   });
+  if (tracking) await syncShopifyShipmentTracking(shipmentPackageId);
+  return tracking;
 }
 
 /**
@@ -149,7 +183,7 @@ export async function persistStoredShipmentTracking(
   incoming: ShiprocketTracking,
   expected: { awbCode?: string | null; shipmentId?: string | null; orderId?: string | null },
 ): Promise<StoredShipmentTracking | null> {
-  return db.transaction(async (tx) => {
+  const tracking = await db.transaction(async (tx) => {
     const [current] = await tx.select()
       .from(checkoutShipmentPackagesTable)
       .where(eq(checkoutShipmentPackagesTable.id, shipmentPackageId))
@@ -193,6 +227,7 @@ export async function persistStoredShipmentTracking(
     );
     if (isShipmentProgressStatus(incomingLifecycle) && !hasConfirmedAwb) return null;
     const trackingUrl = incoming.trackingUrl ?? current.trackingUrl;
+    const mismatch = confirmedCourierMismatch(current, incoming.courierId, incoming.courierName);
     const estimatedDeliveryAt = incoming.estimatedDeliveryAt
       ? new Date(incoming.estimatedDeliveryAt)
       : current.estimatedDeliveryAt;
@@ -201,8 +236,12 @@ export async function persistStoredShipmentTracking(
       .set({
         awbCode: current.awbCode ?? (incoming.awbCode || null),
         status: lifecycleStatus,
-        courierId: incoming.courierId ?? current.courierId,
-        courierName: incoming.courierName ?? current.courierName,
+        confirmedCourierId: incoming.courierId ?? current.confirmedCourierId,
+        confirmedCourierName: incoming.courierName ?? current.confirmedCourierName,
+        reconciliationRequired: current.reconciliationRequired || mismatch,
+        reconciliationMessage: mismatch
+          ? "Carrier tracking confirms a courier that differs from the paid quote. Keep the existing AWB and review the booking; do not change the customer charge."
+          : current.reconciliationMessage,
         trackingStatus: merged.status,
         trackingEvents: merged.events,
         trackingUrl,
@@ -212,18 +251,30 @@ export async function persistStoredShipmentTracking(
         updatedAt: now,
       })
       .where(eq(checkoutShipmentPackagesTable.id, current.id));
+    if (mismatch) {
+      await tx.update(cashfreeCheckoutOrdersTable)
+        .set({
+          status: "reconciliation_required",
+          lastError: "Carrier tracking differs from the saved shipping quote; merchant review is required.",
+          updatedAt: now,
+        })
+        .where(eq(cashfreeCheckoutOrdersTable.id, checkout.id));
+    }
 
     return {
       ...incoming,
       status: merged.status,
       shipmentStatus: lifecycleStatus,
       awbCode: incoming.awbCode || current.awbCode || "",
-      courierName: incoming.courierName ?? current.courierName,
+      courierId: incoming.courierId ?? current.confirmedCourierId ?? current.courierId,
+      courierName: incoming.courierName ?? current.confirmedCourierName ?? current.courierName,
       trackingUrl,
       estimatedDeliveryAt: estimatedDeliveryAt?.toISOString() ?? null,
       events: merged.events,
     };
   });
+  if (tracking) await syncShopifyShipmentTracking(shipmentPackageId);
+  return tracking;
 }
 
 export function isRefreshableShipmentStatus(status: string | null | undefined): boolean {

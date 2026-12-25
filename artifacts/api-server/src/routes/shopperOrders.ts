@@ -725,7 +725,7 @@ router.get("/shopify/orders/:orderRef/tracking", async (req, res): Promise<void>
           ? [...storedTrackingEvents].reverse().find((event) => event.statusCode)?.statusCode ?? null
           : null,
         awbCode: hasConfirmedBooking ? shipment.awbCode : null,
-        courierName: shipment.courierName,
+        courierName: shipment.confirmedCourierName ?? shipment.courierName,
         trackingUrl: hasConfirmedBooking ? shipment.trackingUrl : null,
         estimatedDeliveryAt: hasConfirmedBooking ? shipment.estimatedDeliveryAt?.toISOString() ?? null : null,
         events: hasConfirmedBooking ? storedTrackingEvents.map((event) => ({

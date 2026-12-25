@@ -19,8 +19,10 @@ const compiled = await build({
           export const cashfreeCheckoutOrdersTable = table(["id", "shopifyOrderId", "paymentStatus", "status"]);
           export const checkoutShipmentPackagesTable = table([
             "id", "checkoutOrderId", "isActive", "status", "trackingStatus", "trackingEvents",
-            "awbCode", "courierId", "courierName", "trackingUrl", "estimatedDeliveryAt",
-            "trackingUpdatedAt", "lastError", "updatedAt"
+            "awbCode", "courierId", "courierName", "confirmedCourierId", "confirmedCourierName",
+            "reconciliationRequired", "reconciliationMessage", "trackingUrl", "estimatedDeliveryAt",
+            "trackingUpdatedAt", "shopifyTrackingSyncStatus", "shopifyTrackingSyncedAt",
+            "shopifyTrackingFingerprint", "shopifyTrackingSyncError", "lastError", "updatedAt"
           ]);
           const db = {
             select: () => {
@@ -74,11 +76,13 @@ const compiled = await build({
             return { ...incoming, events };
           }
         `,
+        trackingSync: `export const syncShopifyShipmentTracking = async () => ({ status: "synced", error: null });`,
       };
       for (const [key, filter] of [
         ["db", /@workspace\/db$/],
         ["drizzle", /drizzle-orm$/],
         ["shiprocket", /shiprocketClient$/],
+        ["trackingSync", /shopifyShipmentTracking$/],
       ]) {
         builder.onResolve({ filter }, () => ({ path: key, namespace: "stored-tracking-test" }));
       }
@@ -170,6 +174,27 @@ test("overlapping refreshes for one shipment share a single carrier read", async
   assert.equal(firstResult.shipmentStatus, "delivered");
   assert.equal(state.shipments[0].trackingStatus, "Delivered");
   assert.equal(state.shipments[0].trackingEvents[0].description, "Shipment delivered");
+});
+
+test("carrier tracking mismatch preserves the paid quote and marks merchant review", async (t) => {
+  const state = fixture();
+  const { refreshStoredShipmentTracking } = loadHelper(state);
+  t.after(() => { delete globalThis.__storedShipmentTrackingTest; });
+
+  const pending = refreshStoredShipmentTracking("shipment-1", "AWB-12345");
+  await state.providerStarted;
+  state.releaseProvider({
+    ...state.trackingResult,
+    courierId: "91",
+    courierName: "Different Carrier",
+  });
+  await pending;
+
+  assert.equal(state.shipments[0].courierId, "44");
+  assert.equal(state.shipments[0].courierName, "Example Carrier");
+  assert.equal(state.shipments[0].confirmedCourierId, "91");
+  assert.equal(state.shipments[0].reconciliationRequired, true);
+  assert.equal(state.checkouts[0].status, "reconciliation_required");
 });
 
 test("inactive or unbooked shipment records never trigger a carrier read", async (t) => {

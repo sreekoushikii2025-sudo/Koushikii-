@@ -237,9 +237,25 @@ function mapOrder(row: typeof cashfreeCheckoutOrdersTable.$inferSelect, order: S
       status: shipment.trackingStatus || shipment.status.replaceAll("_", " "),
       shipmentStatus: shipment.status,
       awbCode: shipment.awbCode,
-      courierName: shipment.courierName,
+      courierName: shipment.confirmedCourierName ?? shipment.courierName,
       trackingUrl: safeHttpsUrl(shipment.trackingUrl),
       estimatedDeliveryAt: shipment.estimatedDeliveryAt,
+      quotedCourierId: shipment.courierId ?? null,
+      quotedCourierName: shipment.courierName ?? null,
+      quotedAmount: shipment.quotedAmount ?? null,
+      quoteCurrencyCode: shipment.quoteInputs?.currencyCode ?? row.currencyCode,
+      confirmedCourierId: shipment.confirmedCourierId ?? null,
+      confirmedCourierName: shipment.confirmedCourierName ?? null,
+      reconciliationRequired: shipment.reconciliationRequired === true ||
+        ["booking_failed", "failed"].includes(shipment.status) ||
+        (shipment.status === "booking_pending" && row.status === "reconciliation_required"),
+      reconciliationMessage: shipment.reconciliationMessage ?? shipment.lastError ??
+        (shipment.status === "booking_pending" && row.status === "reconciliation_required"
+          ? row.lastError
+          : null),
+      shopifyTrackingSyncStatus: (shipment.shopifyTrackingSyncStatus ?? "not_started") as
+        ShopifyAdminWebsiteOrderShipment["shopifyTrackingSyncStatus"],
+      shopifyTrackingSyncError: shipment.shopifyTrackingSyncError ?? null,
       events,
     };
   });
@@ -255,6 +271,16 @@ function mapOrder(row: typeof cashfreeCheckoutOrdersTable.$inferSelect, order: S
         courierName: tracking.company ?? null,
         trackingUrl: safeHttpsUrl(tracking.url),
         estimatedDeliveryAt: validDate(fulfillment.estimatedDeliveryAt),
+        quotedCourierId: null,
+        quotedCourierName: null,
+        quotedAmount: null,
+        quoteCurrencyCode: null,
+        confirmedCourierId: null,
+        confirmedCourierName: tracking.company ?? null,
+        reconciliationRequired: false,
+        reconciliationMessage: null,
+        shopifyTrackingSyncStatus: "not_started",
+        shopifyTrackingSyncError: null,
         events: [],
       });
     }
@@ -436,6 +462,11 @@ router.post(
         return;
       }
 
+      const [latestShipment] = await db.select()
+        .from(checkoutShipmentPackagesTable)
+        .where(eq(checkoutShipmentPackagesTable.id, shipment.id))
+        .limit(1);
+      const savedShipment = latestShipment ?? shipment;
       res.setHeader("Cache-Control", "no-store");
       res.json(RefreshShopifyAdminWebsiteOrderShipmentTrackingResponse.parse({
         id: shipment.id,
@@ -443,9 +474,25 @@ router.post(
         status: shipmentLifecycleLabel(tracking.shipmentStatus),
         shipmentStatus: tracking.shipmentStatus,
         awbCode: tracking.awbCode,
-        courierName: tracking.courierName,
+        courierName: savedShipment.confirmedCourierName ?? tracking.courierName,
         trackingUrl: tracking.trackingUrl,
         estimatedDeliveryAt: tracking.estimatedDeliveryAt,
+        quotedCourierId: savedShipment.courierId ?? null,
+        quotedCourierName: savedShipment.courierName ?? null,
+        quotedAmount: savedShipment.quotedAmount ?? null,
+        quoteCurrencyCode: savedShipment.quoteInputs?.currencyCode ?? checkout.currencyCode,
+        confirmedCourierId: savedShipment.confirmedCourierId ?? null,
+        confirmedCourierName: savedShipment.confirmedCourierName ?? null,
+        reconciliationRequired: savedShipment.reconciliationRequired === true ||
+          ["booking_failed", "failed"].includes(savedShipment.status) ||
+          (savedShipment.status === "booking_pending" && checkout.status === "reconciliation_required"),
+        reconciliationMessage: savedShipment.reconciliationMessage ?? savedShipment.lastError ??
+          (savedShipment.status === "booking_pending" && checkout.status === "reconciliation_required"
+            ? checkout.lastError
+            : null),
+        shopifyTrackingSyncStatus: (savedShipment.shopifyTrackingSyncStatus ?? "not_started") as
+          ShopifyAdminWebsiteOrderShipment["shopifyTrackingSyncStatus"],
+        shopifyTrackingSyncError: savedShipment.shopifyTrackingSyncError ?? null,
         events: tracking.events.map((event) => ({
           occurredAt: event.occurredAt,
           status: event.status,

@@ -109,6 +109,24 @@ export const checkoutShipmentPackagesTable = pgTable("cashfree_checkout_shipment
   courierId: text("courier_id").notNull(),
   courierName: text("courier_name").notNull(),
   quotedAmount: numeric("quoted_amount", { precision: 16, scale: 4 }).notNull(),
+  quoteInputs: jsonb("quote_inputs").$type<{
+    pickupPostcode: string;
+    destinationPostcode?: string;
+    destinationCountryCode: string;
+    currencyCode: string;
+    cod: 0;
+    weightKg: number;
+    lengthCm: number;
+    breadthCm: number;
+    heightCm: number;
+    declaredValue: string;
+    mode?: "Surface" | "Air";
+    items: Array<{ sku: string; units: number; sellingPrice: string }>;
+  }>(),
+  confirmedCourierId: text("confirmed_courier_id"),
+  confirmedCourierName: text("confirmed_courier_name"),
+  reconciliationRequired: boolean("reconciliation_required").notNull().default(false),
+  reconciliationMessage: text("reconciliation_message"),
   status: checkoutShipmentStatusEnum("status").notNull().default("quoted"),
   awbCode: text("awb_code"),
   trackingUrl: text("tracking_url"),
@@ -125,6 +143,10 @@ export const checkoutShipmentPackagesTable = pgTable("cashfree_checkout_shipment
     .default([]),
   estimatedDeliveryAt: timestamp("estimated_delivery_at", { withTimezone: true }),
   trackingUpdatedAt: timestamp("tracking_updated_at", { withTimezone: true }),
+  shopifyTrackingSyncStatus: text("shopify_tracking_sync_status").notNull().default("not_started"),
+  shopifyTrackingSyncedAt: timestamp("shopify_tracking_synced_at", { withTimezone: true }),
+  shopifyTrackingFingerprint: text("shopify_tracking_fingerprint"),
+  shopifyTrackingSyncError: text("shopify_tracking_sync_error"),
   lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

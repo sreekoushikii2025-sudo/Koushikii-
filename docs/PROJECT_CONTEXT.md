@@ -215,6 +215,16 @@ The delivery callback is provider-neutral at `/api/events/delivery` and
 authenticates Shiprocket's configured token through `x-api-key`. Do not log the
 token or raw callback body.
 
+Paid checkout shipments retain the exact selected quote, serviceability inputs,
+and parcel payload until the corresponding provider references are saved. Keep
+the quoted courier separate from any provider-confirmed courier; a mismatch or
+unavailable service requires merchant review without changing the shopper's
+shipping charge or replacing provider references. AWB assignment alone is not a
+pickup confirmation. Shopify tracking metadata is updated from saved tracking,
+and a Shopify fulfillment is created only after pickup or later physical
+movement is confirmed. See `docs/SHIPROCKET_COURIER_AWB_INTEGRITY.md` for the
+verified flow, permission requirements, migration, and release checks.
+
 ## 11. Order management and tracking
 
 Shopper order views and tracking use Shopify order references plus verified

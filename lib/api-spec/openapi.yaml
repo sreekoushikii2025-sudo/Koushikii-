@@ -81,7 +81,7 @@ paths:
       operationId: refreshShopifyAdminWebsiteOrderShipmentTracking
       tags: [ShopifyAdmin]
       summary: Refresh tracking for an existing active shipment
-      description: Reads the carrier status for the AWB already stored on an active, booked shipment and updates its saved tracking data. This never creates or changes a shipment booking.
+      description: Reads the carrier status for the AWB already stored on an active, booked shipment, updates saved tracking, and retries Shopify tracking synchronization. This never creates or changes a Shiprocket booking.
       parameters:
         - name: orderId
           in: path
@@ -2882,6 +2882,27 @@ components:
           type: [string, "null"]
         courierName:
           type: [string, "null"]
+        quotedCourierId:
+          type: [string, "null"]
+        quotedCourierName:
+          type: [string, "null"]
+        quotedAmount:
+          type: [string, "null"]
+        quoteCurrencyCode:
+          type: [string, "null"]
+        confirmedCourierId:
+          type: [string, "null"]
+        confirmedCourierName:
+          type: [string, "null"]
+        reconciliationRequired:
+          type: boolean
+        reconciliationMessage:
+          type: [string, "null"]
+        shopifyTrackingSyncStatus:
+          type: string
+          enum: [not_started, processing, synced, failed]
+        shopifyTrackingSyncError:
+          type: [string, "null"]
         trackingUrl:
           type: [string, "null"]
           format: uri
@@ -2892,7 +2913,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ShopifyAdminWebsiteOrderEvent"
-      required: [id, isActive, status, shipmentStatus, awbCode, courierName, trackingUrl, estimatedDeliveryAt, events]
+      required: [id, isActive, status, shipmentStatus, awbCode, courierName, quotedCourierId, quotedCourierName, quotedAmount, quoteCurrencyCode, confirmedCourierId, confirmedCourierName, reconciliationRequired, reconciliationMessage, shopifyTrackingSyncStatus, shopifyTrackingSyncError, trackingUrl, estimatedDeliveryAt, events]
     ShopifyAdminWebsiteOrder:
       type: object
       properties:

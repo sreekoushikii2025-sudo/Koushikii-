@@ -26,7 +26,7 @@ const compiled = await build({
           const state = globalThis.__shopperOrdersTest;
           const columns = (names) => Object.fromEntries(names.map((name) => [name, { key: name }]));
           export const cashfreeCheckoutOrdersTable = columns(["id","shopifyOrderId","paymentStatus","status"]);
-          export const checkoutShipmentPackagesTable = columns(["id","checkoutOrderId","shiprocketOrderId","shiprocketShipmentId","courierId","courierName","status","isActive","awbCode","trackingStatus","trackingEvents","trackingUrl","estimatedDeliveryAt","trackingUpdatedAt","lastError","updatedAt"]);
+          export const checkoutShipmentPackagesTable = columns(["id","checkoutOrderId","shiprocketOrderId","shiprocketShipmentId","courierId","courierName","quoteInputs","confirmedCourierId","confirmedCourierName","reconciliationRequired","reconciliationMessage","status","isActive","awbCode","trackingStatus","trackingEvents","trackingUrl","estimatedDeliveryAt","trackingUpdatedAt","shopifyTrackingSyncStatus","shopifyTrackingSyncedAt","shopifyTrackingFingerprint","shopifyTrackingSyncError","lastError","updatedAt"]);
           export const returnRequestsTable = columns(["id","status"]);
           export const returnShipmentsTable = columns(["id","awbCode","shiprocketShipmentId","shiprocketOrderId","externalReference"]);
           export const returnTimelineTable = columns(["id"]);
@@ -194,6 +194,7 @@ const compiled = await build({
             warn() {},
           };
         `,
+        trackingSync: `export const syncShopifyShipmentTracking = async () => ({ status: "synced", error: null });`,
       };
       const routes = [
         [/@clerk\/express$/, "clerk"],
@@ -202,6 +203,7 @@ const compiled = await build({
         [/@workspace\/api-zod$/, "apiZod"],
         [/shopifyAdminClient$/, "shopifyAdmin"],
         [/shiprocketClient$/, "shiprocket"],
+        [/shopifyShipmentTracking$/, "trackingSync"],
         [/logger$/, "logger"],
       ];
       for (const [filter, key] of routes) {

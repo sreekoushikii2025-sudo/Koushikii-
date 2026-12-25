@@ -127,8 +127,13 @@ in production.
   can search across order history by customer, order, or AWB and manually
   refresh tracking for an active booked shipment with an assigned AWB. Refresh
   uses Shiprocket's read-only tracking lookup and saves returned status/events;
-  a quote without an AWB is not eligible. Tracking links are HTTPS-only, and
-  the view does not modify orders or book shipments. Focused order, tracking,
+  a quote without an AWB is not eligible. Tracking links are HTTPS-only.
+  Current source additionally retries Shopify order tracking metadata sync and
+  updates fulfillment tracking. It creates a Shopify fulfillment only after a
+  pickup-or-later carrier status, not when an AWB is first assigned. The
+  current migration and Shopify permission requirements are documented in
+  `docs/SHIPROCKET_COURIER_AWB_INTEGRITY.md`; production app permissions and
+  live fulfillment behavior remain unverified. Focused order, tracking,
   authorization, and pagination tests, workspace typecheck, and Railway build
   passed. Railway deployed commit
   `be0466e33c32a14d52417aa3f84abc528224da66` on 2026-12-17; `/`,

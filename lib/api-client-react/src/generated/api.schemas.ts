@@ -179,6 +179,16 @@ export interface ShopifyAdminWebsiteOrderEvent {
   location: string | null;
 }
 
+export type ShopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus = typeof ShopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus[keyof typeof ShopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus];
+
+
+export const ShopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus = {
+  not_started: 'not_started',
+  processing: 'processing',
+  synced: 'synced',
+  failed: 'failed',
+} as const;
+
 export interface ShopifyAdminWebsiteOrderShipment {
   id: string;
   isActive: boolean;
@@ -189,6 +199,24 @@ export interface ShopifyAdminWebsiteOrderShipment {
   awbCode: string | null;
   /** @nullable */
   courierName: string | null;
+  /** @nullable */
+  quotedCourierId: string | null;
+  /** @nullable */
+  quotedCourierName: string | null;
+  /** @nullable */
+  quotedAmount: string | null;
+  /** @nullable */
+  quoteCurrencyCode: string | null;
+  /** @nullable */
+  confirmedCourierId: string | null;
+  /** @nullable */
+  confirmedCourierName: string | null;
+  reconciliationRequired: boolean;
+  /** @nullable */
+  reconciliationMessage: string | null;
+  shopifyTrackingSyncStatus: ShopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus;
+  /** @nullable */
+  shopifyTrackingSyncError: string | null;
   /** @nullable */
   trackingUrl: string | null;
   /** @nullable */

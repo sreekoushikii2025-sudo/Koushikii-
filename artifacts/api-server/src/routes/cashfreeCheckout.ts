@@ -72,6 +72,7 @@ import {
 import { logger } from "../lib/logger";
 import { getShopifyStorefrontDomain } from "../lib/shopifyStorefrontClient";
 import { reconcileReturnRefund } from "../lib/returnRefunds";
+import { syncShopifyShipmentTracking } from "../lib/shopifyShipmentTracking";
 
 type CheckoutSnapshot = {
   shopperUserId?: string;
@@ -80,6 +81,7 @@ type CheckoutSnapshot = {
   address: CheckoutAddress;
   cart: ShopifyCartNode;
   providerPackages: ShiprocketQuote[];
+  providerPackageInputs?: ShiprocketPackageInput[];
   shippingOptions?: ShiprocketQuote[];
   courierName: string;
   parcelCount: number;
@@ -87,6 +89,7 @@ type CheckoutSnapshot = {
 };
 
 type CheckoutOrderRow = typeof cashfreeCheckoutOrdersTable.$inferSelect;
+type CheckoutShipmentRow = typeof checkoutShipmentPackagesTable.$inferSelect;
 
 const router = Router();
 const RATE_WINDOW_MS = 60_000;
@@ -346,6 +349,31 @@ function safeErrorForSync(error: unknown): string {
   return "Shopify order synchronization is temporarily unavailable.";
 }
 
+function courierMismatch(
+  shipment: CheckoutShipmentRow,
+  actualCourierId: string | null | undefined,
+  actualCourierName: string | null | undefined,
+): boolean {
+  if (actualCourierId) return actualCourierId !== shipment.courierId;
+  if (shipment.confirmedCourierId) {
+    return shipment.confirmedCourierId !== shipment.courierId;
+  }
+  if (!actualCourierName) return false;
+  const expectedName = shipment.confirmedCourierName ?? shipment.courierName;
+  return actualCourierName.trim().toLowerCase() !== expectedName.trim().toLowerCase();
+}
+
+async function syncShipmentTrackingSafely(shipmentPackageId: string): Promise<void> {
+  try {
+    await syncShopifyShipmentTracking(shipmentPackageId);
+  } catch (error) {
+    logger.warn({
+      shipmentPackageId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    }, "Shopify shipment tracking sync could not be saved");
+  }
+}
+
 async function cleanPurchasedCart(row: CheckoutOrderRow): Promise<CheckoutOrderRow> {
   if (
     !row.shopifyOrderId ||
@@ -449,6 +477,13 @@ async function syncShopifyOrder(orderId: string, paymentReference: string): Prom
         shippingAmount: claimed.shippingAmount,
         shippingCurrencyCode: claimed.currencyCode,
         courierName: snapshot.courierName,
+        shippingQuotes: snapshot.providerPackages.map((item) => ({
+          courierId: item.courierId,
+          courierName: item.courierName,
+          amount: item.amount,
+          currencyCode: item.currencyCode,
+          quoteInputs: item.quoteInputs ?? null,
+        })),
         totalAmount: claimed.totalAmount,
         taxAmount: claimed.taxAmount,
         itemSubtotal: claimed.itemSubtotal,
@@ -513,6 +548,7 @@ async function bookQuotedShipments(row: CheckoutOrderRow): Promise<CheckoutOrder
           .set({ status, updatedAt: now })
           .where(eq(checkoutShipmentPackagesTable.id, shipment.id));
       }
+      await syncShipmentTrackingSafely(shipment.id);
       continue;
     }
     if (shipment.status === "cancelled" || shipment.status === "returned" || shipment.status === "delivered") {
@@ -549,17 +585,25 @@ async function bookQuotedShipments(row: CheckoutOrderRow): Promise<CheckoutOrder
         if (!existing.awbCode) continue;
         const providerStatus = shipmentLifecycleFromTracking(existing.status, null);
         const status = advanceShipmentLifecycle("booked", providerStatus, true);
+        const mismatch = courierMismatch(shipment, existing.courierId, existing.courierName);
         await db.update(checkoutShipmentPackagesTable)
           .set({
             status,
             awbCode: existing.awbCode,
-            courierId: existing.courierId ?? shipment.courierId,
-            courierName: existing.courierName ?? shipment.courierName,
+            confirmedCourierId: existing.courierId,
+            confirmedCourierName: existing.courierName,
             trackingUrl: existing.trackingUrl ?? shipment.trackingUrl,
-            lastError: null,
+            reconciliationRequired: mismatch,
+            reconciliationMessage: mismatch
+              ? "Shiprocket confirmed a courier that differs from the paid quote. Keep the existing AWB and review the booking; do not change the customer charge."
+              : null,
+            lastError: mismatch
+              ? "The confirmed courier differs from the paid quote."
+              : null,
             updatedAt: new Date(),
           })
           .where(eq(checkoutShipmentPackagesTable.id, shipment.id));
+        await syncShipmentTrackingSafely(shipment.id);
       } catch (error) {
         logger.warn({
           checkoutOrderId: row.cashfreeOrderId,
@@ -582,19 +626,13 @@ async function bookQuotedShipments(row: CheckoutOrderRow): Promise<CheckoutOrder
       let shipmentId = shipment.shiprocketShipmentId;
       if (!shipmentId && !shipment.shiprocketOrderId) {
         const snapshot = snapshotFromRow(row);
-        const packageInputBuilder = snapshot.packageStrategy === "combined_cart"
-          ? buildProviderPackageInputs
-          : buildLegacyProviderPackageInputs;
-        const input = packageInputBuilder({
-          quoteId: row.id,
-          cart: snapshot.cart,
-          address: snapshot.address,
-          email: snapshot.email,
-          phone: snapshot.phone,
-          countryName: new Intl.DisplayNames(["en"], { type: "region" })
-            .of(row.destinationCountryCode) ?? row.destinationCountryCode,
-        })[shipment.packageIndex];
-        if (!input) throw new ShiprocketError("Paid parcel details are unavailable.");
+        const input = snapshot.providerPackageInputs?.[shipment.packageIndex];
+        if (!input) {
+          throw new ShiprocketError(
+            "The saved Shiprocket quote inputs are unavailable. Merchant review is required before creating a shipment.",
+            { bookingRejected: true, errorCode: "SAVED_QUOTE_INPUTS_MISSING" },
+          );
+        }
         const created = await createShiprocketPackage(input);
         shipmentId = created.shipmentId;
         await db.update(checkoutShipmentPackagesTable)
@@ -624,17 +662,25 @@ async function bookQuotedShipments(row: CheckoutOrderRow): Promise<CheckoutOrder
       const existing = await getShiprocketShipmentDetails(shipmentId);
       if (existing.awbCode) {
         const providerStatus = shipmentLifecycleFromTracking(existing.status, null);
+        const mismatch = courierMismatch(shipment, existing.courierId, existing.courierName);
         await db.update(checkoutShipmentPackagesTable)
           .set({
             status: advanceShipmentLifecycle("booked", providerStatus, true),
             awbCode: existing.awbCode,
-            courierId: existing.courierId ?? shipment.courierId,
-            courierName: existing.courierName ?? shipment.courierName,
+            confirmedCourierId: existing.courierId,
+            confirmedCourierName: existing.courierName,
             trackingUrl: existing.trackingUrl ?? shipment.trackingUrl,
-            lastError: null,
+            reconciliationRequired: mismatch,
+            reconciliationMessage: mismatch
+              ? "Shiprocket confirmed a courier that differs from the paid quote. Keep the existing AWB and review the booking; do not change the customer charge."
+              : null,
+            lastError: mismatch
+              ? "The confirmed courier differs from the paid quote."
+              : null,
             updatedAt: new Date(),
           })
           .where(eq(checkoutShipmentPackagesTable.id, shipment.id));
+        await syncShipmentTrackingSafely(shipment.id);
         continue;
       }
       const booked = await bookShiprocketPackage({
@@ -642,17 +688,25 @@ async function bookQuotedShipments(row: CheckoutOrderRow): Promise<CheckoutOrder
         courierId: shipment.courierId,
         international: row.destinationCountryCode !== "IN",
       });
+      const mismatch = courierMismatch(shipment, booked.courierId, booked.courierName);
       await db.update(checkoutShipmentPackagesTable)
         .set({
           status: "booked",
           awbCode: booked.awbCode,
-          courierId: booked.courierId ?? shipment.courierId,
-          courierName: booked.courierName ?? shipment.courierName,
+          confirmedCourierId: booked.courierId ?? null,
+          confirmedCourierName: booked.courierName ?? null,
           trackingUrl: booked.trackingUrl ?? existing.trackingUrl ?? shipment.trackingUrl,
-          lastError: null,
+          reconciliationRequired: mismatch,
+          reconciliationMessage: mismatch
+            ? "Shiprocket confirmed a courier that differs from the paid quote. Keep the existing AWB and review the booking; do not change the customer charge."
+            : null,
+          lastError: mismatch
+            ? "The confirmed courier differs from the paid quote."
+            : null,
           updatedAt: new Date(),
         })
         .where(eq(checkoutShipmentPackagesTable.id, shipment.id));
+      await syncShipmentTrackingSafely(shipment.id);
     } catch (error) {
       const httpStatus = error instanceof ShiprocketError
         ? error.diagnostics.httpStatus
@@ -672,7 +726,7 @@ async function bookQuotedShipments(row: CheckoutOrderRow): Promise<CheckoutOrder
         .set({
           status: definitelyRejected ? "booking_failed" : "booking_pending",
           lastError: definitelyRejected
-            ? `Shiprocket rejected AWB assignment. ${diagnostics?.message ?? ""} Verify courier eligibility before retrying.`.trim()
+            ? `Shiprocket rejected AWB assignment. ${diagnostics?.message ?? (error instanceof ShiprocketError ? error.message : "")} Verify courier eligibility before retrying.`.trim()
             : "Shiprocket may have accepted the request. Reconcile shipment details before any retry.",
           updatedAt: new Date(),
         })
@@ -686,10 +740,12 @@ async function bookQuotedShipments(row: CheckoutOrderRow): Promise<CheckoutOrder
   const allBooked = updatedPackages.length > 0 &&
     updatedPackages.every((shipment) =>
       Boolean(shipment.awbCode) &&
+      shipment.reconciliationRequired !== true &&
       ["booked", "pickup_scheduled", "picked_up", "in_transit", "out_for_delivery", "delivered", "returned"]
         .includes(shipment.status),
     );
   const needsReconciliation = updatedPackages.some((shipment) =>
+    shipment.reconciliationRequired === true ||
     shipment.status === "booking_failed" ||
     shipment.status === "failed" ||
     (isShipmentBookedOrBeyond(shipment.status) && !shipment.awbCode) ||
@@ -901,48 +957,6 @@ function buildProviderPackageInputs(input: {
   }];
 }
 
-function buildLegacyProviderPackageInputs(input: {
-  quoteId: string;
-  cart: ShopifyCartNode;
-  address: CheckoutAddress;
-  email: string;
-  phone: string;
-  countryName: string;
-}) {
-  const parcel = getConfiguredParcel();
-  const prefix = `cfq_${input.quoteId.replace(/-/g, "")}`;
-  let packageIndex = 0;
-  const lineTotals = getCheckoutLineTotals(input.cart);
-  return input.cart.lines.nodes.flatMap((line, index) => {
-    const merchandise = line.merchandise!;
-    const mode = getShiprocketModeForProductTags(merchandise.product.tags);
-    const unitPrices = splitMoney(lineTotals[index], line.quantity);
-    return unitPrices.map((sellingPrice) => ({
-      orderId: `${prefix}_p${packageIndex}`,
-      packageIndex: packageIndex++,
-      destination: {
-        recipient: input.address.recipient,
-        street: input.address.street,
-        ...(input.address.address2 ? { address2: input.address.address2 } : {}),
-        city: input.address.city,
-        ...(input.address.state ? { state: input.address.state } : {}),
-        postalCode: input.address.pin,
-        countryCode: input.address.countryCode,
-        countryName: input.countryName,
-      },
-      email: input.email,
-      phone: input.phone,
-      productName: `${merchandise.product.title} - ${merchandise.title}`,
-      sku: merchandise.sku || merchandise.id.split("/").at(-1) || merchandise.id,
-      sellingPrice,
-      currencyCode: input.cart.cost.totalAmount.currencyCode,
-      hsnCode: process.env.SHIPROCKET_HSN_CODE?.trim(),
-      ...(mode ? { mode } : {}),
-      ...parcel,
-    }));
-  });
-}
-
 router.post("/shopify/checkout/quote", async (req, res): Promise<void> => {
   const shopperUserId = requireCheckoutUser(req, res);
   if (!shopperUserId) return;
@@ -1053,7 +1067,7 @@ router.post("/shopify/checkout/quote", async (req, res): Promise<void> => {
     const currencyCode = cart.cost.totalAmount.currencyCode;
     if (providerPackages.some((item) => item.currencyCode !== currencyCode)) {
       res.status(422).json({
-        error: "Shiprocket returned a shipping amount in a different currency from the Shopify bag.",
+        error: "The delivery charge could not be confirmed in your order currency. No payment was taken.",
       });
       return;
     }
@@ -1071,6 +1085,7 @@ router.post("/shopify/checkout/quote", async (req, res): Promise<void> => {
       address,
       cart: minimalCartSnapshot(cart),
       providerPackages,
+      providerPackageInputs: packages,
       shippingOptions,
       courierName,
       parcelCount: providerPackages.length,
@@ -1101,6 +1116,7 @@ router.post("/shopify/checkout/quote", async (req, res): Promise<void> => {
         courierId: item.courierId,
         courierName: item.courierName,
         quotedAmount: item.amount,
+        quoteInputs: item.quoteInputs ?? null,
         status: "quoted" as const,
       })));
       return inserted;
@@ -1125,7 +1141,7 @@ router.post("/shopify/checkout/quote", async (req, res): Promise<void> => {
         error: needsConfiguration
           ? "The shipping account or product export settings are incomplete for this destination."
           : noSurfaceRoute
-            ? error.message
+            ? "A compatible delivery option is unavailable for this address and parcel. No payment was taken."
           : noRoute
             ? "The carrier has no serviceable route for this delivery address."
             : "Shiprocket could not confirm a current quote. No payment was taken.",

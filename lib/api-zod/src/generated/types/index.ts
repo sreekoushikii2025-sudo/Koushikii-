@@ -107,6 +107,7 @@ export * from './shopifyAdminWebsiteOrderCustomer';
 export * from './shopifyAdminWebsiteOrderEvent';
 export * from './shopifyAdminWebsiteOrderLine';
 export * from './shopifyAdminWebsiteOrderShipment';
+export * from './shopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus';
 export * from './shopifyAdminWebsiteOrdersResponse';
 export * from './shopifyAvailableCountriesResponse';
 export * from './shopifyAvailableCountry';

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ShopifyAdminWebsiteOrderEvent } from './shopifyAdminWebsiteOrderEvent';
+import type { ShopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus } from './shopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus';
 
 export interface ShopifyAdminWebsiteOrderShipment {
   id: string;
@@ -17,6 +18,24 @@ export interface ShopifyAdminWebsiteOrderShipment {
   awbCode: string | null;
   /** @nullable */
   courierName: string | null;
+  /** @nullable */
+  quotedCourierId: string | null;
+  /** @nullable */
+  quotedCourierName: string | null;
+  /** @nullable */
+  quotedAmount: string | null;
+  /** @nullable */
+  quoteCurrencyCode: string | null;
+  /** @nullable */
+  confirmedCourierId: string | null;
+  /** @nullable */
+  confirmedCourierName: string | null;
+  reconciliationRequired: boolean;
+  /** @nullable */
+  reconciliationMessage: string | null;
+  shopifyTrackingSyncStatus: ShopifyAdminWebsiteOrderShipmentShopifyTrackingSyncStatus;
+  /** @nullable */
+  shopifyTrackingSyncError: string | null;
   /** @nullable */
   trackingUrl: string | null;
   /** @nullable */

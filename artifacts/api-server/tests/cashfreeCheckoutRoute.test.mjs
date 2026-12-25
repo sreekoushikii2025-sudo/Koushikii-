@@ -20,7 +20,7 @@ const compiled = await build({
           const state = globalThis.__checkoutRouteTest;
           const columns = (names) => Object.fromEntries(names.map((name) => [name, { key: name }]));
           export const cashfreeCheckoutOrdersTable = columns(["id","cashfreeOrderId","status","paymentStatus","quoteHash","cartId","purchasedCartLines","cartCleanupStatus","destinationCountryCode","currencyCode","itemSubtotal","discountAmount","shippingAmount","taxAmount","totalAmount","quoteExpiresAt","checkoutSnapshot","paymentSessionId","paymentReference","paidAt","shopifyOrderId","shopifyOrderName","lastError","createdAt","updatedAt"]);
-          export const checkoutShipmentPackagesTable = columns(["id","checkoutOrderId","packageIndex","isActive","shiprocketOrderId","shiprocketShipmentId","courierId","courierName","quotedAmount","status","awbCode","trackingUrl","trackingStatus","trackingEvents","estimatedDeliveryAt","trackingUpdatedAt","lastError","createdAt","updatedAt"]);
+          export const checkoutShipmentPackagesTable = columns(["id","checkoutOrderId","packageIndex","isActive","shiprocketOrderId","shiprocketShipmentId","courierId","courierName","quotedAmount","quoteInputs","confirmedCourierId","confirmedCourierName","reconciliationRequired","reconciliationMessage","status","awbCode","trackingUrl","trackingStatus","trackingEvents","estimatedDeliveryAt","trackingUpdatedAt","shopifyTrackingSyncStatus","shopifyTrackingSyncedAt","shopifyTrackingFingerprint","shopifyTrackingSyncError","lastError","createdAt","updatedAt"]);
           export const returnRefundsTable = columns(["id","refundId","cashfreeOrderId"]);
           export const returnRequestsTable = columns(["id","status"]);
           export const returnRequestItemsTable = columns(["id","requestId","activeDeduplicationKey"]);
@@ -202,7 +202,7 @@ const compiled = await build({
               errorCode: "AWB_ASSIGNMENT_REJECTED", message: "Courier rejected assignment",
             });
             if (state.awbError) throw new Error("test ambiguous network failure");
-            return { awbCode: "awb-test" };
+            return state.bookedCourier ?? { awbCode: "awb-test" };
           };
           export const getShiprocketShipmentDetails = async (shipmentId) => {
             state.shipmentDetailsCalls.push(shipmentId);
@@ -217,7 +217,7 @@ const compiled = await build({
                 "Shiprocket has no serviceable Surface courier for this address. Verify Surface serviceability for the pickup and delivery postcodes; this product cannot fall back to Air.",
               );
             }
-            return input.mode === "Surface"
+            const options = input.mode === "Surface"
               ? [
                   { courierId: "44", courierName: "Surface Economy", amount: "20.00", currencyCode: "INR" },
                   { courierId: "45", courierName: "Surface Priority", amount: "35.00", currencyCode: "INR" },
@@ -226,6 +226,23 @@ const compiled = await build({
                   { courierId: "10", courierName: "Economy", amount: "20.00", currencyCode: "INR" },
                   { courierId: "20", courierName: "Priority", amount: "35.00", currencyCode: "INR" },
                 ];
+            return options.map((option) => ({
+              ...option,
+              quoteInputs: {
+                pickupPostcode: "500007",
+                destinationPostcode: input.destination.postalCode,
+                destinationCountryCode: input.destination.countryCode,
+                currencyCode: "INR",
+                cod: 0,
+                weightKg: input.weightKg,
+                lengthCm: input.lengthCm,
+                breadthCm: input.breadthCm,
+                heightCm: input.heightCm,
+                declaredValue: input.sellingPrice,
+                ...(input.mode ? { mode: input.mode } : {}),
+                items: input.orderItems.map(({ sku, units, sellingPrice }) => ({ sku, units, sellingPrice })),
+              },
+            }));
           };
           export const createShiprocketPackage = async (input) => {
             state.carrierCreateCalls.push(input);
@@ -266,6 +283,7 @@ const compiled = await build({
             warn(fields, message) { state.logs.push({ level: "warn", fields, message }); },
           };
         `,
+        shopifyTracking: `export const syncShopifyShipmentTracking = async () => ({ status: "synced", error: null });`,
       };
       const routes = [
         [/@workspace\/db$/, "db"],
@@ -278,6 +296,7 @@ const compiled = await build({
         [/shopifyCheckoutOrder$/, "shopifyOrder"],
         [/^\.\/shopify$/, "shopifyRoute"],
         [/shopifyStorefrontClient$/, "storefrontClient"],
+        [/shopifyShipmentTracking$/, "shopifyTracking"],
         [/logger$/, "logger"],
       ];
       for (const [filter, key] of routes) {
@@ -345,6 +364,29 @@ function makeOrder(overrides = {}) {
       address: { recipient: "Asha Rao", street: "12 Example Road", city: "Hyderabad", pin: "500008", countryCode: "IN" },
       cart,
       providerPackages: [],
+      providerPackageInputs: [{
+        orderId: "cfq_f991fda7d46f4113a93a64020aab037a_p0",
+        packageIndex: 0,
+        destination: {
+          recipient: "Asha Rao",
+          street: "12 Example Road",
+          city: "Hyderabad",
+          postalCode: "500008",
+          countryCode: "IN",
+          countryName: "India",
+        },
+        email: "buyer@example.com",
+        phone: "+919876543210",
+        productName: "Chenetha cart",
+        sku: "TEST-1",
+        sellingPrice: "100.00",
+        currencyCode: "INR",
+        orderItems: [{ name: "Handwoven saree - Default", sku: "TEST-1", units: 1, sellingPrice: "100.00" }],
+        weightKg: 1.5,
+        lengthCm: 33,
+        breadthCm: 37.5,
+        heightCm: 5,
+      }],
       courierName: "Economy",
       parcelCount: 1,
     },
@@ -389,6 +431,7 @@ async function harness(run, options = {}) {
     shipmentDetailsCalls: [],
     shipmentDetails: null,
     shipmentDetailsError: false,
+    bookedCourier: null,
     orders: [makeOrder(options.order)],
     shipments: [],
   };
@@ -707,6 +750,8 @@ test("multiple cart lines are quoted and saved as one parcel with summed variant
     const savedQuote = state.orders.find((order) => order.id === result.body.quoteId);
     assert.equal(savedQuote.checkoutSnapshot.packageStrategy, "combined_cart");
     assert.equal(savedQuote.checkoutSnapshot.parcelCount, 1);
+    assert.equal(savedQuote.checkoutSnapshot.providerPackageInputs[0].mode, "Surface");
+    assert.equal(state.shipments.at(-1).quoteInputs.mode, "Surface");
     state.order = savedQuote;
     state.environment = "production";
     await getStatus();
@@ -791,6 +836,72 @@ test("Surface-only Shopify tag saves and books the courier selected by the Surfa
   });
 });
 
+test("a confirmed courier mismatch preserves the paid quote and enters merchant review", async () => {
+  await withLiveAwbBooking(() => harness(async ({ state, postQuote, postSession, getStatus }) => {
+    state.cart.lines.nodes[0].merchandise.product.tags.push("shiprocket-surface-only");
+    state.order.quoteHash = "prior-mismatch-test-quote";
+    state.bookedCourier = {
+      awbCode: "awb-confirmed-different",
+      courierId: "45",
+      courierName: "Surface Priority",
+      trackingUrl: "https://shiprocket.co/tracking/awb-confirmed-different",
+    };
+    const quote = await postQuote({
+      cartId: state.order.cartId,
+      email: "buyer@example.com",
+      phone: "+919876543210",
+      deliveryAddress: {
+        recipient: "Asha Rao",
+        street: "12 Example Road",
+        city: "Hyderabad",
+        state: "Telangana",
+        pin: "500008",
+        countryCode: "IN",
+      },
+    });
+    state.order = state.orders.find((order) => order.id === quote.body.quoteId);
+    state.environment = "production";
+    await postSession({ quoteId: quote.body.quoteId }, { Origin: "https://preview.replit.dev" });
+    const result = await getStatus();
+
+    assert.equal(result.body.status, "reconciliation_required");
+    assert.equal(state.order.shippingAmount, "20.00");
+    assert.equal(state.shipments.at(-1).courierId, "44");
+    assert.equal(state.shipments.at(-1).courierName, "Surface Economy");
+    assert.equal(state.shipments.at(-1).quotedAmount, "20.00");
+    assert.equal(state.shipments.at(-1).confirmedCourierId, "45");
+    assert.equal(state.shipments.at(-1).awbCode, "awb-confirmed-different");
+    assert.equal(state.shipments.at(-1).reconciliationRequired, true);
+    assert.equal(state.awbInputs[0].courierId, "44");
+  }));
+});
+
+test("missing saved quote inputs block provider order creation for a paid shipment", async () => {
+  await withLiveAwbBooking(() => harness(async ({ state, getStatus }) => {
+    state.environment = "production";
+    state.order.checkoutSnapshot.providerPackageInputs = undefined;
+    state.shipments = [{
+      id: "paid-package-without-quote-input",
+      checkoutOrderId: state.order.id,
+      packageIndex: 0,
+      shiprocketOrderId: null,
+      shiprocketShipmentId: null,
+      courierId: "10",
+      courierName: "Economy",
+      quotedAmount: "20.00",
+      status: "quoted",
+      updatedAt: new Date(),
+    }];
+
+    const result = await getStatus();
+    assert.equal(result.body.status, "reconciliation_required");
+    assert.equal(state.shipments[0].status, "booking_failed");
+    assert.match(state.shipments[0].lastError, /saved Shiprocket quote inputs are unavailable/i);
+    assert.equal(state.carrierCreateCalls.length, 0);
+    assert.equal(state.awbCalls, 0);
+  }));
+});
+
 test("Surface-only quote failure stays actionable and does not fall back to Air", async () => {
   await harness(async ({ state, postQuote }) => {
     state.cart.lines.nodes[0].merchandise.product.tags.push("shiprocket-surface-only");
@@ -812,7 +923,8 @@ test("Surface-only quote failure stays actionable and does not fall back to Air"
     });
 
     assert.equal(result.status, 409);
-    assert.match(result.body.error, /Surface serviceability.*cannot fall back to Air/i);
+    assert.match(result.body.error, /compatible delivery option is unavailable/i);
+    assert.doesNotMatch(result.body.error, /Shiprocket|Surface|Air/i);
     assert.equal(state.quoteInputs.at(-1).mode, "Surface");
     assert.equal(state.shipments.length, 0);
     assert.equal(state.carrierCreateCalls.length, 0);
