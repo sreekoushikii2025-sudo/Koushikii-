@@ -128,6 +128,11 @@ test("admin product list and detail use supported nullable Admin API metafield s
     { key: "region", value: "Telangana" },
     { key: "product_details", value: JSON.stringify({ fabricComposition: "100% cotton" }) },
   ];
+  const secondProduct = structuredClone(product);
+  secondProduct.id = "gid://shopify/Product/991101";
+  secondProduct.title = "Hand-block cotton cushion cover";
+  secondProduct.handle = "hand-block-cotton-cushion-cover";
+  secondProduct.variants.nodes[0].id = "gid://shopify/ProductVariant/991101";
   let productQueries = 0;
   const module = { exports: {} };
   new Function("require", "module", "exports", "sdkProxy", "storefrontProxy", compiled.outputFiles[0].text)(
@@ -136,11 +141,23 @@ test("admin product list and detail use supported nullable Admin API metafield s
     module.exports,
     async (_connector, path, request) => {
       assert.match(path, /\/admin\/api\/2026-04\/graphql.json/);
-      const { query } = JSON.parse(request.body);
+      const { query, variables = {} } = JSON.parse(request.body);
       assertAdminProductMetafieldQuery(query);
-      productQueries += 1;
       if (query.includes("query MerchantProducts")) {
-        return Response.json({ data: { shop: { currencyCode: "INR" }, products: { nodes: [adminProductResponse(product)] } } });
+        productQueries += 1;
+        const secondPage = Boolean(variables.after);
+        return Response.json({
+          data: {
+            shop: { currencyCode: "INR" },
+            products: {
+              nodes: [adminProductResponse(secondPage ? secondProduct : product)],
+              pageInfo: {
+                hasNextPage: !secondPage,
+                endCursor: secondPage ? null : "catalog-page-2",
+              },
+            },
+          },
+        });
       }
       assert.match(query, /query MerchantProduct\(/);
       return Response.json({ data: { shop: { currencyCode: "INR" }, product: adminProductResponse(product) } });
@@ -162,6 +179,10 @@ test("admin product list and detail use supported nullable Admin API metafield s
     const response = await fetch(url, { headers });
     assert.equal(response.status, 200);
     const body = await response.json();
+    if (url === base) {
+      assert.equal(body.products.length, 2);
+      assert.equal(body.products[1].title, "Hand-block cotton cushion cover");
+    }
     const result = body.products?.[0] ?? body.product;
     assert.equal(result.customProductId, "KOU-READ-1001");
     assert.equal(result.fabric, "Cotton");

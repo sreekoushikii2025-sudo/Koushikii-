@@ -170,6 +170,7 @@ body:has(.merchant-app, .auth-gate, .clerk-screen) {
 .product-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #47363d; font-size: 12px; }
 .product-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9a898b; font-size: 10px; }
 .product-info .product-custom-id { color: #78656a; font-family: 'Space Mono', monospace; font-size: 9px; }
+.product-info .product-stock { color: #6d5b5e; font-size: 10px; }
 .product-price { color: #554047; font: 700 12px 'Space Mono', monospace; }
 .status-pill { display: inline-flex; justify-content: center; align-items: center; width: max-content; border-radius: 20px; padding: 5px 9px; font-size: 10px; font-weight: 700; background: #eee8e3; color: #776a6b; }
 .status-active { background: #e8f0e4; color: #55714d; }

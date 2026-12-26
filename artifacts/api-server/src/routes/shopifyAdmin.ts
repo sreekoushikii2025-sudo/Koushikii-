@@ -131,7 +131,10 @@ type AdminCollectionsPage = {
 
 type ProductQueryResult = {
   shop: { currencyCode: string };
-  products: { nodes: AdminProduct[] };
+  products: {
+    nodes: AdminProduct[];
+    pageInfo: { hasNextPage: boolean; endCursor: string | null };
+  };
 };
 
 type SingleProductQueryResult = {
@@ -253,14 +256,16 @@ const ADMIN_PRODUCT_DETAIL_FIELDS = ADMIN_PRODUCT_FIELDS.replace(
 );
 
 const ADMIN_PRODUCTS_QUERY = `#graphql
-  query MerchantProducts {
+  query MerchantProducts($after: String) {
     shop { currencyCode }
     products(
       first: 100
+      after: $after
       query: "status:active OR status:draft OR status:archived"
       sortKey: UPDATED_AT
       reverse: true
     ) {
+      pageInfo { hasNextPage endCursor }
       nodes { ${ADMIN_PRODUCT_FIELDS} }
     }
   }
@@ -764,6 +769,35 @@ function mapProduct(
       })) ?? [],
     })),
   };
+}
+
+async function fetchShopifyAdminProducts(): Promise<{
+  currencyCode: string;
+  products: AdminProduct[];
+}> {
+  const products: AdminProduct[] = [];
+  const seenCursors = new Set<string>();
+  let currencyCode = "";
+  let after: string | null = null;
+
+  while (true) {
+    const productPage: ProductQueryResult = await shopifyAdminRequest<ProductQueryResult>(
+      ADMIN_PRODUCTS_QUERY,
+      after ? { after } : {},
+    );
+    currencyCode ||= productPage.shop.currencyCode;
+    products.push(...productPage.products.nodes);
+
+    if (!productPage.products.pageInfo.hasNextPage) break;
+    const nextCursor: string | null = productPage.products.pageInfo.endCursor;
+    if (!nextCursor || seenCursors.has(nextCursor)) {
+      throw new ShopifyAdminError("Shopify did not return a valid product catalog cursor.");
+    }
+    seenCursors.add(nextCursor);
+    after = nextCursor;
+  }
+
+  return { currencyCode, products };
 }
 
 function weightToKilograms(
@@ -1649,13 +1683,11 @@ router.post("/shopify/admin/images", imageUploadSlot, (req, res, next) => {
 
 router.get("/shopify/admin/products", async (req, res): Promise<void> => {
   try {
-    const result = await shopifyAdminRequest<ProductQueryResult>(
-      ADMIN_PRODUCTS_QUERY,
-    );
+    const result = await fetchShopifyAdminProducts();
     res.json(
       GetShopifyAdminProductsResponse.parse({
-        currencyCode: result.shop.currencyCode,
-        products: result.products.nodes.map(mapProduct),
+        currencyCode: result.currencyCode,
+        products: result.products.map(mapProduct),
       }),
     );
   } catch (error) {

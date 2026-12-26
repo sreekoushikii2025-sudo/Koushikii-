@@ -99,6 +99,14 @@ test("permanent deletion refreshes shopper catalog, product detail lookup, merch
     region: null,
     colour: { value: "Indigo" },
     collections: { nodes: [] },
+    variants: {
+      nodes: product.variants.nodes.map((variant) => ({
+        ...structuredClone(variant),
+        availableForSale: true,
+        quantityAvailable: variant.inventoryQuantity,
+        price: { amount: variant.price, currencyCode: "INR" },
+      })),
+    },
   };
   const state = { deleted: false, storefrontReads: 0 };
   const module = { exports: {} };
@@ -136,7 +144,20 @@ test("permanent deletion refreshes shopper catalog, product detail lookup, merch
         return Response.json({
           data: {
             shop: { currencyCode: "INR" },
-            products: { nodes: state.deleted ? [] : [adminProduct] },
+            products: {
+              nodes: state.deleted ? [] : [adminProduct],
+              pageInfo: { hasNextPage: false, endCursor: null },
+            },
+          },
+        });
+      }
+      if (query.includes("query ShopifyProductCustomIds")) {
+        return Response.json({
+          data: {
+            nodes: variables.ids.map((id) => ({
+              id,
+              customProductIdMetafield: null,
+            })),
           },
         });
       }

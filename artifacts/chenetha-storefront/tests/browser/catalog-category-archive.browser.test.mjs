@@ -474,7 +474,7 @@ test("collection menu preserves nested category levels and discloses regional su
   }
 });
 
-test("merchant product search matches and displays saved custom IDs", async () => {
+test("merchant catalog loads past the first 100 products and shows ID and stock", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const product = {
     id: "gid://shopify/Product/custom-id-search",
@@ -524,6 +524,17 @@ test("merchant product search matches and displays saved custom IDs", async () =
     customProductId: "KOU-COTTON-1002",
     tags: ["cotton"],
   };
+  const products = [
+    product,
+    otherProduct,
+    ...Array.from({ length: 104 }, (_, index) => ({
+      ...product,
+      id: `gid://shopify/Product/catalog-${index + 3}`,
+      title: `Catalog test product ${index + 3}`,
+      handle: `catalog-test-product-${index + 3}`,
+      customProductId: `KOU-CATALOG-${index + 3}`,
+    })),
+  ];
   await context.route("**/api/shopify/admin/products**", async (route) => {
     const url = new URL(route.request().url());
     const productPath = decodeURIComponent(url.pathname);
@@ -546,9 +557,42 @@ test("merchant product search matches and displays saved custom IDs", async () =
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ currencyCode: "INR", products: [product, otherProduct] }),
+      body: JSON.stringify({ currencyCode: "INR", products }),
     });
   });
+  await context.route("**/api/shopify/admin/inventory", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      refreshedAt: "2026-12-26T00:00:00.000Z",
+      variants: [
+        {
+          productId: product.id,
+          productTitle: product.title,
+          productStatus: "ACTIVE",
+          variantId: "gid://shopify/ProductVariant/stock-one",
+          variantTitle: "Default",
+          tracked: true,
+          inventoryPolicy: "DENY",
+          locations: [
+            { locationId: "active-1", locationName: "Main", active: true, available: 2 },
+            { locationId: "active-2", locationName: "Studio", active: true, available: 3 },
+            { locationId: "inactive-1", locationName: "Closed", active: false, available: 50 },
+          ],
+        },
+        {
+          productId: product.id,
+          productTitle: product.title,
+          productStatus: "ACTIVE",
+          variantId: "gid://shopify/ProductVariant/stock-two",
+          variantTitle: "Red",
+          tracked: true,
+          inventoryPolicy: "DENY",
+          locations: [{ locationId: "active-1", locationName: "Main", active: true, available: 4 }],
+        },
+      ],
+    }),
+  }));
   await context.route("**/api/shopify/admin/collections", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -567,6 +611,16 @@ test("merchant product search matches and displays saved custom IDs", async () =
     await page.getByTestId(`row-product-${product.id}`).waitFor();
     await page.getByTestId(`row-product-${otherProduct.id}`).waitFor();
     await page.getByTestId(`text-product-custom-id-${product.id}`).getByText("ID: KOU-FESTIVE-2046", { exact: true }).waitFor();
+    await page.getByTestId(`text-product-stock-${product.id}`).getByText("Stock: 9 available", { exact: true }).waitFor();
+    await page.getByText("Showing 1–10 of 106 products", { exact: true }).waitFor();
+    assert.equal(await page.getByTestId("catalog-product-scroll").locator(".product-row").count(), 10);
+    for (let pageNumber = 0; pageNumber < 10; pageNumber += 1) {
+      await page.getByTestId("button-product-page-next").click();
+    }
+    await page.getByText("Showing 101–106 of 106 products", { exact: true }).waitFor();
+    await page.getByTestId(`row-product-${products.at(-1).id}`).waitFor();
+    assert.equal(await page.getByTestId("catalog-product-scroll").locator(".product-row").count(), 6);
+    await page.getByTestId(`row-product-${product.id}`).waitFor({ state: "detached" });
 
     const search = page.getByTestId("input-search-products");
     await search.fill("festive-2046");

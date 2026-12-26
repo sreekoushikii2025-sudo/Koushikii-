@@ -229,6 +229,55 @@ function stockWatchRows(variants: ShopifyAdminInventoryVariant[]): StockWatchRow
   return rows.sort((a, b) => priority[a.kind] - priority[b.kind] || a.productTitle.localeCompare(b.productTitle));
 }
 
+type ProductStockSummary = {
+  available: number;
+  trackedVariants: number;
+  untrackedVariants: number;
+  missingActiveLocationVariants: number;
+  activeLocationCount: number;
+};
+
+function summarizeProductStock(variants: ShopifyAdminInventoryVariant[]): Map<string, ProductStockSummary> {
+  const summaries = new Map<string, ProductStockSummary>();
+  for (const variant of variants) {
+    const summary = summaries.get(variant.productId) ?? {
+      available: 0,
+      trackedVariants: 0,
+      untrackedVariants: 0,
+      missingActiveLocationVariants: 0,
+      activeLocationCount: 0,
+    };
+    summaries.set(variant.productId, summary);
+    if (!variant.tracked) {
+      summary.untrackedVariants += 1;
+      continue;
+    }
+    summary.trackedVariants += 1;
+    const activeLocations = variant.locations.filter((location) => location.active);
+    if (!activeLocations.length) {
+      summary.missingActiveLocationVariants += 1;
+      continue;
+    }
+    summary.activeLocationCount += activeLocations.length;
+    summary.available += activeLocations.reduce((total, location) => total + location.available, 0);
+  }
+  return summaries;
+}
+
+function productStockLabel(
+  summary: ProductStockSummary | undefined,
+  isLoading: boolean,
+  isError: boolean,
+): string {
+  if (isLoading) return "Loading…";
+  if (isError) return "Unavailable";
+  if (!summary) return "No stock data";
+  if (!summary.trackedVariants) return "Not tracked";
+  if (!summary.activeLocationCount && !summary.untrackedVariants) return "No active location";
+  const partial = summary.untrackedVariants > 0 || summary.missingActiveLocationVariants > 0;
+  return `${summary.available} available${partial ? " · partial" : ""}`;
+}
+
 function StockWatch() {
   const inventory = useGetShopifyAdminInventory({
     query: { queryKey: getGetShopifyAdminInventoryQueryKey(), staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false },
@@ -602,7 +651,7 @@ export function ProductForm({ product, onClose, currencyCode }: { product?: Shop
       publishToWebsite: values.publishToWebsite,
     };
     const options = {
-      onSuccess: () => { void queryClient.invalidateQueries({ queryKey: getGetShopifyAdminProductsQueryKey() }); void queryClient.invalidateQueries({ queryKey: getGetShopifyAdminCollectionsQueryKey() }); if (product) void queryClient.invalidateQueries({ queryKey: getGetShopifyAdminProductQueryKey(product.id) }); void queryClient.invalidateQueries({ queryKey: getGetShopifyProductsQueryKey() }); onClose(); },
+      onSuccess: () => { void queryClient.invalidateQueries({ queryKey: getGetShopifyAdminProductsQueryKey() }); void queryClient.invalidateQueries({ queryKey: getGetShopifyAdminCollectionsQueryKey() }); void queryClient.invalidateQueries({ queryKey: getGetShopifyAdminInventoryQueryKey() }); if (product) void queryClient.invalidateQueries({ queryKey: getGetShopifyAdminProductQueryKey(product.id) }); void queryClient.invalidateQueries({ queryKey: getGetShopifyProductsQueryKey() }); onClose(); },
       onError: (reason: Error) => setError(reason.message || "Please check your details and try again."),
     };
     if (product) update.mutate({ productId: product.id, data: input }, options);
@@ -649,13 +698,13 @@ export function AdminDashboard() {
   </AdminLayout>;
 }
 
-function ProductRow({ product, currencyCode, compact, deletePending, onEdit, onArchive, onDelete, onVariants }: {
-  product: ShopifyAdminProduct; currencyCode?: string; compact?: boolean; deletePending?: boolean; onEdit?: () => void; onArchive?: () => void; onDelete?: () => void; onVariants?: () => void;
+function ProductRow({ product, currencyCode, stockLabel, compact, deletePending, onEdit, onArchive, onDelete, onVariants }: {
+  product: ShopifyAdminProduct; currencyCode?: string; stockLabel?: string; compact?: boolean; deletePending?: boolean; onEdit?: () => void; onArchive?: () => void; onDelete?: () => void; onVariants?: () => void;
 }) {
   const price = product.variants[0]?.price ?? "—";
   return <article className="product-row" data-testid={`row-product-${product.id}`}>
     <div className="product-thumb">{product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy"/> : <span><Tag size={20}/></span>}</div>
-    <div className="product-info"><b data-testid={`text-product-title-${product.id}`}>{product.title}</b><small>{product.productType || "Handloom"}{product.tags.length ? ` · ${product.tags.slice(0, 2).join(", ")}` : ""}</small>{product.customProductId && <small className="product-custom-id" data-testid={`text-product-custom-id-${product.id}`}>ID: {product.customProductId}</small>}</div>
+    <div className="product-info"><b data-testid={`text-product-title-${product.id}`}>{product.title}</b><small>{product.productType || "Handloom"}{product.tags.length ? ` · ${product.tags.slice(0, 2).join(", ")}` : ""}</small>{product.customProductId && <small className="product-custom-id" data-testid={`text-product-custom-id-${product.id}`}>ID: {product.customProductId}</small>}{!compact && <small className="product-stock" title="Available stock across tracked variants at active Shopify locations." data-testid={`text-product-stock-${product.id}`}>Stock: {stockLabel ?? "Unavailable"}</small>}</div>
     <div className="product-price" data-testid={`text-product-price-${product.id}`}>{product.variants.length > 1 ? "By variant" : currency(price, currencyCode)}</div>
     <StatusPill status={product.status} productId={product.id}/>
     {!compact && <div className="row-actions">{product.status !== "ARCHIVED" && <><button className="text-button" onClick={onEdit} data-testid={`button-edit-product-${product.id}`}>Edit</button><button className="text-button" onClick={onVariants} data-testid={`button-variants-product-${product.id}`}>Variants & stock</button><button className="text-button danger-text" onClick={onArchive} data-testid={`button-archive-product-${product.id}`}>Archive</button></>}<button className="text-button danger-text" title={`Permanently delete ${product.title}`} aria-label={`Permanently delete ${product.title}`} onClick={onDelete} disabled={deletePending} data-testid={`button-delete-product-${product.id}`}>{deletePending ? "Deleting…" : "Delete"}</button></div>}
@@ -680,6 +729,18 @@ export function AdminProducts() {
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const products = useGetShopifyAdminProducts();
+  const inventory = useGetShopifyAdminInventory({
+    query: {
+      queryKey: getGetShopifyAdminInventoryQueryKey(),
+      staleTime: 30_000,
+      refetchOnMount: true,
+      refetchOnWindowFocus: true,
+    },
+  });
+  const stockByProductId = useMemo(
+    () => summarizeProductStock(inventory.data?.variants ?? []),
+    [inventory.data?.variants],
+  );
   const archive = useArchiveShopifyAdminProduct();
   const permanentlyDelete = usePermanentlyDeleteShopifyAdminProduct();
   const normalizedSearch = search.trim().toLowerCase();
@@ -721,7 +782,7 @@ export function AdminProducts() {
          <div className="catalog-table">
            <div className="catalog-table-scroll" role="region" aria-label="Product list. Scroll to view more." tabIndex={0} data-testid="catalog-product-scroll">
              <div className="table-head"><span>PRODUCT</span><span>PRICE</span><span>STATUS</span><span>ACTIONS</span></div>
-             {pagination.items.map((product) => <ProductRow key={product.id} product={product} currencyCode={products.data?.currencyCode} deletePending={deletingProductId === product.id} onEdit={() => setEditing(product)} onVariants={() => setVariantProduct(product)} onArchive={() => onArchive(product)} onDelete={() => onDelete(product)}/>)}
+              {pagination.items.map((product) => <ProductRow key={product.id} product={product} currencyCode={products.data?.currencyCode} stockLabel={productStockLabel(stockByProductId.get(product.id), inventory.isLoading, inventory.isError)} deletePending={deletingProductId === product.id} onEdit={() => setEditing(product)} onVariants={() => setVariantProduct(product)} onArchive={() => onArchive(product)} onDelete={() => onDelete(product)}/>)}
            </div>
          </div>
          <nav className="catalog-pagination" aria-label="Product pagination" data-testid="catalog-product-pagination">
