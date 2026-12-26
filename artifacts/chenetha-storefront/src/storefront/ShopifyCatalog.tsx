@@ -499,13 +499,11 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     ["Wash & Care", clean(product.productDetails?.washCareInstructions)],
     ["Note", clean(product.productDetails?.additionalInformation)],
   ].filter(([, value]) => value);
-  const attributeRows = [
-    ["Fabric", clean(product.attributes?.fabric)],
-    ["Weave / print", clean(product.attributes?.craftTechnique)],
-    ["Regional tradition", clean(product.attributes?.regionalHandloom)],
-    ["Region", clean(product.attributes?.region)],
-    ["Colour", colourValues.join(", ")],
-  ].filter(([, value]) => value);
+  const attributePairs = [
+    [["Fabric", clean(product.attributes?.fabric)], ["Weave / print", clean(product.attributes?.craftTechnique)]],
+    [["Regional tradition", clean(product.attributes?.regionalHandloom)], ["Region", clean(product.attributes?.region)]],
+    [["Colour", colourValues.join(", ")], ["Product code", clean(product.customProductId)]],
+  ].filter((pair) => pair.some(([, value]) => value));
   const directlyAssignedCategories = categories.filter((category) =>
     parseClassificationValues(product.attributes?.[category.productField]).some((value) =>
       [category.name, ...category.legacyValues].some((accepted) => accepted.trim().toLowerCase() === value.trim().toLowerCase()),
@@ -905,14 +903,18 @@ function ShopifyProductDetail({ product, catalogProducts }: {
             <p className="shopify-colour-variation-note" data-testid="text-colour-variation-note">
               Colours may vary slightly depending on your screen brightness and display settings.
             </p>
-            {attributeRows.length > 0 && <dl className="shopify-attribute-strip" aria-label="Textile attributes">
-              {attributeRows.map(([label, value]) => <div key={label}>
-                <dt>{label}</dt>
-                {label === "Colour"
-                  ? <dd><ul className="shopify-colour-values">{colourValues.map((colour) => <li key={colour}>{colour}</li>)}</ul></dd>
-                  : <dd>{value}</dd>}
-              </div>)}
-            </dl>}
+            {attributePairs.length > 0 && <div className="shopify-attribute-strip" role="group" aria-label="Textile attributes">
+              {attributePairs.map((pair) => <dl key={pair[0][0] || pair[1][0]} className="shopify-attribute-row">
+                {pair.map(([label, value], index) => value
+                  ? <div key={label} data-testid={label === "Product code" ? "product-code-row" : undefined}>
+                      <dt>{label}</dt>
+                      {label === "Colour"
+                        ? <dd><ul className="shopify-colour-values">{colourValues.map((colour) => <li key={colour}>{colour}</li>)}</ul></dd>
+                        : <dd className={label === "Product code" ? "shopify-product-code" : undefined}>{value}</dd>}
+                    </div>
+                  : <div key={`empty-${index}`} aria-hidden="true" />)}
+              </dl>)}
+            </div>}
             {directlyAssignedCategories.length > 0 && <div className="shopify-category-links" aria-label="Product categories">
               <span className="eyebrow">Browse this category</span>
               <div>{directlyAssignedCategories.map((category) => <a key={category.id} href={categoryHref(category)}>{categoryPath(category, categories)} <ArrowRight size={13} aria-hidden="true"/></a>)}</div>

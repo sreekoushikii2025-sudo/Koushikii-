@@ -107,7 +107,7 @@ export const GetShopifyAdminWebsiteOrdersResponse = zod.object({
 
 
 /**
- * Reads the carrier status for the AWB already stored on an active, booked shipment and updates its saved tracking data. This never creates or changes a shipment booking.
+ * Reads the carrier status for the AWB already stored on an active, booked shipment, updates saved tracking, and retries Shopify tracking synchronization. This never creates or changes a Shiprocket booking.
  * @summary Refresh tracking for an existing active shipment
  */
 export const RefreshShopifyAdminWebsiteOrderShipmentTrackingParams = zod.object({
@@ -351,6 +351,8 @@ export const DeleteCatalogCategoryResponse = zod.object({
  * Returns published Shopify products classified as sarees.
  * @summary Get published sarees from Shopify
  */
+export const getShopifyProductsResponseProductsItemCustomProductIdMax = 255;
+
 export const getShopifyProductsResponseProductsItemProductDetailsFabricCompositionMax = 2000;
 
 export const getShopifyProductsResponseProductsItemProductDetailsSareeLengthMax = 100;
@@ -377,6 +379,7 @@ export const GetShopifyProductsResponse = zod.object({
   "title": zod.string(),
   "description": zod.string(),
   "productType": zod.string(),
+  "customProductId": zod.string().max(getShopifyProductsResponseProductsItemCustomProductIdMax).nullable(),
   "tags": zod.array(zod.string()),
   "attributes": zod.object({
   "fabric": zod.string().nullable(),

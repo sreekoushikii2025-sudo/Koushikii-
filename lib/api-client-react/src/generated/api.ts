@@ -224,7 +224,7 @@ export const getRefreshShopifyAdminWebsiteOrderShipmentTrackingUrl = (orderId: s
 }
 
 /**
- * Reads the carrier status for the AWB already stored on an active, booked shipment and updates its saved tracking data. This never creates or changes a shipment booking.
+ * Reads the carrier status for the AWB already stored on an active, booked shipment, updates saved tracking, and retries Shopify tracking synchronization. This never creates or changes a Shiprocket booking.
  * @summary Refresh tracking for an existing active shipment
  */
 export const refreshShopifyAdminWebsiteOrderShipmentTracking = async (orderId: string,

@@ -3590,6 +3590,9 @@ components:
           type: string
         productType:
           type: string
+        customProductId:
+          type: ["string", "null"]
+          maxLength: 255
         tags:
           type: array
           items:
@@ -3610,7 +3613,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ShopifyVariant"
-      required: [id, handle, title, description, productType, tags, attributes, productDetails, collections, images, variants]
+      required: [id, handle, title, description, productType, customProductId, tags, attributes, productDetails, collections, images, variants]
     ShopifyProductsResponse:
       type: object
       properties:

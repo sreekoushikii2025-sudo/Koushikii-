@@ -6,6 +6,7 @@ import {
   RemoveShopifyCartLinesBody,
   SearchShopifyProductsByCustomIdQueryParams,
   SearchShopifyProductsByCustomIdResponse,
+  GetShopifyProductsResponse,
   UpdateShopifyCartBuyerIdentityBody,
   UpdateShopifyCartDiscountCodesBody,
   UpdateShopifyCartLinesBody,
@@ -856,8 +857,9 @@ const router: IRouter = Router();
 router.get("/shopify/products", async (_req, res) => {
   try {
     const catalog = await getStorefrontCatalog();
+    const customProductIds = await getShopifyProductCustomIds(catalog);
     res.setHeader("Cache-Control", "no-store");
-    res.json({
+    res.json(GetShopifyProductsResponse.parse({
       products: catalog.products.map((product) => ({
         id: product.id,
         createdAt: product.createdAt,
@@ -865,6 +867,7 @@ router.get("/shopify/products", async (_req, res) => {
         title: product.title,
         description: product.description,
         productType: product.productType,
+        customProductId: customProductIds.get(product.id) ?? null,
         tags: product.tags,
         attributes: {
           fabric: product.fabric?.value ?? null,
@@ -894,7 +897,7 @@ router.get("/shopify/products", async (_req, res) => {
       })),
       totalPublishedProducts: catalog.totalProducts,
       truncated: false,
-    });
+    }));
   } catch (error) {
     logger.error({ err: error }, "Shopify catalog could not be loaded");
     res.status(502).json({ error: "Shopify products are temporarily unavailable." });

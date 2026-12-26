@@ -379,6 +379,20 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
           },
         });
       }
+      if (query.includes("query ShopifyProductCustomIds")) {
+        return Response.json({
+          data: {
+            nodes: variables.ids.map((id) => id === productId && state.product
+              ? {
+                  id,
+                  customProductIdMetafield: {
+                    value: state.product.metafields.find(({ key }) => key === "custom_product_id")?.value ?? null,
+                  },
+                }
+              : null),
+          },
+        });
+      }
       throw new Error(`Unexpected Shopify Admin query: ${query}`);
     },
     async (query) => {
@@ -520,7 +534,7 @@ test("publishes an unassigned non-saree product, then adds it to a newly created
   assert.deepEqual(unassigned.products.map(({ id }) => id), [productId]);
   assert.deepEqual(unassigned.products[0].collections, []);
   assert.equal(unassigned.products[0].variants[0].sku, null);
-  assert.equal(Object.hasOwn(unassigned.products[0], "customProductId"), false, "merchant IDs stay out of shopper product responses");
+  assert.equal(unassigned.products[0].customProductId, "KOU-P-1001", "published product code is available to shoppers");
   assert.equal(unassigned.products[0].attributes.blouseAvailability, "included");
   assert.deepEqual(unassigned.products[0].productDetails, productDetails);
 

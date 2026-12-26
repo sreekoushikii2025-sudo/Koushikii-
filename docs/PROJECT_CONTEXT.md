@@ -126,6 +126,12 @@ must remain compatible; multi-value classifications use the established JSON
 representation. Keep verified piece details separate from classifications and
 hide blank shopper-facing details.
 
+The merchant-entered `chenetha.custom_product_id` remains private in Shopify,
+but its value is intentionally exposed in the public catalog for published
+products and shown as “Product code” on product detail pages. Keep it separate
+from Shopify's variant SKU and native IDs; products without a custom ID omit
+that detail from the page.
+
 Never change inventory with a second local deduction. Confirm the active Shopify
 API version, installed app scopes, and returned inventory state before changing
 Shopify mutations.

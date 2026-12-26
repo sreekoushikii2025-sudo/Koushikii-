@@ -16,6 +16,7 @@ const productResponse = {
     title: "Kanchipuram silk saree",
     description: "Handwoven silk",
     productType: "Saree",
+    customProductId: null,
     tags: ["kanchipooram", "new arrival", "Silk"],
     attributes: { fabric: "Silk", regionalHandloom: null, craftTechnique: "Kanchipuram", region: "Tamil Nadu", colour: "Maroon" },
     collections: [],
@@ -517,6 +518,32 @@ test("product breadcrumb opens its Shopify collection", async () => {
     1,
     "the Silk breadcrumb should open a Silk-only collection page",
   );
+  await context.close();
+});
+
+test("shows the merchant custom ID as Product code beside Colour", async () => {
+  const product = {
+    ...productResponse.products[0],
+    customProductId: "KOU-2026-01",
+  };
+  const { context, page } = await openProduct({ catalog: { products: [product] } });
+  const productCodeRow = page.getByTestId("product-code-row");
+  await productCodeRow.waitFor();
+
+  assert.equal(await productCodeRow.locator("dt").textContent(), "Product code");
+  assert.equal(await productCodeRow.locator("dd").textContent(), "KOU-2026-01");
+  const rowLayout = await page.locator(".shopify-attribute-strip").evaluate((list) => {
+    const items = Array.from(list.querySelectorAll(".shopify-attribute-row > div"));
+    const colour = items.find((item) => item.querySelector("dt")?.textContent === "Colour");
+    const code = items.find((item) => item.querySelector("dt")?.textContent === "Product code");
+    if (!colour || !code) return null;
+    const colourRect = colour.getBoundingClientRect();
+    const codeRect = code.getBoundingClientRect();
+    return { colourTop: colourRect.top, codeTop: codeRect.top, colourLeft: colourRect.left, codeLeft: codeRect.left };
+  });
+  assert.ok(rowLayout, "colour and product code should both be shown");
+  assert.ok(Math.abs(rowLayout.colourTop - rowLayout.codeTop) < 2, "product code should be beside Colour");
+  assert.ok(rowLayout.codeLeft > rowLayout.colourLeft, "product code should occupy the right-side slot");
   await context.close();
 });
 

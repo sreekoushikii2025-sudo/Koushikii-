@@ -141,13 +141,13 @@ async function withServer(run) {
   }
 }
 
-test("exact custom-ID lookup finds only published products and keeps the ID private", async () => {
+test("published product catalog exposes the code while ID lookup stays publication-scoped", async () => {
   await withServer(async ({ state, endpoint }) => {
     const catalogResponse = await fetch(`${endpoint}/shopify/products`);
     assert.equal(catalogResponse.status, 200);
     const catalog = await catalogResponse.json();
     assert.deepEqual(catalog.products.map((product) => product.id), [productId]);
-    assert.doesNotMatch(JSON.stringify(catalog), /KOU-2026-01/);
+    assert.equal(catalog.products[0].customProductId, customProductId);
 
     const lookupResponse = await fetch(
       `${endpoint}/shopify/products/search-by-custom-id?customProductId=${encodeURIComponent("  kou-2026-01  ")}`,

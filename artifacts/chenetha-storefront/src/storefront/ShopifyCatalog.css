@@ -61,10 +61,12 @@
 .kq .shopify-gallery-arrow{position:absolute;z-index:3;top:50%;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid #e2d4c4;border-radius:50%;background:#fbf7efed;color:#6d332e;transform:translateY(-50%);cursor:pointer}
 .kq .shopify-gallery-arrow.is-prev{left:12px}.kq .shopify-gallery-arrow.is-next{right:12px}
 .kq .shopify-gallery-count{position:absolute;right:12px;top:12px;z-index:2;padding:5px 8px;background:#f7f1e6df;color:#514741;font-size:10px;font-variant-numeric:tabular-nums}
-.kq .shopify-attribute-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.kq .shopify-attribute-strip>div{min-width:0;padding:10px 12px 10px 0}
+.kq .shopify-attribute-strip{display:block;margin:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.kq .shopify-attribute-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.kq .shopify-attribute-row>div{min-width:0;padding:10px 12px 10px 0}
 .kq .shopify-attribute-strip dt,.kq .shopify-details-content dt{color:var(--muted);font-size:10px;letter-spacing:.11em;text-transform:uppercase}
 .kq .shopify-attribute-strip dd{margin:4px 0 0;color:var(--ink);font-family:var(--font-display,'Cormorant Garamond',Georgia,serif);font-size:19px;line-height:1.15}
+.kq .shopify-attribute-strip .shopify-product-code{overflow-wrap:anywhere;font-family:var(--font-body,'Inter',Arial,sans-serif);font-size:14px;line-height:1.35}
 .kq .shopify-colour-values{display:flex;flex-wrap:wrap;column-gap:6px;row-gap:2px;margin:5px 0 0;padding:0;list-style:none;font-family:var(--font-body,'Inter',Arial,sans-serif);font-size:13px;line-height:1.4}
 .kq .shopify-colour-values li:not(:last-child)::after{content:","}
 .kq .shopify-detail-price{margin:10px 0 5px}
@@ -129,8 +131,8 @@
    .kq .shopify-zoom-dialog .shopify-gallery-arrow{width:44px;height:44px}
 }
 @media(max-width:420px){
-  .kq .shopify-attribute-strip{grid-template-columns:1fr 1fr}
-  .kq .shopify-attribute-strip>div{padding:9px 8px 9px 0}
+  .kq .shopify-attribute-row{grid-template-columns:1fr 1fr}
+  .kq .shopify-attribute-row>div{padding:9px 8px 9px 0}
   .kq .shopify-attribute-strip dd{font-size:17px;overflow-wrap:anywhere}
   .kq .shopify-gallery-arrow{width:33px;height:33px}
 }

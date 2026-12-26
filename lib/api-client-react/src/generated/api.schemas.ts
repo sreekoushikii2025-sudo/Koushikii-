@@ -723,6 +723,11 @@ export interface ShopifyProduct {
   title: string;
   description: string;
   productType: string;
+  /**
+     * @maxLength 255
+     * @nullable
+     */
+  customProductId: string | null;
   tags: string[];
   attributes: ShopifyProductAttributes;
   productDetails: ShopifyProductDetails;
