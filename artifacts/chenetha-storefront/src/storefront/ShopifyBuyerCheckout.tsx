@@ -17,6 +17,7 @@ import { formatShopifyMoney, isDefaultShopifyVariantTitle } from "./ShopifyCatal
 import "./Checkout.css";
 import { clearActiveCheckout, orderIsRecorded, saveActiveCheckout, useVerifiedPaymentStatus } from "./checkoutPaymentState";
 import { customerFacingMessage } from "./customerFacingMessage";
+import { hasMarketingConsent, readMetaTrackingIds, trackMetaEvent } from "./metaTracking";
 
 type CheckoutDetails = ShopifyCartBuyerIdentityInput["deliveryAddress"] & {
   email: string;
@@ -84,6 +85,23 @@ export function ShopifyBuyerCheckout({ cart }: { cart: ShopifyCartResponse }) {
   const purchasable = cart.lines.length > 0 &&
     cart.totalQuantity > 0 &&
     cart.lines.every((line) => line.quantity > 0 && line.availableForSale && !line.isDemo);
+  const checkoutEventCartId = useRef("");
+  useEffect(() => {
+    if (!purchasable || checkoutEventCartId.current === cart.id) return;
+    checkoutEventCartId.current = cart.id;
+    trackMetaEvent("InitiateCheckout", {
+      content_ids: [...new Set(cart.lines.map((line) => line.productId).filter(Boolean))],
+      content_type: "product",
+      contents: cart.lines.map((line) => ({
+        id: line.productId,
+        quantity: line.quantity,
+        item_price: Number(line.unitPrice),
+      })),
+      currency: cart.currencyCode,
+      value: Number(cart.totalAmount),
+      num_items: cart.totalQuantity,
+    });
+  }, [cart, purchasable]);
   const quoteExpired = quote ? new Date(quote.expiresAt).getTime() <= Date.now() : false;
 
   useEffect(() => {
@@ -242,7 +260,11 @@ export function ShopifyBuyerCheckout({ cart }: { cart: ShopifyCartResponse }) {
         discardQuote();
         throw new Error("Your delivery quote is no longer current. Request a fresh quote.");
       }
-      const session = await createPaymentSession.mutateAsync({ data: { quoteId: quote.quoteId } });
+      const marketingConsent = hasMarketingConsent();
+      const trackingIds = marketingConsent ? readMetaTrackingIds() : {};
+      const session = await createPaymentSession.mutateAsync({
+        data: { quoteId: quote.quoteId, marketingConsent, ...trackingIds },
+      });
       const latestInput: ShopifyCartBuyerIdentityInput = {
         ...buildQuoteInput(),
         email: latestDetails.current.email.trim(),
@@ -458,6 +480,24 @@ export function PaymentReturnState({
   pollingExpired: boolean;
   onRetry: () => void;
 }) {
+  const sentPurchaseEvent = useRef("");
+  const purchaseEvent = status?.purchaseEvent;
+  useEffect(() => {
+    if (!orderIsRecorded(status) || !purchaseEvent || sentPurchaseEvent.current === purchaseEvent.eventId) return;
+    const sent = trackMetaEvent("Purchase", {
+      content_ids: purchaseEvent.contentIds,
+      content_type: "product",
+      contents: purchaseEvent.contents.map((item) => ({
+        id: item.id,
+        quantity: item.quantity,
+        item_price: item.itemPrice,
+      })),
+      currency: purchaseEvent.currencyCode,
+      value: Number(purchaseEvent.value),
+      num_items: purchaseEvent.contents.reduce((total, item) => total + item.quantity, 0),
+    }, purchaseEvent.eventId);
+    if (sent) sentPurchaseEvent.current = purchaseEvent.eventId;
+  }, [purchaseEvent, status]);
   const completed = status?.status === "completed";
   const orderRecorded = orderIsRecorded(status);
   const paidSyncing = status?.paymentStatus === "PAID" && !completed && !orderRecorded;

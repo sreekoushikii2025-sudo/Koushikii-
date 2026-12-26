@@ -10,6 +10,8 @@ import {
   GetShopifyCheckoutPaymentStatusResponse,
   GetShopifyCheckoutPaymentStatusQueryParams,
   SelectShopifyCheckoutShippingOptionBody,
+  UpdateShopifyCheckoutTrackingConsentBody,
+  UpdateShopifyCheckoutTrackingConsentResponse,
 } from "@workspace/api-zod";
 import {
   cashfreeCheckoutOrdersTable,
@@ -73,6 +75,11 @@ import { logger } from "../lib/logger";
 import { getShopifyStorefrontDomain } from "../lib/shopifyStorefrontClient";
 import { reconcileReturnRefund } from "../lib/returnRefunds";
 import { syncShopifyShipmentTracking } from "../lib/shopifyShipmentTracking";
+import {
+  buildMetaPurchaseServerEvent,
+  createMetaPurchaseEventData,
+  sendMetaPurchaseEvent,
+} from "../lib/metaConversions";
 
 type CheckoutSnapshot = {
   shopperUserId?: string;
@@ -80,6 +87,12 @@ type CheckoutSnapshot = {
   phone: string;
   address: CheckoutAddress;
   cart: ShopifyCartNode;
+  metaTracking?: {
+    clientIpAddress?: string;
+    clientUserAgent?: string;
+    fbp?: string;
+    fbc?: string;
+  };
   providerPackages: ShiprocketQuote[];
   providerPackageInputs?: ShiprocketPackageInput[];
   shippingOptions?: ShiprocketQuote[];
@@ -165,6 +178,177 @@ function rawCheckoutSnapshot(row: CheckoutOrderRow): Record<string, unknown> {
 function ownershipSnapshot(row: CheckoutOrderRow): { shopperUserId?: string } {
   const shopperUserId = rawCheckoutSnapshot(row).shopperUserId;
   return typeof shopperUserId === "string" ? { shopperUserId } : {};
+}
+
+function safeMetaCookie(value: unknown, maxLength: number): string | undefined {
+  return typeof value === "string" &&
+    value.length <= maxLength &&
+    /^fb\.[A-Za-z0-9._-]+$/.test(value)
+    ? value
+    : undefined;
+}
+
+function metaTrackingFromRequest(req: Request, body: { fbp?: string; fbc?: string }) {
+  const ip = requestIp(req);
+  const userAgent = req.get("user-agent")?.trim().slice(0, 512);
+  return {
+    ...(ip && ip !== "unknown" ? { clientIpAddress: ip.replace(/^::ffff:/, "") } : {}),
+    ...(userAgent ? { clientUserAgent: userAgent } : {}),
+    ...(safeMetaCookie(body.fbp, 256) ? { fbp: safeMetaCookie(body.fbp, 256) } : {}),
+    ...(safeMetaCookie(body.fbc, 512) ? { fbc: safeMetaCookie(body.fbc, 512) } : {}),
+  };
+}
+
+function createPurchaseEventData(row: CheckoutOrderRow) {
+  if (row.metaPurchaseEvent) return row.metaPurchaseEvent;
+  const snapshot = snapshotFromRow(row);
+  const lines = snapshot.cart.lines.nodes.map((line) => {
+    const productId = line.merchandise?.product?.id;
+    if (!productId) throw new Error("A paid order line is missing its Shopify product ID.");
+    return {
+      productId,
+      quantity: line.quantity,
+      totalAmount: line.cost.totalAmount.amount,
+    };
+  });
+  return createMetaPurchaseEventData({
+    orderId: row.cashfreeOrderId,
+    value: row.totalAmount,
+    currencyCode: row.currencyCode,
+    lines,
+  });
+}
+
+async function sendVerifiedMetaPurchase(row: CheckoutOrderRow): Promise<CheckoutOrderRow> {
+  if (
+    row.metaMarketingConsent !== true ||
+    row.metaPurchaseStatus === "not_eligible" ||
+    row.paymentStatus !== "paid" ||
+    !row.shopifyOrderId ||
+    !["shopify_synced", "shipment_booking_pending", "completed"].includes(row.status)
+  ) return row;
+
+  const now = new Date();
+  const retryAfter = new Date(now.getTime() - 5 * 60_000);
+  let eventData;
+  try {
+    eventData = createPurchaseEventData(row);
+  } catch (error) {
+    logger.warn({
+      checkoutOrderId: row.cashfreeOrderId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    }, "Verified Meta Purchase data could not be prepared");
+    return row;
+  }
+
+  const [claimed] = await db.update(cashfreeCheckoutOrdersTable)
+    .set({
+      metaPurchaseStatus: "processing",
+      metaPurchaseUpdatedAt: now,
+      metaPurchaseEvent: eventData,
+      updatedAt: now,
+    })
+    .where(and(
+      eq(cashfreeCheckoutOrdersTable.id, row.id),
+      eq(cashfreeCheckoutOrdersTable.metaMarketingConsent, true),
+      or(
+        eq(cashfreeCheckoutOrdersTable.metaPurchaseStatus, "pending"),
+        and(
+          eq(cashfreeCheckoutOrdersTable.metaPurchaseStatus, "failed"),
+          lt(cashfreeCheckoutOrdersTable.metaPurchaseUpdatedAt, retryAfter),
+        ),
+        and(
+          eq(cashfreeCheckoutOrdersTable.metaPurchaseStatus, "processing"),
+          lt(cashfreeCheckoutOrdersTable.metaPurchaseUpdatedAt, retryAfter),
+        ),
+      ),
+    ))
+    .returning();
+  if (!claimed) {
+    return (await db.select().from(cashfreeCheckoutOrdersTable)
+      .where(eq(cashfreeCheckoutOrdersTable.id, row.id)).limit(1))[0] ?? row;
+  }
+
+  try {
+    const snapshot = snapshotFromRow(claimed);
+    const event = buildMetaPurchaseServerEvent({
+      event: eventData,
+      snapshot: { ...snapshot, marketingConsent: claimed.metaMarketingConsent },
+      eventTime: claimed.paidAt ?? now,
+    });
+    await sendMetaPurchaseEvent(event);
+    const [sent] = await db.update(cashfreeCheckoutOrdersTable)
+      .set({
+        metaPurchaseStatus: "sent",
+        metaPurchaseUpdatedAt: new Date(),
+        ...(getCashfreeEnvironment() === "sandbox"
+          ? { checkoutSnapshot: ownershipSnapshot(claimed) }
+          : {}),
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(cashfreeCheckoutOrdersTable.id, claimed.id),
+        eq(cashfreeCheckoutOrdersTable.metaPurchaseStatus, "processing"),
+        eq(cashfreeCheckoutOrdersTable.metaMarketingConsent, true),
+      ))
+      .returning();
+    return sent ?? claimed;
+  } catch (error) {
+    logger.warn({
+      checkoutOrderId: row.cashfreeOrderId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    }, "Meta Conversions API Purchase delivery failed");
+    const [failed] = await db.update(cashfreeCheckoutOrdersTable)
+      .set({
+        metaPurchaseStatus: "failed",
+        metaPurchaseUpdatedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(cashfreeCheckoutOrdersTable.id, claimed.id),
+        eq(cashfreeCheckoutOrdersTable.metaPurchaseStatus, "processing"),
+      ))
+      .returning();
+    return failed ?? claimed;
+  }
+}
+
+async function updateTrackingConsent(
+  row: CheckoutOrderRow,
+  req: Request,
+  input: { marketingConsent: boolean; fbp?: string; fbc?: string },
+): Promise<CheckoutOrderRow> {
+  const snapshot = rawCheckoutSnapshot(row);
+  const trackingSnapshot = { ...snapshot };
+  const purchaseAlreadyRecorded = row.paymentStatus === "paid" &&
+    Boolean(row.shopifyOrderId) &&
+    ["shopify_synced", "shipment_booking_pending", "completed"].includes(row.status);
+  const mayMeasureExistingPurchase = !purchaseAlreadyRecorded || row.metaMarketingConsent;
+  if (input.marketingConsent) {
+    trackingSnapshot.metaTracking = metaTrackingFromRequest(req, input);
+  } else {
+    delete trackingSnapshot.metaTracking;
+  }
+  const [updated] = await db.update(cashfreeCheckoutOrdersTable)
+    .set({
+      metaMarketingConsent: input.marketingConsent,
+      metaPurchaseStatus: row.metaPurchaseStatus === "sent"
+        ? "sent"
+        : input.marketingConsent && mayMeasureExistingPurchase
+          ? "pending"
+          : "not_eligible",
+      metaPurchaseUpdatedAt: row.metaPurchaseStatus === "sent" ? row.metaPurchaseUpdatedAt : new Date(),
+      checkoutSnapshot: trackingSnapshot,
+      updatedAt: new Date(),
+    })
+    .where(and(
+      eq(cashfreeCheckoutOrdersTable.id, row.id),
+      eq(cashfreeCheckoutOrdersTable.metaPurchaseStatus, row.metaPurchaseStatus),
+    ))
+    .returning();
+  if (updated) return updated;
+  return (await db.select().from(cashfreeCheckoutOrdersTable)
+    .where(eq(cashfreeCheckoutOrdersTable.id, row.id)).limit(1))[0] ?? row;
 }
 
 function requireCheckoutUser(req: Request, res: Response): string | null {
@@ -500,7 +684,9 @@ async function syncShopifyOrder(orderId: string, paymentReference: string): Prom
         purchasedCartLines,
         paymentReference,
         paidAt: claimed.paidAt ?? new Date(),
-        checkoutSnapshot: sandbox ? ownershipSnapshot(claimed) : claimed.checkoutSnapshot,
+        checkoutSnapshot: sandbox && !claimed.metaMarketingConsent
+          ? ownershipSnapshot(claimed)
+          : claimed.checkoutSnapshot,
         lastError: null,
         updatedAt: new Date(),
       })
@@ -765,6 +951,7 @@ async function bookQuotedShipments(row: CheckoutOrderRow): Promise<CheckoutOrder
           : "One or more carrier packages are still pending.",
       ...(allPackages.length > 0 &&
         allPackages.every((shipment) => shipment.shiprocketOrderId && shipment.shiprocketShipmentId)
+        && ["sent", "not_eligible"].includes(row.metaPurchaseStatus)
         ? { checkoutSnapshot: ownershipSnapshot(row) }
         : {}),
       updatedAt: new Date(),
@@ -784,6 +971,11 @@ async function processConfirmedPayment(
     .limit(1);
   if (!row) return null;
   if (["refund_pending", "refunded", "reconciliation_required"].includes(row.status)) return row;
+  if (row.paymentStatus === "paid" && row.shopifyOrderId) {
+    const tracked = await sendVerifiedMetaPurchase(row);
+    if (tracked.status === "shipment_booking_pending") return bookQuotedShipments(tracked);
+    return tracked;
+  }
   const remoteOrder = await getCashfreeOrder(row.cashfreeOrderId);
   if (
     remoteOrder.order_currency !== row.currencyCode ||
@@ -835,10 +1027,11 @@ async function processConfirmedPayment(
     row.cashfreeOrderId;
   const synced = await syncShopifyOrder(row.cashfreeOrderId, paymentReference);
   if (!synced) return null;
-  if (synced.status === "shipment_booking_pending") {
-    return bookQuotedShipments(synced);
+  const tracked = await sendVerifiedMetaPurchase(synced);
+  if (tracked.status === "shipment_booking_pending") {
+    return bookQuotedShipments(tracked);
   }
-  return synced;
+  return tracked;
 }
 
 function validateCartForCheckout(cart: ShopifyCartNode): void {
@@ -1166,7 +1359,7 @@ router.post("/shopify/checkout/shipping-option", async (req, res): Promise<void>
     return;
   }
   res.setHeader("Cache-Control", "no-store");
-  const [row] = await db.select()
+  let [row] = await db.select()
     .from(cashfreeCheckoutOrdersTable)
     .where(eq(cashfreeCheckoutOrdersTable.id, parsed.data.quoteId))
     .limit(1);
@@ -1203,7 +1396,7 @@ router.post("/shopify/checkout/payment-session", async (req, res): Promise<void>
     return;
   }
   res.setHeader("Cache-Control", "no-store");
-  const [row] = await db.select()
+  let [row] = await db.select()
     .from(cashfreeCheckoutOrdersTable)
     .where(eq(cashfreeCheckoutOrdersTable.id, parsed.data.quoteId))
     .limit(1);
@@ -1229,6 +1422,11 @@ router.post("/shopify/checkout/payment-session", async (req, res): Promise<void>
     throw error;
   }
   if (row.status === "payment_pending" && row.paymentSessionId) {
+    row = await updateTrackingConsent(row, req, {
+      marketingConsent: parsed.data.marketingConsent === true,
+      fbp: parsed.data.fbp,
+      fbc: parsed.data.fbc,
+    });
     res.json(CreateShopifyCheckoutPaymentSessionResponse.parse({
       orderId: row.cashfreeOrderId,
       paymentSessionId: row.paymentSessionId,
@@ -1242,6 +1440,11 @@ router.post("/shopify/checkout/payment-session", async (req, res): Promise<void>
     res.status(409).json({ error: "This quote is no longer available. Request a fresh quote." });
     return;
   }
+  row = await updateTrackingConsent(row, req, {
+    marketingConsent: parsed.data.marketingConsent === true,
+    fbp: parsed.data.fbp,
+    fbc: parsed.data.fbc,
+  });
   try {
     const snapshot = snapshotFromRow(row);
     await assertRailwayShopifyStore();
@@ -1363,16 +1566,27 @@ router.get("/shopify/checkout/payment-status", async (req, res): Promise<void> =
       row.status === "payment_failed" ||
       row.status === "paid" ||
       row.status === "shopify_sync_pending" ||
-      row.status === "shipment_booking_pending"
+      row.status === "shipment_booking_pending" ||
+      row.status === "shopify_synced" ||
+      row.status === "completed"
     ) {
       row = await processConfirmedPayment(row.cashfreeOrderId) ?? row;
     }
+    const purchaseEvent = row.metaMarketingConsent &&
+      row.paymentStatus === "paid" &&
+      Boolean(row.shopifyOrderId) &&
+      ["shopify_synced", "shipment_booking_pending", "completed"].includes(row.status) &&
+      row.metaPurchaseEvent
+        ? row.metaPurchaseEvent
+        : null;
     res.json(GetShopifyCheckoutPaymentStatusResponse.parse({
       orderId: row.cashfreeOrderId,
       status: row.status,
       paymentStatus: paymentStatusForOrder(row.paymentStatus),
       shopifyOrderName: row.shopifyOrderName,
       message: messageForOrder(row),
+      purchaseEvent,
+      purchaseTrackingStatus: row.metaPurchaseStatus,
     }));
   } catch (error) {
     logger.error({
@@ -1382,6 +1596,28 @@ router.get("/shopify/checkout/payment-status", async (req, res): Promise<void> =
       error: "Payment status is temporarily unavailable. Do not submit another payment.",
     });
   }
+});
+
+router.patch("/shopify/checkout/tracking-consent", async (req, res): Promise<void> => {
+  const shopperUserId = requireCheckoutUser(req, res);
+  if (!shopperUserId) return;
+  const parsed = UpdateShopifyCheckoutTrackingConsentBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Choose a valid tracking preference." });
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  const [row] = await db.select()
+    .from(cashfreeCheckoutOrdersTable)
+    .where(eq(cashfreeCheckoutOrdersTable.cashfreeOrderId, parsed.data.orderId))
+    .limit(1);
+  if (!row || !await checkoutBelongsToShopper(row, shopperUserId)) {
+    res.status(404).json({ error: "Checkout order was not found." });
+    return;
+  }
+  const updated = await updateTrackingConsent(row, req, parsed.data);
+  if (parsed.data.marketingConsent) await sendVerifiedMetaPurchase(updated);
+  res.json(UpdateShopifyCheckoutTrackingConsentResponse.parse({ updated: true }));
 });
 
 router.post("/cashfree/webhook", async (req, res): Promise<void> => {

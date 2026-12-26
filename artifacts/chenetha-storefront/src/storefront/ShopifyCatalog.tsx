@@ -27,6 +27,7 @@ import {
   isSareeProductType,
 } from "./shopifyProductRecommendations";
 import { useShopifyCatalog } from "./shopifyCatalogQuery";
+import { trackMetaEvent } from "./metaTracking";
 export { getAvailableShopifyCollections, getShopifyAttribute, getShopifyTagValue } from "./shopifyCatalogData";
 export { useShopifyCatalog } from "./shopifyCatalogQuery";
 import {
@@ -529,6 +530,21 @@ function ShopifyProductDetail({ product, catalogProducts }: {
       updateShopifyCartCache(queryClient, cart);
       setCartError("");
       setCartMessage("Added to your bag.");
+      const trackedVariant = product.variants.find((item) => item.id === variables.merchandiseId);
+      if (trackedVariant) {
+        trackMetaEvent("AddToCart", {
+          content_ids: [product.id],
+          content_type: "product",
+          contents: [{
+            id: product.id,
+            quantity: variables.quantity,
+            item_price: Number(trackedVariant.price),
+          }],
+          currency: trackedVariant.currencyCode,
+          value: Number(trackedVariant.price) * variables.quantity,
+          num_items: variables.quantity,
+        });
+      }
       if (variables.intent === "buy_now") setLocation("/Cart");
     },
     onError: (error) => {

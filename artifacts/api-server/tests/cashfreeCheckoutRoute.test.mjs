@@ -19,7 +19,7 @@ const compiled = await build({
         db: `
           const state = globalThis.__checkoutRouteTest;
           const columns = (names) => Object.fromEntries(names.map((name) => [name, { key: name }]));
-          export const cashfreeCheckoutOrdersTable = columns(["id","cashfreeOrderId","status","paymentStatus","quoteHash","cartId","purchasedCartLines","cartCleanupStatus","destinationCountryCode","currencyCode","itemSubtotal","discountAmount","shippingAmount","taxAmount","totalAmount","quoteExpiresAt","checkoutSnapshot","paymentSessionId","paymentReference","paidAt","shopifyOrderId","shopifyOrderName","lastError","createdAt","updatedAt"]);
+          export const cashfreeCheckoutOrdersTable = columns(["id","cashfreeOrderId","status","paymentStatus","quoteHash","cartId","purchasedCartLines","cartCleanupStatus","destinationCountryCode","currencyCode","itemSubtotal","discountAmount","shippingAmount","taxAmount","totalAmount","quoteExpiresAt","checkoutSnapshot","paymentSessionId","paymentReference","paidAt","shopifyOrderId","shopifyOrderName","metaMarketingConsent","metaPurchaseStatus","metaPurchaseUpdatedAt","metaPurchaseEvent","lastError","createdAt","updatedAt"]);
           export const checkoutShipmentPackagesTable = columns(["id","checkoutOrderId","packageIndex","isActive","shiprocketOrderId","shiprocketShipmentId","courierId","courierName","quotedAmount","quoteInputs","confirmedCourierId","confirmedCourierName","reconciliationRequired","reconciliationMessage","status","awbCode","trackingUrl","trackingStatus","trackingEvents","estimatedDeliveryAt","trackingUpdatedAt","shopifyTrackingSyncStatus","shopifyTrackingSyncedAt","shopifyTrackingFingerprint","shopifyTrackingSyncError","lastError","createdAt","updatedAt"]);
           export const returnRefundsTable = columns(["id","refundId","cashfreeOrderId"]);
           export const returnRequestsTable = columns(["id","status"]);
@@ -120,6 +120,8 @@ const compiled = await build({
           export const SelectShopifyCheckoutShippingOptionBody = schema;
           export const GetShopifyCheckoutPaymentStatusQueryParams = schema;
           export const GetShopifyCheckoutPaymentStatusResponse = schema;
+          export const UpdateShopifyCheckoutTrackingConsentBody = schema;
+          export const UpdateShopifyCheckoutTrackingConsentResponse = schema;
         `,
         cashfree: `
           const state = globalThis.__checkoutRouteTest;
@@ -333,7 +335,7 @@ function makeOrder(overrides = {}) {
           title: "Default",
           sku: "TEST-1",
           availableForSale: true,
-          product: { title: "Handwoven saree", description: "Silk saree", tags: ["saree"] },
+          product: { id: "gid://shopify/Product/1", title: "Handwoven saree", description: "Silk saree", tags: ["saree"] },
           weight: 1.5,
           weightUnit: "KILOGRAMS",
         },
@@ -395,6 +397,10 @@ function makeOrder(overrides = {}) {
     paidAt: null,
     shopifyOrderId: null,
     shopifyOrderName: null,
+    metaMarketingConsent: false,
+    metaPurchaseStatus: "not_eligible",
+    metaPurchaseUpdatedAt: null,
+    metaPurchaseEvent: null,
     lastError: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -465,6 +471,14 @@ async function harness(run, options = {}) {
     });
     return { status: response.status, body: await response.json() };
   };
+  const patchConsent = async (body, headers = {}) => {
+    const response = await fetch(`${base}/shopify/checkout/tracking-consent`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-test-user": "shopper-1", ...headers },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  };
   const postQuote = async (body, headers = {}) => {
     const response = await fetch(`${base}/shopify/checkout/quote`, {
       method: "POST",
@@ -494,7 +508,7 @@ async function harness(run, options = {}) {
     return { status: response.status, body: await response.json() };
   };
   try {
-    await run({ state, getStatus, postQuote, postShippingOption, postSession, sendWebhook });
+    await run({ state, getStatus, postQuote, postShippingOption, postSession, patchConsent, sendWebhook });
   } finally {
     await new Promise((resolve) => server.close(resolve));
     delete globalThis.__checkoutRouteTest;
@@ -1038,7 +1052,7 @@ test("failed and pending payment attempts never create Shiprocket orders or AWBs
     ["ACTIVE", "USER_DROPPED", "payment_failed"],
     ["ACTIVE", "PENDING", "payment_pending"],
   ]) {
-    await harness(async ({ state, getStatus }) => {
+    await harness(async ({ state, getStatus, sendWebhook }) => {
       state.environment = "production";
       state.providerStatus = orderStatus;
       state.paymentOutcome = paymentOutcome;
@@ -1092,6 +1106,74 @@ test("verified payment creates exactly one Shiprocket order; AWB stays gated", a
     assert.equal(state.carrierCreateCalls.length, 1);
     assert.equal(state.awbCalls, 0);
   });
+});
+
+test("Meta Purchase waits for verified order recording and retries do not duplicate it", async () => {
+  const env = {
+    pixelId: process.env.META_PIXEL_ID,
+    token: process.env.META_CONVERSIONS_API_ACCESS_TOKEN,
+    version: process.env.META_GRAPH_API_VERSION,
+  };
+  const originalFetch = globalThis.fetch;
+  let metaRequests = 0;
+  try {
+    process.env.META_PIXEL_ID = "123456789012345";
+    process.env.META_CONVERSIONS_API_ACCESS_TOKEN = "route-test-token";
+    process.env.META_GRAPH_API_VERSION = "v27.0";
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(input);
+      if (url.hostname === "graph.facebook.com") {
+        metaRequests += 1;
+        const event = JSON.parse(init.body).data[0];
+        assert.equal(event.event_name, "Purchase");
+        assert.equal(event.event_id, "purchase_chenetha_test-order");
+        assert.equal(event.custom_data.currency, "INR");
+        assert.equal(event.custom_data.value, 120);
+        assert.equal(event.custom_data.num_items, 1);
+        assert.equal(event.user_data.client_ip_address, "203.0.113.8");
+        assert.doesNotMatch(JSON.stringify(event), /12 Example Road|payment_session_id/i);
+        return Response.json({ events_received: 1 });
+      }
+      return originalFetch(input, init);
+    };
+    await harness(async ({ state, getStatus, sendWebhook }) => {
+      state.order.metaMarketingConsent = true;
+      state.order.metaPurchaseStatus = "pending";
+      state.order.checkoutSnapshot.metaTracking = {
+        clientIpAddress: "203.0.113.8",
+        clientUserAgent: "Meta conversion test",
+      };
+      const result = await getStatus();
+      assert.equal(result.status, 200);
+      assert.equal(result.body.paymentStatus, "PAID");
+      assert.equal(result.body.purchaseTrackingStatus, "sent");
+      assert.equal(result.body.purchaseEvent.eventId, `purchase_${state.order.cashfreeOrderId}`);
+      assert.equal(state.order.shopifyOrderId, "gid://shopify/Order/100");
+      assert.equal(metaRequests, 1);
+
+      await getStatus();
+      assert.equal(metaRequests, 1);
+      await sendWebhook({
+        type: "PAYMENT_SUCCESS_WEBHOOK",
+        data: { order: { order_id: state.order.cashfreeOrderId }, payment: { cf_payment_id: "cf-payment-1" } },
+      });
+      await sendWebhook({
+        type: "PAYMENT_SUCCESS_WEBHOOK",
+        data: { order: { order_id: state.order.cashfreeOrderId }, payment: { cf_payment_id: "cf-payment-1" } },
+      });
+      assert.equal(metaRequests, 1);
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of [
+      ["META_PIXEL_ID", env.pixelId],
+      ["META_CONVERSIONS_API_ACCESS_TOKEN", env.token],
+      ["META_GRAPH_API_VERSION", env.version],
+    ]) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test("an existing AWB is reconciled instead of assigning or creating another Shiprocket order", async () => {

@@ -18,6 +18,7 @@ import { useShopifyCartMeta, useShopifyCart } from "./shopifyCartState";
 import { Show } from "@clerk/react";
 import { useShopperPreferences } from "./ShopperPreferences";
 import { categoryHref, getCategoryChildren, getCategoryRoots } from "./catalogTaxonomy";
+import { openMarketingPreferences } from "./MarketingConsent";
 export { cottonWeaves } from "./shopifyCatalogData";
 
 export const base="/";
@@ -255,7 +256,7 @@ export function Footer(){
     <small>We’ll share updates here when they are ready.</small>
    </section>
   </div>
-   <div className="home-footer-bottom"><span>© Chenetha by Koushikii · The living art of handloom.</span><a href={base+"Checkout"}>Payment & delivery details at checkout <ArrowRight size={12}/></a></div>
+   <div className="home-footer-bottom"><span>© Chenetha by Koushikii · The living art of handloom.</span><a href={base+"Checkout"}>Payment & delivery details at checkout <ArrowRight size={12}/></a><button className="footer-privacy-link" type="button" onClick={openMarketingPreferences}>Tracking preferences</button></div>
  </div></div></footer>
 }
 export function Shell({children}:{children:React.ReactNode}){

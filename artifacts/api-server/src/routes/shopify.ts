@@ -87,6 +87,7 @@ type ShopifyCartMerchandise = {
   price: ShopifyMoney;
   selectedOptions: Array<{ name: string; value: string }>;
   product: {
+    id: string;
     title: string;
     handle: string;
     description: string;
@@ -165,6 +166,7 @@ type ShopifyCartApiResponse = {
   lines: Array<{
     id: string;
     merchandiseId: string;
+    productId: string;
     productHandle: string;
     productTitle: string;
     variantTitle: string;
@@ -276,6 +278,7 @@ const CART_FIELDS = `#graphql
           price { amount currencyCode }
           selectedOptions { name value }
           product {
+            id
             title
             handle
             description
@@ -505,6 +508,7 @@ async function mapShopifyCart(cart: ShopifyCartNode): Promise<ShopifyCartApiResp
     return {
       id: line.id,
       merchandiseId: merchandise?.id ?? "",
+      productId: product?.id ?? "",
       productHandle: product?.handle ?? "",
       productTitle: product?.title ?? "Unavailable product",
       variantTitle: merchandise?.title ?? "Unavailable option",

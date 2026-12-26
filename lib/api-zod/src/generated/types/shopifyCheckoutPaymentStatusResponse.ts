@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ShopifyCheckoutPaymentStatusResponsePaymentStatus } from './shopifyCheckoutPaymentStatusResponsePaymentStatus';
+import type { ShopifyCheckoutPaymentStatusResponsePurchaseTrackingStatus } from './shopifyCheckoutPaymentStatusResponsePurchaseTrackingStatus';
 import type { ShopifyCheckoutPaymentStatusResponseStatus } from './shopifyCheckoutPaymentStatusResponseStatus';
+import type { ShopifyCheckoutPurchaseEvent } from './shopifyCheckoutPurchaseEvent';
 
 export interface ShopifyCheckoutPaymentStatusResponse {
   orderId: string;
@@ -15,4 +17,6 @@ export interface ShopifyCheckoutPaymentStatusResponse {
   /** @nullable */
   shopifyOrderName: string | null;
   message: string;
+  purchaseEvent: ShopifyCheckoutPurchaseEvent | null;
+  purchaseTrackingStatus: ShopifyCheckoutPaymentStatusResponsePurchaseTrackingStatus;
 }

@@ -8,4 +8,10 @@
 
 export interface ShopifyCheckoutPaymentSessionInput {
   quoteId: string;
+  /** Explicit opt-in for optional Meta marketing measurement. */
+  marketingConsent?: boolean;
+  /** @maxLength 256 */
+  fbp?: string;
+  /** @maxLength 512 */
+  fbc?: string;
 }

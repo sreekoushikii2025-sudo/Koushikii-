@@ -918,6 +918,12 @@ export interface ShopifyCheckoutQuoteResponse {
 
 export interface ShopifyCheckoutPaymentSessionInput {
   quoteId: string;
+  /** Explicit opt-in for optional Meta marketing measurement. */
+  marketingConsent?: boolean;
+  /** @maxLength 256 */
+  fbp?: string;
+  /** @maxLength 512 */
+  fbc?: string;
 }
 
 export type ShopifyCheckoutPaymentSessionResponseEnvironment = typeof ShopifyCheckoutPaymentSessionResponseEnvironment[keyof typeof ShopifyCheckoutPaymentSessionResponseEnvironment];
@@ -964,6 +970,34 @@ export const ShopifyCheckoutPaymentStatusResponsePaymentStatus = {
   UNKNOWN: 'UNKNOWN',
 } as const;
 
+export type ShopifyCheckoutPaymentStatusResponsePurchaseTrackingStatus = typeof ShopifyCheckoutPaymentStatusResponsePurchaseTrackingStatus[keyof typeof ShopifyCheckoutPaymentStatusResponsePurchaseTrackingStatus];
+
+
+export const ShopifyCheckoutPaymentStatusResponsePurchaseTrackingStatus = {
+  not_eligible: 'not_eligible',
+  pending: 'pending',
+  processing: 'processing',
+  sent: 'sent',
+  failed: 'failed',
+} as const;
+
+export type ShopifyCheckoutPurchaseEventContentsItem = {
+  id: string;
+  /** @minimum 1 */
+  quantity: number;
+  /** @minimum 0 */
+  itemPrice: number;
+};
+
+export interface ShopifyCheckoutPurchaseEvent {
+  eventId: string;
+  value: string;
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode: string;
+  contentIds: string[];
+  contents: ShopifyCheckoutPurchaseEventContentsItem[];
+}
+
 export interface ShopifyCheckoutPaymentStatusResponse {
   orderId: string;
   status: ShopifyCheckoutPaymentStatusResponseStatus;
@@ -971,6 +1005,25 @@ export interface ShopifyCheckoutPaymentStatusResponse {
   /** @nullable */
   shopifyOrderName: string | null;
   message: string;
+  purchaseEvent: ShopifyCheckoutPurchaseEvent | null;
+  purchaseTrackingStatus: ShopifyCheckoutPaymentStatusResponsePurchaseTrackingStatus;
+}
+
+export interface ShopifyCheckoutTrackingConsentInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  orderId: string;
+  marketingConsent: boolean;
+  /** @maxLength 256 */
+  fbp?: string;
+  /** @maxLength 512 */
+  fbc?: string;
+}
+
+export interface ShopifyCheckoutTrackingConsentResponse {
+  updated: boolean;
 }
 
 export interface CashfreeWebhookAck {
@@ -987,6 +1040,7 @@ export interface ShopifyCartDiscountCode {
 export interface ShopifyCartLine {
   id: string;
   merchandiseId: string;
+  productId: string;
   productHandle: string;
   productTitle: string;
   variantTitle: string;

@@ -1606,6 +1606,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /shopify/checkout/tracking-consent:
+    patch:
+      operationId: updateShopifyCheckoutTrackingConsent
+      tags: [shopify]
+      summary: Update marketing tracking consent for a checkout
+      description: Saves the shopper's current optional marketing tracking choice for their own checkout and sends a verified Purchase event if consent is granted after order recording.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShopifyCheckoutTrackingConsentInput"
+      responses:
+        "200":
+          description: Tracking consent saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyCheckoutTrackingConsentResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Checkout could not be found for this shopper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /cashfree/webhook:
     post:
       operationId: receiveCashfreeCheckoutWebhook
@@ -3847,6 +3878,15 @@ components:
         quoteId:
           type: string
           format: uuid
+        marketingConsent:
+          type: boolean
+          description: Explicit opt-in for optional Meta marketing measurement.
+        fbp:
+          type: string
+          maxLength: 256
+        fbc:
+          type: string
+          maxLength: 512
       required: [quoteId]
     ShopifyCheckoutPaymentSessionResponse:
       type: object
@@ -3878,7 +3918,65 @@ components:
           type: ["string", "null"]
         message:
           type: string
-      required: [orderId, status, paymentStatus, shopifyOrderName, message]
+        purchaseEvent:
+          oneOf:
+            - $ref: "#/components/schemas/ShopifyCheckoutPurchaseEvent"
+            - type: "null"
+        purchaseTrackingStatus:
+          type: string
+          enum: [not_eligible, pending, processing, sent, failed]
+      required: [orderId, status, paymentStatus, shopifyOrderName, message, purchaseEvent, purchaseTrackingStatus]
+    ShopifyCheckoutPurchaseEvent:
+      type: object
+      properties:
+        eventId:
+          type: string
+        value:
+          type: string
+        currencyCode:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        contentIds:
+          type: array
+          items:
+            type: string
+        contents:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              quantity:
+                type: integer
+                minimum: 1
+              itemPrice:
+                type: number
+                minimum: 0
+            required: [id, quantity, itemPrice]
+      required: [eventId, value, currencyCode, contentIds, contents]
+    ShopifyCheckoutTrackingConsentInput:
+      type: object
+      properties:
+        orderId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        marketingConsent:
+          type: boolean
+        fbp:
+          type: string
+          maxLength: 256
+        fbc:
+          type: string
+          maxLength: 512
+      required: [orderId, marketingConsent]
+    ShopifyCheckoutTrackingConsentResponse:
+      type: object
+      properties:
+        updated:
+          type: boolean
+      required: [updated]
     CashfreeWebhookAck:
       type: object
       properties:
@@ -3903,6 +4001,8 @@ components:
           type: string
         merchandiseId:
           type: string
+        productId:
+          type: string
         productHandle:
           type: string
         productTitle:
@@ -3926,7 +4026,7 @@ components:
           anyOf:
             - $ref: "#/components/schemas/ShopifyImage"
             - type: "null"
-      required: [id, merchandiseId, productHandle, productTitle, variantTitle, quantity, quantityAvailable, unitPrice, currencyCode, availableForSale, isDemo, image]
+      required: [id, merchandiseId, productId, productHandle, productTitle, variantTitle, quantity, quantityAvailable, unitPrice, currencyCode, availableForSale, isDemo, image]
     ShopifyCartResponse:
       type: object
       properties:

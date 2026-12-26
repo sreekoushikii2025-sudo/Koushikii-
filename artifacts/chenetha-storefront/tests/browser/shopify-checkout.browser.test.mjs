@@ -86,6 +86,7 @@ const cartResponse = {
   lines: [{
     id: "gid://shopify/CartLine/browser-line-123",
     merchandiseId: variantId,
+    productId: productResponse.products[0].id,
     productHandle: "fixture-saree",
     productTitle: "Kanchipuram silk saree",
     variantTitle: "Default Title",
@@ -127,7 +128,7 @@ async function startVite() {
   origin = `http://127.0.0.1:${port}`;
   server = spawn("pnpm", ["exec", "vite", "--config", "vite.config.ts", "--host", "127.0.0.1", "--strictPort"], {
     cwd: packageDir,
-    env: { ...process.env, PORT: String(port), BASE_PATH: "/", NODE_ENV: "test" },
+    env: { ...process.env, PORT: String(port), BASE_PATH: "/", NODE_ENV: "test", VITE_META_PIXEL_ID: "123456789012345" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
@@ -165,6 +166,7 @@ after(async () => {
 async function openProduct({
   savedCart,
   cart,
+  marketingConsent = false,
   catalog = productResponse,
   returnSettings = { returnWindowDays: 4 },
   viewport = { width: 1280, height: 900 },
@@ -173,6 +175,9 @@ async function openProduct({
   const context = await browser.newContext({ viewport });
   if (savedCart) {
     await context.addInitScript((cart) => localStorage.setItem("kq-shopify-cart", JSON.stringify(cart)), savedCart);
+  }
+  if (marketingConsent) {
+    await context.addInitScript(() => localStorage.setItem("kq-marketing-consent-v1", "accepted"));
   }
   const page = await context.newPage();
   let documentNavigations = 0;
@@ -1170,9 +1175,17 @@ async function openCheckout({
   onPaymentStatusRequest,
   returnOrderId,
   holdCashfreeCheckout = false,
+  marketingConsent = false,
+  onPixelLoad,
 } = {}) {
   const context = await browser.newContext({ viewport });
   await context.addInitScript((cart) => localStorage.setItem("kq-shopify-cart", JSON.stringify(cart)), savedCart);
+  if (marketingConsent) {
+    await context.addInitScript(() => localStorage.setItem("kq-marketing-consent-v1", "accepted"));
+  }
+  if (onPixelLoad) {
+    await context.route("https://connect.facebook.net/en_US/fbevents.js", onPixelLoad);
+  }
   await context.addInitScript((holdCheckout) => {
     window.__cashfreeCalls = [];
     window.Cashfree = (options) => ({
@@ -1221,6 +1234,101 @@ async function openCheckout({
   await page.goto(`${origin}${fixtureUrl}?screen=checkout${returnQuery}`);
   return { context, page };
 }
+
+test("InitiateCheckout sends Shopify item quantities and INR totals after consent", async () => {
+  let pixelLoads = 0;
+  const { context, page } = await openCheckout({
+    savedCart: { id: cartResponse.id, totalQuantity: 1 },
+    marketingConsent: true,
+    onCartRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(cartResponse),
+    }),
+    onPixelLoad: async (route) => {
+      pixelLoads += 1;
+      await route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+    },
+  });
+  await page.getByTestId("button-submit-checkout-details").waitFor();
+  await page.waitForFunction(() => window.fbq?.queue?.some((entry) => entry[0] === "track" && entry[1] === "InitiateCheckout"));
+  assert.equal(pixelLoads, 1);
+  const tracking = await page.evaluate(() => window.fbq?.queue?.find((entry) => entry[0] === "track" && entry[1] === "InitiateCheckout"));
+  assert.equal(tracking[2].content_ids[0], productResponse.products[0].id);
+  assert.equal(tracking[2].contents[0].quantity, 1);
+  assert.equal(tracking[2].currency, "INR");
+  assert.equal(tracking[2].value, 1250);
+  await context.close();
+});
+
+test("Purchase uses the server-confirmed shared event ID and requires browser consent", async () => {
+  const orderId = "verified-order-987";
+  const purchaseEvent = {
+    eventId: `purchase_${orderId}`,
+    currencyCode: "INR",
+    value: 1370,
+    contents: [{ id: productResponse.products[0].id, quantity: 1, itemPrice: 1250 }],
+    contentIds: [productResponse.products[0].id],
+    numItems: 1,
+  };
+  const statusResponse = {
+    orderId,
+    status: "shopify_synced",
+    paymentStatus: "PAID",
+    orderRecorded: true,
+    shopifyOrderName: "#1001",
+    purchaseEvent,
+    purchaseTrackingStatus: "sent",
+  };
+  const onPaymentStatusRequest = (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(statusResponse),
+  });
+
+  let rejectedContextPixelLoads = 0;
+  const rejected = await openCheckout({
+    savedCart: { id: cartResponse.id, totalQuantity: 1 },
+    returnOrderId: orderId,
+    onCartRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(cartResponse),
+    }),
+    onPaymentStatusRequest,
+    onPixelLoad: async (route) => {
+      rejectedContextPixelLoads += 1;
+      await route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+    },
+  });
+  await rejected.page.getByText("#1001", { exact: true }).waitFor();
+  assert.equal(rejectedContextPixelLoads, 0);
+  await rejected.context.close();
+
+  let consentedContextPixelLoads = 0;
+  const consented = await openCheckout({
+    savedCart: { id: cartResponse.id, totalQuantity: 1 },
+    returnOrderId: orderId,
+    marketingConsent: true,
+    onCartRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(cartResponse),
+    }),
+    onPaymentStatusRequest,
+    onPixelLoad: async (route) => {
+      consentedContextPixelLoads += 1;
+      await route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+    },
+  });
+  await consented.page.waitForFunction(() => window.fbq?.queue?.some((entry) => entry[0] === "track" && entry[1] === "Purchase"));
+  assert.equal(consentedContextPixelLoads, 1);
+  const tracking = await consented.page.evaluate(() => window.fbq?.queue?.find((entry) => entry[0] === "track" && entry[1] === "Purchase"));
+  assert.equal(tracking[2].value, 1370);
+  assert.equal(tracking[2].currency, "INR");
+  assert.equal(tracking[3].eventID, purchaseEvent.eventId);
+  await consented.context.close();
+});
 
 test("shows Shopify quantity errors and keeps the saved bag visible", async () => {
   const savedCart = { id: "gid://shopify/Cart/already-saved", totalQuantity: 1 };
@@ -1405,6 +1513,47 @@ test("shows Shopify cart user errors without clearing the shopper's saved bag", 
     await page.evaluate(() => JSON.parse(localStorage.getItem("kq-shopify-cart"))),
     savedCart,
   );
+  await context.close();
+});
+
+test("AddToCart fires only after consent and a successful Shopify cart update", async () => {
+  const { context, page } = await openProduct({ marketingConsent: true });
+  let addAttempts = 0;
+  let pixelLoads = 0;
+  await page.route("https://connect.facebook.net/en_US/fbevents.js", async (route) => {
+    pixelLoads += 1;
+    await route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+  });
+  await page.route("**/api/shopify/cart**", async (route) => {
+    addAttempts += 1;
+    if (addAttempts === 1) {
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "The bag update was rejected." }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(cartResponse),
+    });
+  });
+
+  await page.getByTestId("button-add-shopify-to-cart").click();
+  await page.getByRole("alert").getByText("The bag update was rejected.").waitFor();
+  assert.equal(pixelLoads, 0);
+
+  await page.getByTestId("button-add-shopify-to-cart").click();
+  await page.getByRole("status").getByText(/Added to your bag/).waitFor();
+  await page.waitForFunction(() => window.fbq?.queue?.some((entry) => entry[0] === "track" && entry[1] === "AddToCart"));
+  assert.equal(pixelLoads, 1);
+  const tracking = await page.evaluate(() => window.fbq?.queue?.find((entry) => entry[0] === "track" && entry[1] === "AddToCart"));
+  assert.equal(tracking[2].content_ids[0], productResponse.products[0].id);
+  assert.equal(tracking[2].contents[0].quantity, 1);
+  assert.equal(tracking[2].currency, "INR");
+  assert.equal(tracking[2].value, 1250);
   await context.close();
 });
 
@@ -1600,7 +1749,7 @@ test("quotes the current address and hands payment to Cashfree without Shopify c
   await checkoutButton.click();
   await page.waitForFunction(() => window.__cashfreeCalls?.length === 1);
   await page.waitForFunction(() => typeof window.__cashfreeCheckoutResolver === "function");
-  assert.deepEqual(paymentSessionRequest, { quoteId: "quote-2" });
+  assert.deepEqual(paymentSessionRequest, { quoteId: "quote-2", marketingConsent: false });
   assert.deepEqual(await page.evaluate(() => window.__cashfreeCalls), [{
     mode: "sandbox",
     paymentSessionId: "sandbox-session-123",

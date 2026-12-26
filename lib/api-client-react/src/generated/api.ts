@@ -77,6 +77,8 @@ import type {
   ShopifyCheckoutQuoteInput,
   ShopifyCheckoutQuoteResponse,
   ShopifyCheckoutShippingOptionInput,
+  ShopifyCheckoutTrackingConsentInput,
+  ShopifyCheckoutTrackingConsentResponse,
   ShopifyCustomerAccountResponse,
   ShopifyOrderDetailsResponse,
   ShopifyOrderReturnResponse,
@@ -3793,6 +3795,95 @@ export function useGetShopifyCheckoutPaymentStatus<TData = Awaited<ReturnType<ty
 
 
 
+
+export const getUpdateShopifyCheckoutTrackingConsentUrl = () => {
+
+
+
+
+  return `/api/shopify/checkout/tracking-consent`
+}
+
+/**
+ * Saves the shopper's current optional marketing tracking choice for their own checkout and sends a verified Purchase event if consent is granted after order recording.
+ * @summary Update marketing tracking consent for a checkout
+ */
+export const updateShopifyCheckoutTrackingConsent = async (shopifyCheckoutTrackingConsentInput: ShopifyCheckoutTrackingConsentInput, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyCheckoutTrackingConsentResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ShopifyCheckoutTrackingConsentResponse>(getUpdateShopifyCheckoutTrackingConsentUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shopifyCheckoutTrackingConsentInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateShopifyCheckoutTrackingConsentMutationKey = () => ['updateShopifyCheckoutTrackingConsent'] as const;
+
+export const getUpdateShopifyCheckoutTrackingConsentMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShopifyCheckoutTrackingConsent>>, TError,UpdateShopifyCheckoutTrackingConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateShopifyCheckoutTrackingConsent>>, TError,UpdateShopifyCheckoutTrackingConsentMutationVariables, TContext> => {
+
+const mutationKey = getUpdateShopifyCheckoutTrackingConsentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateShopifyCheckoutTrackingConsent>>, UpdateShopifyCheckoutTrackingConsentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateShopifyCheckoutTrackingConsent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateShopifyCheckoutTrackingConsentMutationResult = NonNullable<Awaited<ReturnType<typeof updateShopifyCheckoutTrackingConsent>>>
+    export type UpdateShopifyCheckoutTrackingConsentMutationBody = BodyType<ShopifyCheckoutTrackingConsentInput>
+    export type UpdateShopifyCheckoutTrackingConsentMutationError = ErrorType<ApiError>
+    export type UpdateShopifyCheckoutTrackingConsentMutationVariables = {data: BodyType<ShopifyCheckoutTrackingConsentInput>}
+
+    /**
+ * @summary Update marketing tracking consent for a checkout
+ */
+export const useUpdateShopifyCheckoutTrackingConsent = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateShopifyCheckoutTrackingConsent>>, TError,UpdateShopifyCheckoutTrackingConsentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateShopifyCheckoutTrackingConsent>>,
+        TError,
+        UpdateShopifyCheckoutTrackingConsentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateShopifyCheckoutTrackingConsentMutationOptions(options));
+    }
 
 export const getReceiveCashfreeCheckoutWebhookUrl = () => {
 

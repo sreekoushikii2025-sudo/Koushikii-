@@ -2104,6 +2104,7 @@ export const GetShopifyCartResponse = zod.object({
   "lines": zod.array(zod.object({
   "id": zod.string(),
   "merchandiseId": zod.string(),
+  "productId": zod.string(),
   "productHandle": zod.string(),
   "productTitle": zod.string(),
   "variantTitle": zod.string(),
@@ -2158,6 +2159,7 @@ export const AddShopifyCartLineResponse = zod.object({
   "lines": zod.array(zod.object({
   "id": zod.string(),
   "merchandiseId": zod.string(),
+  "productId": zod.string(),
   "productHandle": zod.string(),
   "productTitle": zod.string(),
   "variantTitle": zod.string(),
@@ -2216,6 +2218,7 @@ export const UpdateShopifyCartLinesResponse = zod.object({
   "lines": zod.array(zod.object({
   "id": zod.string(),
   "merchandiseId": zod.string(),
+  "productId": zod.string(),
   "productHandle": zod.string(),
   "productTitle": zod.string(),
   "variantTitle": zod.string(),
@@ -2269,6 +2272,7 @@ export const RemoveShopifyCartLinesResponse = zod.object({
   "lines": zod.array(zod.object({
   "id": zod.string(),
   "merchandiseId": zod.string(),
+  "productId": zod.string(),
   "productHandle": zod.string(),
   "productTitle": zod.string(),
   "variantTitle": zod.string(),
@@ -2322,6 +2326,7 @@ export const UpdateShopifyCartDiscountCodesResponse = zod.object({
   "lines": zod.array(zod.object({
   "id": zod.string(),
   "merchandiseId": zod.string(),
+  "productId": zod.string(),
   "productHandle": zod.string(),
   "productTitle": zod.string(),
   "variantTitle": zod.string(),
@@ -2449,6 +2454,7 @@ export const UpdateShopifyCartBuyerIdentityResponse = zod.object({
   "lines": zod.array(zod.object({
   "id": zod.string(),
   "merchandiseId": zod.string(),
+  "productId": zod.string(),
   "productHandle": zod.string(),
   "productTitle": zod.string(),
   "variantTitle": zod.string(),
@@ -2577,8 +2583,17 @@ export const SelectShopifyCheckoutShippingOptionResponse = zod.object({
  * Sandbox is the default. Production requires an explicit live-checkout flag and separate production credentials. The server checks quote expiry, current cart contents, payment currency, and Shopify order-writing permission before creating a session.
  * @summary Create a Cashfree payment session for a valid quote
  */
+export const createShopifyCheckoutPaymentSessionBodyFbpMax = 256;
+
+export const createShopifyCheckoutPaymentSessionBodyFbcMax = 512;
+
+
+
 export const CreateShopifyCheckoutPaymentSessionBody = zod.object({
-  "quoteId": zod.uuid()
+  "quoteId": zod.uuid(),
+  "marketingConsent": zod.boolean().optional().describe('Explicit opt-in for optional Meta marketing measurement.'),
+  "fbp": zod.string().max(createShopifyCheckoutPaymentSessionBodyFbpMax).optional(),
+  "fbc": zod.string().max(createShopifyCheckoutPaymentSessionBodyFbcMax).optional()
 })
 
 export const CreateShopifyCheckoutPaymentSessionResponse = zod.object({
@@ -2601,12 +2616,54 @@ export const GetShopifyCheckoutPaymentStatusQueryParams = zod.object({
   "orderId": zod.coerce.string().min(1).max(getShopifyCheckoutPaymentStatusQueryOrderIdMax)
 })
 
+export const getShopifyCheckoutPaymentStatusResponsePurchaseEventOneCurrencyCodeRegExp = new RegExp('^[A-Z]{3}$');
+
+export const getShopifyCheckoutPaymentStatusResponsePurchaseEventOneContentsItemItemPriceMin = 0;
+
+
+
 export const GetShopifyCheckoutPaymentStatusResponse = zod.object({
   "orderId": zod.string(),
   "status": zod.enum(['quote_ready', 'payment_pending', 'payment_failed', 'paid', 'shopify_sync_pending', 'shopify_synced', 'shipment_booking_pending', 'completed', 'refund_pending', 'refunded', 'reconciliation_required']),
   "paymentStatus": zod.enum(['PENDING', 'PAID', 'FAILED', 'REFUNDED', 'UNKNOWN']),
   "shopifyOrderName": zod.string().nullable(),
-  "message": zod.string()
+  "message": zod.string(),
+  "purchaseEvent": zod.union([zod.object({
+  "eventId": zod.string(),
+  "value": zod.string(),
+  "currencyCode": zod.string().regex(getShopifyCheckoutPaymentStatusResponsePurchaseEventOneCurrencyCodeRegExp),
+  "contentIds": zod.array(zod.string()),
+  "contents": zod.array(zod.object({
+  "id": zod.string(),
+  "quantity": zod.int().min(1),
+  "itemPrice": zod.number().min(getShopifyCheckoutPaymentStatusResponsePurchaseEventOneContentsItemItemPriceMin)
+}))
+}),zod.null()]),
+  "purchaseTrackingStatus": zod.enum(['not_eligible', 'pending', 'processing', 'sent', 'failed'])
+})
+
+
+/**
+ * Saves the shopper's current optional marketing tracking choice for their own checkout and sends a verified Purchase event if consent is granted after order recording.
+ * @summary Update marketing tracking consent for a checkout
+ */
+export const updateShopifyCheckoutTrackingConsentBodyOrderIdMax = 100;
+
+export const updateShopifyCheckoutTrackingConsentBodyFbpMax = 256;
+
+export const updateShopifyCheckoutTrackingConsentBodyFbcMax = 512;
+
+
+
+export const UpdateShopifyCheckoutTrackingConsentBody = zod.object({
+  "orderId": zod.string().min(1).max(updateShopifyCheckoutTrackingConsentBodyOrderIdMax),
+  "marketingConsent": zod.boolean(),
+  "fbp": zod.string().max(updateShopifyCheckoutTrackingConsentBodyFbpMax).optional(),
+  "fbc": zod.string().max(updateShopifyCheckoutTrackingConsentBodyFbcMax).optional()
+})
+
+export const UpdateShopifyCheckoutTrackingConsentResponse = zod.object({
+  "updated": zod.boolean()
 })
 
 

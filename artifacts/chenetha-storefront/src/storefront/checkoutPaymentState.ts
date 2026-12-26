@@ -40,7 +40,9 @@ export function useVerifiedPaymentStatus(orderId: string) {
       refetchOnWindowFocus: true,
       refetchInterval: (state) => {
         const value = state.state.data;
-        if (orderIsRecorded(value) ||
+        const purchaseTrackingNeedsRetry = value?.purchaseTrackingStatus != null &&
+          !["not_eligible", "sent"].includes(value.purchaseTrackingStatus);
+        if ((orderIsRecorded(value) && !purchaseTrackingNeedsRetry) ||
             value?.paymentStatus === "FAILED" || value?.paymentStatus === "REFUNDED" ||
             ["refund_pending", "refunded", "reconciliation_required"].includes(value?.status ?? "") ||
             Date.now() - startedAt >= 20 * 60 * 1000) return false;

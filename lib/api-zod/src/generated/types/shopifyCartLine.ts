@@ -10,6 +10,7 @@ import type { ShopifyImage } from './shopifyImage';
 export interface ShopifyCartLine {
   id: string;
   merchandiseId: string;
+  productId: string;
   productHandle: string;
   productTitle: string;
   variantTitle: string;

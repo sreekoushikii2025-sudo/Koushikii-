@@ -1,0 +1,86 @@
+.marketing-consent {
+  position: fixed;
+  z-index: 1000;
+  inset: auto 18px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  width: min(920px, calc(100% - 36px));
+  margin: 0 auto;
+  padding: 20px 22px;
+  border: 1px solid #d8cbbb;
+  border-radius: 10px;
+  background: #fbf7ef;
+  box-shadow: 0 18px 60px rgb(46 31 21 / 22%);
+  color: #332a25;
+}
+
+.marketing-consent-eyebrow {
+  color: #9b493d;
+  font: 700 10px "DM Sans", sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.marketing-consent h2 {
+  margin: 6px 0 5px;
+  font: 600 20px "Cormorant Garamond", serif;
+}
+
+.marketing-consent p {
+  max-width: 570px;
+  margin: 0;
+  color: #75675e;
+  font: 12px/1.55 "DM Sans", sans-serif;
+}
+
+.marketing-consent .marketing-consent-error {
+  margin-top: 7px;
+  color: #9e2d25;
+}
+
+.marketing-consent-actions {
+  display: grid;
+  min-width: 190px;
+  gap: 7px;
+}
+
+.marketing-consent-actions button {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid #b22222;
+  border-radius: 5px;
+  font: 600 11px "DM Sans", sans-serif;
+  cursor: pointer;
+}
+
+.marketing-consent-accept {
+  background: #b22222;
+  color: #fff;
+}
+
+.marketing-consent-reject,
+.marketing-consent-close {
+  background: transparent;
+  color: #8f302b;
+}
+
+@media (max-width: 680px) {
+  .marketing-consent {
+    inset: auto 10px 10px;
+    grid-template-columns: 1fr;
+    gap: 13px;
+    width: calc(100% - 20px);
+    padding: 17px;
+  }
+
+  .marketing-consent-actions {
+    grid-template-columns: 1fr 1fr;
+    min-width: 0;
+  }
+
+  .marketing-consent-close {
+    grid-column: 1 / -1;
+  }
+}

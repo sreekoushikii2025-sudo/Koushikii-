@@ -10,6 +10,7 @@ import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { ShopperPreferencesProvider } from "./storefront/ShopperPreferences";
 import { ScrollRestoration } from "./storefront/RouteEffects";
+import { MarketingConsent } from "./storefront/MarketingConsent";
 
 const Home = lazy(() => import("./storefront/Home").then((module) => ({ default: module.Home })));
 const Collections = lazy(() => import("./storefront/Collections").then((module) => ({ default: module.Collections })));
@@ -235,6 +236,7 @@ function ClerkApp() {
       <ClerkCacheInvalidator />
       <ShopperPreferencesProvider>
         <Router />
+        <MarketingConsent />
       </ShopperPreferencesProvider>
     </ClerkProvider>
   );

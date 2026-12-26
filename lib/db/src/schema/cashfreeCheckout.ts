@@ -89,6 +89,16 @@ export const cashfreeCheckoutOrdersTable = pgTable("cashfree_checkout_orders", {
   paidAt: timestamp("paid_at", { withTimezone: true }),
   shopifyOrderId: text("shopify_order_id"),
   shopifyOrderName: text("shopify_order_name"),
+  metaMarketingConsent: boolean("meta_marketing_consent").notNull().default(false),
+  metaPurchaseStatus: text("meta_purchase_status").notNull().default("not_eligible"),
+  metaPurchaseUpdatedAt: timestamp("meta_purchase_updated_at", { withTimezone: true }),
+  metaPurchaseEvent: jsonb("meta_purchase_event").$type<{
+    eventId: string;
+    value: string;
+    currencyCode: string;
+    contentIds: string[];
+    contents: Array<{ id: string; quantity: number; itemPrice: number }>;
+  } | null>(),
   lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

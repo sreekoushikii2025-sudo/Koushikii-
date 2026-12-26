@@ -204,6 +204,15 @@
   text-decoration: none;
 }
 
+.kq .home-footer-bottom .footer-privacy-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #e5c579;
+  font: inherit;
+  cursor: pointer;
+}
+
 @media (max-width: 900px) {
   .kq .home-footer-grid {
     grid-template-columns: minmax(190px, 1.1fr) minmax(130px, .8fr) minmax(150px, .9fr);
