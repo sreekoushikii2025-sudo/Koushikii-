@@ -73,6 +73,7 @@ import {
 } from "./shopify";
 import { logger } from "../lib/logger";
 import { getShopifyStorefrontDomain } from "../lib/shopifyStorefrontClient";
+import { isAllowedShopifyCheckoutStore } from "../lib/shopifyCheckoutEnvironment";
 import { reconcileReturnRefund } from "../lib/returnRefunds";
 import { syncShopifyShipmentTracking } from "../lib/shopifyShipmentTracking";
 import {
@@ -106,7 +107,6 @@ type CheckoutShipmentRow = typeof checkoutShipmentPackagesTable.$inferSelect;
 
 const router = Router();
 const RATE_WINDOW_MS = 60_000;
-const RAILWAY_SHOPIFY_STORE = "gtnbsw-x3.myshopify.com";
 const quoteAttempts = new Map<string, { count: number; resetsAt: number }>();
 const sessionAttempts = new Map<string, { count: number; resetsAt: number }>();
 
@@ -135,19 +135,19 @@ function requestIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
-async function assertRailwayShopifyStore(): Promise<void> {
+async function assertCheckoutShopifyStore(): Promise<void> {
   let connectedDomain: string;
   try {
     connectedDomain = await getShopifyStorefrontDomain();
   } catch {
     throw new ShopifyCheckoutInputError(
-      "The Railway-connected Shopify storefront could not be verified.",
+      "The connected Shopify storefront could not be verified.",
       503,
     );
   }
-  if (connectedDomain !== RAILWAY_SHOPIFY_STORE) {
+  if (!isAllowedShopifyCheckoutStore(connectedDomain)) {
     throw new ShopifyCheckoutInputError(
-      `Checkout is paused because the connected Shopify store is not ${RAILWAY_SHOPIFY_STORE}.`,
+      "Checkout is paused because the connected Shopify store is not approved for this environment.",
       503,
     );
   }
@@ -1172,7 +1172,7 @@ router.post("/shopify/checkout/quote", async (req, res): Promise<void> => {
   }
   res.setHeader("Cache-Control", "no-store");
   try {
-    await assertRailwayShopifyStore();
+    await assertCheckoutShopifyStore();
     const now = new Date();
     const expiredQuotes = await db.select()
       .from(cashfreeCheckoutOrdersTable)
@@ -1447,7 +1447,7 @@ router.post("/shopify/checkout/payment-session", async (req, res): Promise<void>
   });
   try {
     const snapshot = snapshotFromRow(row);
-    await assertRailwayShopifyStore();
+    await assertCheckoutShopifyStore();
     const cart = await prepareShopifyCheckoutCart({
       cartId: row.cartId,
       email: snapshot.email,

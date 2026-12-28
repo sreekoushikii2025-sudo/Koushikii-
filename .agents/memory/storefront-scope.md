@@ -20,6 +20,12 @@ The client's Shopify store (`gtnbsw-x3.myshopify.com`) is now the connected prod
 
 **How to apply:** Keep product data and checkout tied to the client store. Publish website products to the Online Store channel. Do not seed demo items or modify the client catalog without explicit approval.
 
+The public, customer-facing storefront is `koushikii.com`; `gtnbsw-x3.myshopify.com` is the connected Shopify store domain, not the public website URL.
+
+**Why:** The merchant clarified on 2026-12-27 that the Meta account lists the Shopify domain while shoppers use `koushikii.com`.
+
+**How to apply:** Use `koushikii.com` when checking the storefront's live Pixel activity and domain verification. Treat the `myshopify.com` domain as the Shopify backend/store domain, and do not change it to the public domain in Shopify API configuration.
+
 The merchant selected address-based Shiprocket quotes for the custom storefront checkout and confirmed that the account offers international shipping. Group all items and quantities in a cart into one parcel; calculate weight from Shopify variant weights and height from the count of stacked pieces. For the shared package footprint, use 33 × 37.5 cm and 5 cm height per piece; keep length and breadth fixed while stacked height grows by 5 cm per piece. Use pickup postcode 500007. The merchant confirmed Shiprocket export-purpose value `3` and invoice terms `FOB`. Domestic and international prices must come from live provider quotes.
 
 **Why:** The merchant replaced the earlier per-item parcel approach, supplied packed dimensions for one saree, and confirmed that stacked items change height but not the shared footprint.

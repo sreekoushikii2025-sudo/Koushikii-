@@ -5,9 +5,10 @@ import {
 } from "./shopifyAdminClient";
 import { getCheckoutItemTotal, getCheckoutLineTotals, splitMoney } from "./checkoutPricing";
 import { getCashfreeEnvironment } from "./cashfreeClient";
+import { isAllowedShopifyCheckoutStore } from "./shopifyCheckoutEnvironment";
+import { getShopifyStorefrontDomain } from "./shopifyStorefrontClient";
 import type { ShopifyCartNode } from "../routes/shopify";
 
-const SHOPIFY_CHECKOUT_STORE = "gtnbsw-x3.myshopify.com";
 const ORDER_CAPABILITIES_QUERY = `#graphql
   query CashfreeCheckoutCapabilities {
     shop { myshopifyDomain }
@@ -109,19 +110,27 @@ export async function assertShopifyCheckoutCapabilities(): Promise<void> {
     data = await shopifyAdminRequest(ORDER_CAPABILITIES_QUERY);
   } catch {
     throw new ShopifyCheckoutSyncError(
-      `The Shopify order connection for ${SHOPIFY_CHECKOUT_STORE} could not be verified.`,
+      "The Shopify Admin connection could not be verified.",
     );
   }
-  if (data.shop?.myshopifyDomain?.toLowerCase() !== SHOPIFY_CHECKOUT_STORE) {
+  let storefrontDomain: string;
+  try {
+    storefrontDomain = await getShopifyStorefrontDomain();
+  } catch {
     throw new ShopifyCheckoutSyncError(
-      `Checkout is paused because the connected Shopify store is not ${SHOPIFY_CHECKOUT_STORE}.`,
+      "The Shopify Storefront connection could not be verified.",
+    );
+  }
+  if (!isAllowedShopifyCheckoutStore(data.shop?.myshopifyDomain, storefrontDomain)) {
+    throw new ShopifyCheckoutSyncError(
+      "Checkout is paused because the Shopify Admin and Storefront connections do not target the same approved store.",
     );
   }
   const scopes = new Set(data.currentAppInstallation?.accessScopes?.map(({ handle }) => handle) ?? []);
   const missing = ["read_orders", "write_orders"].filter((scope) => !scopes.has(scope));
   if (missing.length) {
     throw new ShopifyCheckoutSyncError(
-      `Checkout is paused because the Shopify app on ${SHOPIFY_CHECKOUT_STORE} needs ${missing.join(" and ")} permission.`,
+      `Checkout is paused because the connected Shopify app needs ${missing.join(" and ")} permission.`,
     );
   }
 }

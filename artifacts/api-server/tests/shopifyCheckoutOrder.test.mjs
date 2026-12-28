@@ -16,6 +16,10 @@ const compiled = await build({
         path: "shopify-admin",
         namespace: "test",
       }));
+      builder.onResolve({ filter: /shopifyStorefrontClient$/ }, () => ({
+        path: "shopify-storefront",
+        namespace: "test",
+      }));
       builder.onResolve({ filter: /cashfreeClient$/ }, () => ({
         path: "cashfree",
         namespace: "test",
@@ -27,6 +31,7 @@ const compiled = await build({
             "export async function shopifyAdminRequest(query, variables) { return globalThis.__checkoutTest.adminRequest(query, variables); }",
             "export function assertNoUserErrors(errors) { if (errors?.[0]?.message) throw new Error(errors[0].message); }",
           ].join("\n"),
+          "shopify-storefront": "export const getShopifyStorefrontDomain = async () => globalThis.__checkoutTest.storefrontDomain ?? 'gtnbsw-x3.myshopify.com';",
           cashfree: "export const getCashfreeEnvironment = () => globalThis.__checkoutTest.environment;",
         }[path],
       }));
@@ -87,6 +92,7 @@ function fixtureState(overrides = {}) {
   const state = {
     environment: "sandbox",
     domain: "gtnbsw-x3.myshopify.com",
+    storefrontDomain: "gtnbsw-x3.myshopify.com",
     scopes: ["read_orders", "write_orders"],
     existing: null,
     savedOrder: savedOrder(),
@@ -120,6 +126,32 @@ function fixtureState(overrides = {}) {
     ...overrides,
   };
   return state;
+}
+
+async function withEnvironment(environment, callback) {
+  const keys = [
+    "NODE_ENV",
+    "SHOPIFY_DEV_STORE_PREVIEW",
+    "CASHFREE_ENVIRONMENT",
+    "CHECKOUT_LIVE_ENABLED",
+    "SHOPIFY_CONNECTION_MODE",
+  ];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  try {
+    for (const key of keys) {
+      if (Object.hasOwn(environment, key)) {
+        const value = environment[key];
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+    await callback();
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
 }
 
 function orderInput(overrides = {}) {
@@ -404,10 +436,59 @@ test("rejects sandbox orders when Shopify saved incorrect item, shipping, tax, o
   }
 });
 
-test("refuses to synchronize against a different Shopify store", async () => {
-  const state = fixtureState({ domain: "dev-store.myshopify.com" });
-  const { assertShopifyCheckoutCapabilities } = loadModule(state);
-  await assert.rejects(assertShopifyCheckoutCapabilities(), /not gtnbsw-x3\.myshopify\.com/);
+test("refuses to synchronize against a different Shopify store outside preview", async () => {
+  await withEnvironment({
+    NODE_ENV: "production",
+    SHOPIFY_DEV_STORE_PREVIEW: "true",
+    CASHFREE_ENVIRONMENT: "sandbox",
+    CHECKOUT_LIVE_ENABLED: "false",
+    SHOPIFY_CONNECTION_MODE: "replit",
+  }, async () => {
+    const state = fixtureState({ domain: "dev-store.myshopify.com" });
+    const { assertShopifyCheckoutCapabilities } = loadModule(state);
+    await assert.rejects(
+      assertShopifyCheckoutCapabilities(),
+      /do not target the same approved store/,
+    );
+  });
+});
+
+test("allows the matching Replit dev Shopify store only in Cashfree sandbox preview", async () => {
+  await withEnvironment({
+    NODE_ENV: "development",
+    SHOPIFY_DEV_STORE_PREVIEW: "true",
+    CASHFREE_ENVIRONMENT: "sandbox",
+    CHECKOUT_LIVE_ENABLED: "false",
+    SHOPIFY_CONNECTION_MODE: "replit",
+  }, async () => {
+    const state = fixtureState({
+      domain: "dev-store.myshopify.com",
+      storefrontDomain: "dev-store.myshopify.com",
+    });
+    const { assertShopifyCheckoutCapabilities } = loadModule(state);
+    await assertShopifyCheckoutCapabilities();
+    assert.equal(state.calls.length, 1);
+  });
+});
+
+test("rejects mismatched dev Storefront and Admin connectors", async () => {
+  await withEnvironment({
+    NODE_ENV: "development",
+    SHOPIFY_DEV_STORE_PREVIEW: "true",
+    CASHFREE_ENVIRONMENT: "sandbox",
+    CHECKOUT_LIVE_ENABLED: "false",
+    SHOPIFY_CONNECTION_MODE: "replit",
+  }, async () => {
+    const state = fixtureState({
+      domain: "admin-dev-store.myshopify.com",
+      storefrontDomain: "storefront-dev-store.myshopify.com",
+    });
+    const { assertShopifyCheckoutCapabilities } = loadModule(state);
+    await assert.rejects(
+      assertShopifyCheckoutCapabilities(),
+      /do not target the same approved store/,
+    );
+  });
 });
 
 test("production order records are not marked as Shopify test orders", async () => {
