@@ -9,6 +9,40 @@ import * as zod from 'zod';
 
 
 /**
+ * Returns a privacy-safe list of eligible consented Purchase delivery statuses for the merchant. Customer details, event contents, and credentials are never included.
+ * @summary List Meta Purchase delivery statuses
+ */
+export const GetShopifyAdminMetaPurchaseDeliveriesResponse = zod.object({
+  "deliveries": zod.array(zod.object({
+  "id": zod.uuid(),
+  "orderName": zod.string().nullable(),
+  "status": zod.enum(['pending', 'processing', 'failed', 'sent']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * Retries only a failed, paid, consented Purchase delivery. The event uses its stable ID to avoid duplicate conversions.
+ * @summary Retry a failed Meta Purchase delivery
+ */
+export const RetryShopifyAdminMetaPurchaseDeliveryParams = zod.object({
+  "deliveryId": zod.uuid()
+})
+
+export const RetryShopifyAdminMetaPurchaseDeliveryResponse = zod.object({
+  "delivery": zod.object({
+  "id": zod.uuid(),
+  "orderName": zod.string().nullable(),
+  "status": zod.enum(['pending', 'processing', 'failed', 'sent']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+})
+
+
+/**
  * Returns merchant-only website checkout orders with Shopify customer details and the saved shipment tracking records. Search matches order names, customer names and contact details, and saved AWB numbers across the full order history before pagination.
  * @summary List orders placed through the Chenetha website
  */

@@ -17,6 +17,93 @@ tags:
   - name: content
     description: Storefront editorial content
 paths:
+  /shopify/admin/meta-purchase-deliveries:
+    get:
+      operationId: getShopifyAdminMetaPurchaseDeliveries
+      tags: [ShopifyAdmin]
+      summary: List Meta Purchase delivery statuses
+      description: Returns a privacy-safe list of eligible consented Purchase delivery statuses for the merchant. Customer details, event contents, and credentials are never included.
+      responses:
+        "200":
+          description: Recent Meta Purchase delivery statuses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminMetaPurchaseDeliveriesResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Store owner access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Delivery statuses could not be loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /shopify/admin/meta-purchase-deliveries/{deliveryId}/retry:
+    post:
+      operationId: retryShopifyAdminMetaPurchaseDelivery
+      tags: [ShopifyAdmin]
+      summary: Retry a failed Meta Purchase delivery
+      description: Retries only a failed, paid, consented Purchase delivery. The event uses its stable ID to avoid duplicate conversions.
+      parameters:
+        - name: deliveryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Current delivery status after the retry attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyAdminMetaPurchaseDeliveryResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Store owner access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Delivery not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "400":
+          description: Invalid delivery reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Delivery is not eligible for retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Retry could not be processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /shopify/admin/orders:
     get:
       operationId: getShopifyAdminWebsiteOrders
@@ -3003,6 +3090,38 @@ components:
         nextCursor:
           type: [string, "null"]
       required: [orders, nextCursor]
+    ShopifyAdminMetaPurchaseDelivery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderName:
+          type: [string, "null"]
+        status:
+          type: string
+          enum: [pending, processing, failed, sent]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: [string, "null"]
+          format: date-time
+      required: [id, orderName, status, createdAt, updatedAt]
+    ShopifyAdminMetaPurchaseDeliveriesResponse:
+      type: object
+      properties:
+        deliveries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopifyAdminMetaPurchaseDelivery"
+      required: [deliveries]
+    ShopifyAdminMetaPurchaseDeliveryResponse:
+      type: object
+      properties:
+        delivery:
+          $ref: "#/components/schemas/ShopifyAdminMetaPurchaseDelivery"
+      required: [delivery]
     ReturnRequestStatus:
       type: string
       enum:

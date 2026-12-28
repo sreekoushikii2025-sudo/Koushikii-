@@ -256,6 +256,34 @@ export interface ShopifyAdminWebsiteOrdersResponse {
   nextCursor: string | null;
 }
 
+export type ShopifyAdminMetaPurchaseDeliveryStatus = typeof ShopifyAdminMetaPurchaseDeliveryStatus[keyof typeof ShopifyAdminMetaPurchaseDeliveryStatus];
+
+
+export const ShopifyAdminMetaPurchaseDeliveryStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  failed: 'failed',
+  sent: 'sent',
+} as const;
+
+export interface ShopifyAdminMetaPurchaseDelivery {
+  id: string;
+  /** @nullable */
+  orderName: string | null;
+  status: ShopifyAdminMetaPurchaseDeliveryStatus;
+  createdAt: string;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface ShopifyAdminMetaPurchaseDeliveriesResponse {
+  deliveries: ShopifyAdminMetaPurchaseDelivery[];
+}
+
+export interface ShopifyAdminMetaPurchaseDeliveryResponse {
+  delivery: ShopifyAdminMetaPurchaseDelivery;
+}
+
 export type ReturnRequestStatus = typeof ReturnRequestStatus[keyof typeof ReturnRequestStatus];
 
 

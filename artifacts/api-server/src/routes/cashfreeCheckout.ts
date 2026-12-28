@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gt, lt, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, lt, or } from "drizzle-orm";
 import { clerkClient, getAuth } from "@clerk/express";
 import { Router, type Request, type Response } from "express";
 import {
@@ -12,6 +12,9 @@ import {
   SelectShopifyCheckoutShippingOptionBody,
   UpdateShopifyCheckoutTrackingConsentBody,
   UpdateShopifyCheckoutTrackingConsentResponse,
+  GetShopifyAdminMetaPurchaseDeliveriesResponse,
+  RetryShopifyAdminMetaPurchaseDeliveryParams,
+  RetryShopifyAdminMetaPurchaseDeliveryResponse,
 } from "@workspace/api-zod";
 import {
   cashfreeCheckoutOrdersTable,
@@ -76,6 +79,7 @@ import { getShopifyStorefrontDomain } from "../lib/shopifyStorefrontClient";
 import { isAllowedShopifyCheckoutStore } from "../lib/shopifyCheckoutEnvironment";
 import { reconcileReturnRefund } from "../lib/returnRefunds";
 import { syncShopifyShipmentTracking } from "../lib/shopifyShipmentTracking";
+import { requireMerchantAdmin } from "../middlewares/merchantAdminAuth";
 import {
   buildMetaPurchaseServerEvent,
   createMetaPurchaseEventData,
@@ -219,7 +223,10 @@ function createPurchaseEventData(row: CheckoutOrderRow) {
   });
 }
 
-async function sendVerifiedMetaPurchase(row: CheckoutOrderRow): Promise<CheckoutOrderRow> {
+async function sendVerifiedMetaPurchase(
+  row: CheckoutOrderRow,
+  forceRetry = false,
+): Promise<CheckoutOrderRow> {
   if (
     row.metaMarketingConsent !== true ||
     row.metaPurchaseStatus === "not_eligible" ||
@@ -229,7 +236,7 @@ async function sendVerifiedMetaPurchase(row: CheckoutOrderRow): Promise<Checkout
   ) return row;
 
   const now = new Date();
-  const retryAfter = new Date(now.getTime() - 5 * 60_000);
+  const retryAfter = new Date(now.getTime() - (forceRetry ? 0 : 5 * 60_000));
   let eventData;
   try {
     eventData = createPurchaseEventData(row);
@@ -1619,6 +1626,99 @@ router.patch("/shopify/checkout/tracking-consent", async (req, res): Promise<voi
   if (parsed.data.marketingConsent) await sendVerifiedMetaPurchase(updated);
   res.json(UpdateShopifyCheckoutTrackingConsentResponse.parse({ updated: true }));
 });
+
+router.get(
+  "/shopify/admin/meta-purchase-deliveries",
+  requireMerchantAdmin,
+  async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const rows = await db.select()
+        .from(cashfreeCheckoutOrdersTable)
+        .where(and(
+          eq(cashfreeCheckoutOrdersTable.metaMarketingConsent, true),
+          eq(cashfreeCheckoutOrdersTable.paymentStatus, "paid"),
+          isNotNull(cashfreeCheckoutOrdersTable.shopifyOrderId),
+          inArray(cashfreeCheckoutOrdersTable.status, [
+            "shopify_synced",
+            "shipment_booking_pending",
+            "completed",
+          ]),
+          inArray(cashfreeCheckoutOrdersTable.metaPurchaseStatus, [
+            "pending",
+            "processing",
+            "failed",
+            "sent",
+          ]),
+        ))
+        .orderBy(desc(cashfreeCheckoutOrdersTable.createdAt))
+        .limit(100);
+      res.json(GetShopifyAdminMetaPurchaseDeliveriesResponse.parse({
+        deliveries: rows.map((row) => ({
+          id: row.id,
+          orderName: row.shopifyOrderName,
+          status: row.metaPurchaseStatus,
+          createdAt: row.createdAt,
+          updatedAt: row.metaPurchaseUpdatedAt,
+        })),
+      }));
+    } catch (error) {
+      req.log.error({
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      }, "Merchant Meta Purchase delivery statuses could not be loaded");
+      res.status(502).json({ error: "Meta Purchase delivery statuses could not be loaded. Please try again." });
+    }
+  },
+);
+
+router.post(
+  "/shopify/admin/meta-purchase-deliveries/:deliveryId/retry",
+  requireMerchantAdmin,
+  async (req, res): Promise<void> => {
+    const parsed = RetryShopifyAdminMetaPurchaseDeliveryParams.safeParse(req.params);
+    if (!parsed.success) {
+      res.status(400).json({ error: "The delivery reference is invalid." });
+      return;
+    }
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const [row] = await db.select()
+        .from(cashfreeCheckoutOrdersTable)
+        .where(eq(cashfreeCheckoutOrdersTable.id, parsed.data.deliveryId))
+        .limit(1);
+      if (
+        !row ||
+        row.metaMarketingConsent !== true ||
+        row.paymentStatus !== "paid" ||
+        !row.shopifyOrderId ||
+        !["shopify_synced", "shipment_booking_pending", "completed"].includes(row.status)
+      ) {
+        res.status(404).json({ error: "The delivery could not be found." });
+        return;
+      }
+      if (row.metaPurchaseStatus !== "failed") {
+        res.status(409).json({ error: "Only failed Purchase deliveries can be retried." });
+        return;
+      }
+
+      const updated = await sendVerifiedMetaPurchase(row, true);
+      res.json(RetryShopifyAdminMetaPurchaseDeliveryResponse.parse({
+        delivery: {
+          id: updated.id,
+          orderName: updated.shopifyOrderName,
+          status: updated.metaPurchaseStatus,
+          createdAt: updated.createdAt,
+          updatedAt: updated.metaPurchaseUpdatedAt,
+        },
+      }));
+    } catch (error) {
+      req.log.error({
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      }, "Merchant Meta Purchase delivery retry could not be processed");
+      res.status(502).json({ error: "Meta Purchase delivery could not be retried. Please try again." });
+    }
+  },
+);
 
 router.post("/cashfree/webhook", async (req, res): Promise<void> => {
   const rawBody = Buffer.isBuffer(req.body) ? req.body : null;

@@ -34,6 +34,8 @@ const compiled = await build({
             if (expression.op === "eq") return actual === expression.value;
             if (expression.op === "lt") return new Date(actual).getTime() < new Date(expression.value).getTime();
             if (expression.op === "gt") return new Date(actual).getTime() > new Date(expression.value).getTime();
+            if (expression.op === "inArray") return expression.values.includes(actual);
+            if (expression.op === "isNotNull") return actual != null;
             return false;
           }
           export const db = {
@@ -110,6 +112,8 @@ const compiled = await build({
           export const or = (...items) => ({ op: "or", items });
           export const desc = () => ({});
           export const notInArray = (column, value) => expression("notInArray", column, value);
+          export const inArray = (column, values) => ({ op: "inArray", column, values });
+          export const isNotNull = (column) => ({ op: "isNotNull", column });
         `,
         apiZod: `
           const schema = { safeParse: (data) => ({ success: true, data }), parse: (data) => data };
@@ -122,6 +126,9 @@ const compiled = await build({
           export const GetShopifyCheckoutPaymentStatusResponse = schema;
           export const UpdateShopifyCheckoutTrackingConsentBody = schema;
           export const UpdateShopifyCheckoutTrackingConsentResponse = schema;
+          export const GetShopifyAdminMetaPurchaseDeliveriesResponse = schema;
+          export const RetryShopifyAdminMetaPurchaseDeliveryParams = schema;
+          export const RetryShopifyAdminMetaPurchaseDeliveryResponse = schema;
         `,
         cashfree: `
           const state = globalThis.__checkoutRouteTest;
@@ -286,6 +293,21 @@ const compiled = await build({
           };
         `,
         shopifyTracking: `export const syncShopifyShipmentTracking = async () => ({ status: "synced", error: null });`,
+        merchantAdminAuth: `
+          export const requireMerchantAdmin = (req, res, next) => {
+            const state = globalThis.__checkoutRouteTest;
+            const user = req.get("x-test-user");
+            if (!user || user === "anonymous") {
+              res.status(401).json({ error: "Sign in to manage this store." });
+              return;
+            }
+            if (!state.merchantAuthorized) {
+              res.status(403).json({ error: "This account is not authorized to manage this store." });
+              return;
+            }
+            next();
+          };
+        `,
       };
       const routes = [
         [/@workspace\/db$/, "db"],
@@ -299,6 +321,7 @@ const compiled = await build({
         [/^\.\/shopify$/, "shopifyRoute"],
         [/shopifyStorefrontClient$/, "storefrontClient"],
         [/shopifyShipmentTracking$/, "shopifyTracking"],
+        [/merchantAdminAuth$/, "merchantAdminAuth"],
         [/logger$/, "logger"],
       ];
       for (const [filter, key] of routes) {
@@ -438,6 +461,7 @@ async function harness(run, options = {}) {
     shipmentDetails: null,
     shipmentDetailsError: false,
     bookedCourier: null,
+    merchantAuthorized: options.merchantAuthorized ?? true,
     orders: [makeOrder(options.order)],
     shipments: [],
   };
@@ -460,6 +484,19 @@ async function harness(run, options = {}) {
   const getStatus = async (headers = {}) => {
     const response = await fetch(`${base}/shopify/checkout/payment-status?orderId=${encodeURIComponent(state.order.cashfreeOrderId)}`, {
       headers: { "x-test-user": "shopper-1", ...headers },
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const getMetaDeliveries = async (headers = {}) => {
+    const response = await fetch(`${base}/shopify/admin/meta-purchase-deliveries`, {
+      headers: { "x-test-user": "merchant-1", ...headers },
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const postMetaRetry = async (deliveryId, headers = {}) => {
+    const response = await fetch(`${base}/shopify/admin/meta-purchase-deliveries/${encodeURIComponent(deliveryId)}/retry`, {
+      method: "POST",
+      headers: { "x-test-user": "merchant-1", ...headers },
     });
     return { status: response.status, body: await response.json() };
   };
@@ -508,10 +545,49 @@ async function harness(run, options = {}) {
     return { status: response.status, body: await response.json() };
   };
   try {
-    await run({ state, getStatus, postQuote, postShippingOption, postSession, patchConsent, sendWebhook });
+    await run({ state, getStatus, getMetaDeliveries, postMetaRetry, postQuote, postShippingOption, postSession, patchConsent, sendWebhook });
   } finally {
     await new Promise((resolve) => server.close(resolve));
     delete globalThis.__checkoutRouteTest;
+  }
+}
+
+async function withMetaDeliveryFetch(run, { providerFailure = false } = {}) {
+  const originalFetch = globalThis.fetch;
+  const originalEnv = {
+    pixelId: process.env.META_PIXEL_ID,
+    token: process.env.META_CONVERSIONS_API_ACCESS_TOKEN,
+    version: process.env.META_GRAPH_API_VERSION,
+  };
+  const requests = [];
+  process.env.META_PIXEL_ID = "123456789012345";
+  process.env.META_CONVERSIONS_API_ACCESS_TOKEN = "test-meta-access-token";
+  process.env.META_GRAPH_API_VERSION = "v27.0";
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    if (url.hostname === "graph.facebook.com") {
+      requests.push({
+        url,
+        event: JSON.parse(String(init?.body)).data[0],
+      });
+      return providerFailure
+        ? Response.json({ error: { message: "private provider error" } }, { status: 400 })
+        : Response.json({ events_received: 1 });
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    await run(requests);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of [
+      ["META_PIXEL_ID", originalEnv.pixelId],
+      ["META_CONVERSIONS_API_ACCESS_TOKEN", originalEnv.token],
+      ["META_GRAPH_API_VERSION", originalEnv.version],
+    ]) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 }
 
@@ -1530,5 +1606,134 @@ test("expired quotes cannot create Cashfree payment sessions", async () => {
       status: "quote_ready",
       paymentSessionId: null,
     },
+  });
+});
+
+test("merchant delivery list contains only safe fields for eligible consented purchases", async () => {
+  await harness(async ({ state, getMetaDeliveries }) => {
+    state.orders[0] = makeOrder({
+      status: "shopify_synced",
+      paymentStatus: "paid",
+      shopifyOrderId: "gid://shopify/Order/100",
+      shopifyOrderName: "#1001",
+      metaMarketingConsent: true,
+      metaPurchaseStatus: "failed",
+      metaPurchaseUpdatedAt: new Date("2026-12-28T10:00:00.000Z"),
+      metaPurchaseEvent: {
+        eventId: "purchase_private-event",
+        value: "120.00",
+        currencyCode: "INR",
+        contentIds: ["gid://shopify/Product/1"],
+        contents: [{ id: "gid://shopify/Product/1", quantity: 1, itemPrice: 120 }],
+      },
+    });
+    state.order = state.orders[0];
+    state.orders.push(makeOrder({
+      id: "b1d21f5c-ced7-4e4b-a89c-20b81197a035",
+      status: "shopify_synced",
+      paymentStatus: "paid",
+      shopifyOrderId: "gid://shopify/Order/101",
+      shopifyOrderName: "#1002",
+      metaMarketingConsent: false,
+      metaPurchaseStatus: "failed",
+    }));
+
+    const result = await getMetaDeliveries();
+    assert.equal(result.status, 200);
+    assert.equal(result.body.deliveries.length, 1);
+    assert.deepEqual(result.body.deliveries[0], {
+      id: state.order.id,
+      orderName: "#1001",
+      status: "failed",
+      createdAt: state.order.createdAt.toISOString(),
+      updatedAt: state.order.metaPurchaseUpdatedAt.toISOString(),
+    });
+    const serialized = JSON.stringify(result.body);
+    assert.doesNotMatch(serialized, /buyer@example\.com|9876543210|Asha Rao|purchase_private-event|gid:\/\/shopify\/Order|access_token|120\.00/i);
+  });
+});
+
+test("Meta Purchase delivery status and retry require merchant authorization", async () => {
+  await harness(async ({ getMetaDeliveries, postMetaRetry }) => {
+    assert.equal((await getMetaDeliveries({ "x-test-user": "anonymous" })).status, 401);
+    assert.equal((await postMetaRetry("f991fda7-d46f-4113-a93a-64020aab037a", { "x-test-user": "anonymous" })).status, 401);
+  });
+  await harness(async ({ getMetaDeliveries, postMetaRetry }) => {
+    assert.equal((await getMetaDeliveries()).status, 403);
+    assert.equal((await postMetaRetry("f991fda7-d46f-4113-a93a-64020aab037a")).status, 403);
+  }, { merchantAuthorized: false });
+});
+
+test("a merchant retry sends only a failed eligible Purchase with its stable event ID", async () => {
+  await withMetaDeliveryFetch(async (requests) => {
+    await harness(async ({ state, postMetaRetry }) => {
+      Object.assign(state.order, {
+        status: "shopify_synced",
+        paymentStatus: "paid",
+        shopifyOrderId: "gid://shopify/Order/100",
+        shopifyOrderName: "#1001",
+        metaMarketingConsent: true,
+        metaPurchaseStatus: "failed",
+        metaPurchaseUpdatedAt: new Date("2026-12-27T10:00:00.000Z"),
+        metaPurchaseEvent: {
+          eventId: "purchase_stable-order-event",
+          value: "120.00",
+          currencyCode: "INR",
+          contentIds: ["gid://shopify/Product/1"],
+          contents: [{ id: "gid://shopify/Product/1", quantity: 1, itemPrice: 120 }],
+        },
+      });
+
+      const result = await postMetaRetry(state.order.id);
+      assert.equal(result.status, 200);
+      assert.equal(result.body.delivery.status, "sent");
+      assert.equal(result.body.delivery.orderName, "#1001");
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].event.event_id, "purchase_stable-order-event");
+      assert.equal(state.order.metaPurchaseStatus, "sent");
+    });
+  });
+});
+
+test("a failed manual Meta retry keeps failure visible without exposing provider details", async () => {
+  await withMetaDeliveryFetch(async (requests) => {
+    await harness(async ({ state, postMetaRetry }) => {
+      Object.assign(state.order, {
+        status: "shopify_synced",
+        paymentStatus: "paid",
+        shopifyOrderId: "gid://shopify/Order/100",
+        metaMarketingConsent: true,
+        metaPurchaseStatus: "failed",
+        metaPurchaseUpdatedAt: new Date("2026-12-27T10:00:00.000Z"),
+        metaPurchaseEvent: {
+          eventId: "purchase_retry-order-event",
+          value: "120.00",
+          currencyCode: "INR",
+          contentIds: [],
+          contents: [],
+        },
+      });
+
+      const result = await postMetaRetry(state.order.id);
+      assert.equal(result.status, 200);
+      assert.equal(result.body.delivery.status, "failed");
+      assert.doesNotMatch(JSON.stringify(result.body), /private provider error|token|buyer@example\.com/i);
+      assert.equal(requests.length, 1);
+      assert.equal(state.order.metaPurchaseStatus, "failed");
+    });
+  }, { providerFailure: true });
+});
+
+test("a merchant cannot manually retry a delivery that is not failed", async () => {
+  await harness(async ({ state, postMetaRetry }) => {
+    Object.assign(state.order, {
+      status: "shopify_synced",
+      paymentStatus: "paid",
+      shopifyOrderId: "gid://shopify/Order/100",
+      metaMarketingConsent: true,
+      metaPurchaseStatus: "pending",
+    });
+    const result = await postMetaRetry(state.order.id);
+    assert.equal(result.status, 409);
   });
 });

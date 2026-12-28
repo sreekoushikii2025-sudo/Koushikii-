@@ -48,6 +48,8 @@ import type {
   ShopifyAdminDiscountsResponse,
   ShopifyAdminImageResponse,
   ShopifyAdminInventoryResponse,
+  ShopifyAdminMetaPurchaseDeliveriesResponse,
+  ShopifyAdminMetaPurchaseDeliveryResponse,
   ShopifyAdminProductDeleteResponse,
   ShopifyAdminProductInput,
   ShopifyAdminProductMediaAltUpdate,
@@ -130,6 +132,159 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetShopifyAdminMetaPurchaseDeliveriesUrl = () => {
+
+
+
+
+  return `/api/shopify/admin/meta-purchase-deliveries`
+}
+
+/**
+ * Returns a privacy-safe list of eligible consented Purchase delivery statuses for the merchant. Customer details, event contents, and credentials are never included.
+ * @summary List Meta Purchase delivery statuses
+ */
+export const getShopifyAdminMetaPurchaseDeliveries = async ( options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminMetaPurchaseDeliveriesResponse> => {
+
+  return customFetch<ShopifyAdminMetaPurchaseDeliveriesResponse>(getGetShopifyAdminMetaPurchaseDeliveriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopifyAdminMetaPurchaseDeliveriesQueryKey = () => {
+    return [
+    `/api/shopify/admin/meta-purchase-deliveries`
+    ] as const;
+    }
+
+
+export const getGetShopifyAdminMetaPurchaseDeliveriesQueryOptions = <TData = Awaited<ReturnType<typeof getShopifyAdminMetaPurchaseDeliveries>>, TError = ErrorType<ApiError>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminMetaPurchaseDeliveries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopifyAdminMetaPurchaseDeliveriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopifyAdminMetaPurchaseDeliveries>>> = ({ signal }) => getShopifyAdminMetaPurchaseDeliveries({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminMetaPurchaseDeliveries>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopifyAdminMetaPurchaseDeliveriesQueryResult = NonNullable<Awaited<ReturnType<typeof getShopifyAdminMetaPurchaseDeliveries>>>
+export type GetShopifyAdminMetaPurchaseDeliveriesQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary List Meta Purchase delivery statuses
+ */
+
+export function useGetShopifyAdminMetaPurchaseDeliveries<TData = Awaited<ReturnType<typeof getShopifyAdminMetaPurchaseDeliveries>>, TError = ErrorType<ApiError>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopifyAdminMetaPurchaseDeliveries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopifyAdminMetaPurchaseDeliveriesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRetryShopifyAdminMetaPurchaseDeliveryUrl = (deliveryId: string,) => {
+
+
+
+
+  return `/api/shopify/admin/meta-purchase-deliveries/${encodeURIComponent(String(deliveryId))}/retry`
+}
+
+/**
+ * Retries only a failed, paid, consented Purchase delivery. The event uses its stable ID to avoid duplicate conversions.
+ * @summary Retry a failed Meta Purchase delivery
+ */
+export const retryShopifyAdminMetaPurchaseDelivery = async (deliveryId: string, options?: Parameters<typeof customFetch>[1]): Promise<ShopifyAdminMetaPurchaseDeliveryResponse> => {
+
+  return customFetch<ShopifyAdminMetaPurchaseDeliveryResponse>(getRetryShopifyAdminMetaPurchaseDeliveryUrl(deliveryId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryShopifyAdminMetaPurchaseDeliveryMutationKey = () => ['retryShopifyAdminMetaPurchaseDelivery'] as const;
+
+export const getRetryShopifyAdminMetaPurchaseDeliveryMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryShopifyAdminMetaPurchaseDelivery>>, TError,RetryShopifyAdminMetaPurchaseDeliveryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryShopifyAdminMetaPurchaseDelivery>>, TError,RetryShopifyAdminMetaPurchaseDeliveryMutationVariables, TContext> => {
+
+const mutationKey = getRetryShopifyAdminMetaPurchaseDeliveryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryShopifyAdminMetaPurchaseDelivery>>, RetryShopifyAdminMetaPurchaseDeliveryMutationVariables> = (props) => {
+          const {deliveryId} = props ?? {};
+
+          return  retryShopifyAdminMetaPurchaseDelivery(deliveryId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryShopifyAdminMetaPurchaseDeliveryMutationResult = NonNullable<Awaited<ReturnType<typeof retryShopifyAdminMetaPurchaseDelivery>>>
+
+    export type RetryShopifyAdminMetaPurchaseDeliveryMutationError = ErrorType<ApiError>
+    export type RetryShopifyAdminMetaPurchaseDeliveryMutationVariables = {deliveryId: string}
+
+    /**
+ * @summary Retry a failed Meta Purchase delivery
+ */
+export const useRetryShopifyAdminMetaPurchaseDelivery = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryShopifyAdminMetaPurchaseDelivery>>, TError,RetryShopifyAdminMetaPurchaseDeliveryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof retryShopifyAdminMetaPurchaseDelivery>>,
+        TError,
+        RetryShopifyAdminMetaPurchaseDeliveryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetryShopifyAdminMetaPurchaseDeliveryMutationOptions(options));
+    }
 
 export const getGetShopifyAdminWebsiteOrdersUrl = (params?: GetShopifyAdminWebsiteOrdersParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -9,6 +9,7 @@ import {
   getGetShopifyAdminInventoryQueryKey,
   getGetShopifyProductsQueryKey,
   getGetShopifyAdminDiscountsQueryKey,
+  getGetShopifyAdminMetaPurchaseDeliveriesQueryKey,
   getGetShopifyStorefrontPromotionsQueryKey,
   useGetShopifyAdminInventory,
   useGetShopifyAdminProducts,
@@ -19,6 +20,8 @@ import {
   useArchiveShopifyAdminProduct,
   usePermanentlyDeleteShopifyAdminProduct,
   useGetShopifyAdminDiscounts,
+  useGetShopifyAdminMetaPurchaseDeliveries,
+  useRetryShopifyAdminMetaPurchaseDelivery,
   useCreateShopifyAdminDiscount,
   useDeactivateShopifyAdminDiscount,
   useUpdateShopifyAdminDiscountStorefrontVisibility,
@@ -321,6 +324,106 @@ function StockWatch() {
         </ul> : <div className="stock-watch-state">{inventory.data!.variants.length ? "No active locations are low or out of stock." : "No Shopify variants were found."}</div>}
         {rows.length > 10 && <p className="stock-watch-more">Showing 10 of {rows.length} stock notices. Open Products to review the full catalog.</p>}
         <div className="stock-watch-footer"><Link href="/admin/products" className="text-link" data-testid="link-stock-products">Review products and location stock <ArrowRight size={15}/></Link></div>
+      </>}
+  </section>;
+}
+
+function MetaPurchaseDeliveryPanel() {
+  const queryClient = useQueryClient();
+  const query = useGetShopifyAdminMetaPurchaseDeliveries({
+    query: {
+      queryKey: getGetShopifyAdminMetaPurchaseDeliveriesQueryKey(),
+      staleTime: 0,
+      refetchInterval: 30_000,
+      refetchOnWindowFocus: true,
+    },
+  });
+  const retry = useRetryShopifyAdminMetaPurchaseDelivery();
+  const [notice, setNotice] = useState("");
+  const deliveries = query.data?.deliveries ?? [];
+  const pendingCount = deliveries.filter((delivery) => delivery.status === "pending" || delivery.status === "processing").length;
+  const failedCount = deliveries.filter((delivery) => delivery.status === "failed").length;
+  const sentCount = deliveries.filter((delivery) => delivery.status === "sent").length;
+
+  const retryDelivery = (deliveryId: string, orderName: string | null) => {
+    setNotice("");
+    retry.mutate({ deliveryId }, {
+      onSuccess: async ({ delivery }) => {
+        setNotice(delivery.status === "sent"
+          ? `${orderName ?? "The website order"} was sent successfully.`
+          : `${orderName ?? "The website order"} is still not sent. Review the setup guidance below.`);
+        await queryClient.invalidateQueries({ queryKey: getGetShopifyAdminMetaPurchaseDeliveriesQueryKey() });
+      },
+      onError: () => setNotice("The retry could not be completed. Refresh the delivery list and try again."),
+    });
+  };
+
+  const formatDeliveryDate = (value: string | null) => {
+    if (!value) return "Time unavailable";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? "Time unavailable"
+      : date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  };
+
+  return <section className="meta-delivery-panel" aria-labelledby="meta-delivery-title" data-testid="panel-meta-purchase-deliveries">
+    <div className="meta-delivery-heading">
+      <div>
+        <span className="eyebrow">MARKETING MEASUREMENT</span>
+        <h2 id="meta-delivery-title">Purchase event delivery</h2>
+        <p>Only paid orders with marketing consent appear here. Customer details and access credentials are not shown.</p>
+      </div>
+      <button
+        className="button button-quiet"
+        disabled={query.isFetching}
+        onClick={() => void query.refetch()}
+        data-testid="button-refresh-meta-deliveries"
+      >
+        <RefreshCw className={query.isFetching ? "spin" : ""} size={15}/>
+        {query.isFetching ? "Refreshing…" : "Refresh"}
+      </button>
+    </div>
+    {query.isLoading ? <div className="meta-delivery-state" role="status">Loading Purchase delivery statuses…</div>
+      : query.isError ? <div className="meta-delivery-state meta-delivery-error" role="alert">
+        <span>{readableError(query.error, "Purchase delivery statuses could not be loaded.")}</span>
+        <button className="text-button" onClick={() => void query.refetch()} data-testid="button-retry-meta-deliveries-load">Try again</button>
+      </div>
+      : <>
+        <div className="meta-delivery-summary" aria-live="polite">
+          <span className="meta-count is-pending"><b>{pendingCount}</b> pending</span>
+          <span className="meta-count is-failed"><b>{failedCount}</b> failed</span>
+          <span className="meta-count is-sent"><b>{sentCount}</b> sent</span>
+        </div>
+        {notice && <p className="meta-delivery-notice" role="status" data-testid="status-meta-delivery-notice">{notice}</p>}
+        {deliveries.length ? <ul className="meta-delivery-list">
+          {deliveries.map((delivery) => {
+            const failed = delivery.status === "failed";
+            const statusLabel = delivery.status === "sent" ? "Sent" : failed ? "Failed" : "Pending";
+            const timestamp = delivery.updatedAt ?? delivery.createdAt;
+            return <li className="meta-delivery-row" key={delivery.id} data-testid={`row-meta-delivery-${delivery.id}`}>
+              <div className="meta-delivery-order">
+                <b data-testid={`text-meta-delivery-order-${delivery.id}`}>{delivery.orderName ?? "Website order"}</b>
+                <small>{failed ? "Last attempt" : "Updated"} · {formatDeliveryDate(timestamp)}</small>
+                {failed && <p className="meta-delivery-guidance">
+                  Check the server-side Meta Pixel and Conversions API settings, then retry. Keep the access token in secure environment settings; never paste it into this page.
+                </p>}
+              </div>
+              <span className={`meta-delivery-status ${failed ? "is-failed" : delivery.status === "sent" ? "is-sent" : "is-pending"}`} data-testid={`status-meta-delivery-${delivery.id}`}>
+                {statusLabel}
+              </span>
+              {failed && <button
+                className="button button-quiet meta-delivery-retry"
+                disabled={retry.isPending}
+                onClick={() => retryDelivery(delivery.id, delivery.orderName)}
+                data-testid={`button-retry-meta-delivery-${delivery.id}`}
+              >
+                <RefreshCw className={retry.isPending && retry.variables?.deliveryId === delivery.id ? "spin" : ""} size={14}/>
+                {retry.isPending && retry.variables?.deliveryId === delivery.id ? "Retrying…" : "Retry"}
+              </button>}
+            </li>;
+          })}
+        </ul> : <div className="meta-delivery-state">No consented Purchase events are waiting or need attention.</div>}
+        {deliveries.length >= 100 && <p className="meta-delivery-footnote">Showing the 100 most recent eligible Purchase events.</p>}
       </>}
   </section>;
 }
@@ -681,6 +784,7 @@ export function AdminDashboard() {
   return <AdminLayout title="Good day, Koushikii." eyebrow="YOUR WORKROOM · TODAY">
     <div className="welcome-banner"><div><span className="welcome-kicker">A little order in the everyday</span><h2>Your handloom business,<br/><em>at a glance.</em></h2><p>Keep your collection current and your offers ready to share.</p></div><div className="woven-stamp"><span>HAND</span><b>loom</b><span>IN INDIA</span></div></div>
     <div className="discount-intro"><div><b>Everyday updates here. Store setup in Shopify.</b><p>Manage products and offers in this workroom. Payment providers, shipping rates, fulfillment locations and order shipping are managed in Shopify. Go to Settings → Payments or Settings → Shipping and delivery.</p><a href="https://admin.shopify.com/" target="_blank" rel="noreferrer" className="text-link" data-testid="link-shopify-settings">Open Shopify admin <ExternalLink size={14}/></a></div></div>
+    <MetaPurchaseDeliveryPanel/>
     {(products.isLoading || discounts.isLoading) ? <LoadingPanel/> : products.isError || discounts.isError ?
       <ErrorPanel message={readableError(products.error || discounts.error, "Your Shopify workspace may be momentarily unavailable.")} retry={() => { void products.refetch(); void discounts.refetch(); }}/> :
       <>
