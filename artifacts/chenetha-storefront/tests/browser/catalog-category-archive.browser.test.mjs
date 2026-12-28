@@ -474,7 +474,7 @@ test("collection menu preserves nested category levels and discloses regional su
   }
 });
 
-test("merchant catalog loads past the first 100 products and shows ID and stock", async () => {
+test("merchant catalog loads 200-plus products and shows ID and stock", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const product = {
     id: "gid://shopify/Product/custom-id-search",
@@ -527,7 +527,7 @@ test("merchant catalog loads past the first 100 products and shows ID and stock"
   const products = [
     product,
     otherProduct,
-    ...Array.from({ length: 104 }, (_, index) => ({
+    ...Array.from({ length: 204 }, (_, index) => ({
       ...product,
       id: `gid://shopify/Product/catalog-${index + 3}`,
       title: `Catalog test product ${index + 3}`,
@@ -612,12 +612,12 @@ test("merchant catalog loads past the first 100 products and shows ID and stock"
     await page.getByTestId(`row-product-${otherProduct.id}`).waitFor();
     await page.getByTestId(`text-product-custom-id-${product.id}`).getByText("ID: KOU-FESTIVE-2046", { exact: true }).waitFor();
     await page.getByTestId(`text-product-stock-${product.id}`).getByText("Stock: 9 available", { exact: true }).waitFor();
-    await page.getByText("Showing 1–10 of 106 products", { exact: true }).waitFor();
+    await page.getByText("Showing 1–10 of 206 products", { exact: true }).waitFor();
     assert.equal(await page.getByTestId("catalog-product-scroll").locator(".product-row").count(), 10);
-    for (let pageNumber = 0; pageNumber < 10; pageNumber += 1) {
+    for (let pageNumber = 0; pageNumber < 20; pageNumber += 1) {
       await page.getByTestId("button-product-page-next").click();
     }
-    await page.getByText("Showing 101–106 of 106 products", { exact: true }).waitFor();
+    await page.getByText("Showing 201–206 of 206 products", { exact: true }).waitFor();
     await page.getByTestId(`row-product-${products.at(-1).id}`).waitFor();
     assert.equal(await page.getByTestId("catalog-product-scroll").locator(".product-row").count(), 6);
     await page.getByTestId(`row-product-${product.id}`).waitFor({ state: "detached" });
