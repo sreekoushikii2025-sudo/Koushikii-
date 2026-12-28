@@ -7,6 +7,9 @@ in production.
 
 ## Completed and verified
 
+- **Meta domain verification tag:** the provided verification tag is included in
+  the storefront's static homepage `<head>`. After deployment, the site owner
+  still needs to click **Verify domain** in Meta Business Manager.
 - **Railway storefront/API deployment:** custom domain
   `https://koushikii.com` serves the combined app. On 2026-12-08 the active
   deployment from commit `48af98a8b3f2a8f8ec0ec26a447114a511d66647` completed
