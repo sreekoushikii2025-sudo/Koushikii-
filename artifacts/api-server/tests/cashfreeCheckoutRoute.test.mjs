@@ -61,7 +61,16 @@ const compiled = await build({
               const query = {
                 set(value) { values = value; return this; },
                 where(value) { condition = value; return this; },
-                returning() { return Promise.resolve(run()); },
+                returning() {
+                  if (values?.metaPurchaseStatus === "processing") {
+                    state.metaPurchaseClaimAttempts += 1;
+                  }
+                  const changed = run();
+                  if (values?.metaPurchaseStatus === "processing") {
+                    state.metaPurchaseClaimWinners += changed.length;
+                  }
+                  return Promise.resolve(changed);
+                },
                 then(resolve, reject) { return Promise.resolve(run()).then(resolve, reject); },
               };
               return query;
@@ -448,6 +457,8 @@ async function harness(run, options = {}) {
     shopifySyncInput: null,
     shopifyFailures: 0,
     cartCleanupCalls: [],
+    metaPurchaseClaimAttempts: 0,
+    metaPurchaseClaimWinners: 0,
     rateCalls: 0,
     quoteInputs: [],
     noSurfaceCourier: false,
@@ -552,7 +563,31 @@ async function harness(run, options = {}) {
   }
 }
 
-async function withMetaDeliveryFetch(run, { providerFailure = false } = {}) {
+async function waitForMetaPurchaseClaimAttempts(state, count) {
+  const deadline = Date.now() + 2_000;
+  while (state.metaPurchaseClaimAttempts < count) {
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out waiting for ${count} Meta Purchase claim attempts.`);
+    }
+    await new Promise(setImmediate);
+  }
+}
+
+async function waitForMetaRequestStarted(started) {
+  let timeout;
+  try {
+    await Promise.race([
+      started,
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("Timed out waiting for Meta Purchase delivery to start.")), 2_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function withMetaDeliveryFetch(run, { providerFailure = false, beforeResponse } = {}) {
   const originalFetch = globalThis.fetch;
   const originalEnv = {
     pixelId: process.env.META_PIXEL_ID,
@@ -570,6 +605,7 @@ async function withMetaDeliveryFetch(run, { providerFailure = false } = {}) {
         url,
         event: JSON.parse(String(init?.body)).data[0],
       });
+      if (beforeResponse) await beforeResponse(requests.at(-1), requests);
       return providerFailure
         ? Response.json({ error: { message: "private provider error" } }, { status: 400 })
         : Response.json({ events_received: 1 });
@@ -1250,6 +1286,97 @@ test("Meta Purchase waits for verified order recording and retries do not duplic
       else process.env[key] = value;
     }
   }
+});
+
+test("concurrent status checks and Cashfree webhooks claim one recorded Purchase", async () => {
+  let releaseMetaRequest;
+  let signalMetaRequestStarted;
+  const metaRequestGate = new Promise((resolve) => {
+    releaseMetaRequest = resolve;
+  });
+  const metaRequestStarted = new Promise((resolve) => {
+    signalMetaRequestStarted = resolve;
+  });
+
+  await withMetaDeliveryFetch(async (requests) => {
+    await harness(async ({ state, getStatus, sendWebhook }) => {
+      Object.assign(state.order, {
+        status: "shopify_synced",
+        paymentStatus: "paid",
+        paidAt: new Date(),
+        shopifyOrderId: "gid://shopify/Order/100",
+        shopifyOrderName: "#1001",
+        metaMarketingConsent: true,
+        metaPurchaseStatus: "pending",
+      });
+
+      const statusPromise = getStatus();
+      const webhookPromise = sendWebhook({
+        type: "PAYMENT_SUCCESS_WEBHOOK",
+        data: {
+          order: { order_id: state.order.cashfreeOrderId },
+          payment: { cf_payment_id: "cf-payment-1" },
+        },
+      });
+      try {
+        await waitForMetaPurchaseClaimAttempts(state, 2);
+        await waitForMetaRequestStarted(metaRequestStarted);
+        assert.equal(state.metaPurchaseClaimWinners, 1);
+        assert.equal(requests.length, 1);
+        assert.equal(requests[0].event.event_name, "Purchase");
+        assert.equal(requests[0].event.event_id, "purchase_chenetha_test-order");
+      } finally {
+        releaseMetaRequest();
+        await Promise.allSettled([statusPromise, webhookPromise]);
+      }
+
+      const [status, webhook] = await Promise.all([statusPromise, webhookPromise]);
+      assert.equal(status.status, 200);
+      assert.equal(webhook.status, 200);
+      assert.equal(requests.length, 1);
+      assert.equal(state.order.metaPurchaseStatus, "sent");
+      assert.equal(state.order.metaPurchaseEvent.eventId, "purchase_chenetha_test-order");
+    });
+  }, {
+    beforeResponse: async () => {
+      signalMetaRequestStarted();
+      await metaRequestGate;
+    },
+  });
+});
+
+test("a stale Meta Purchase processing lease can be reclaimed after a sender crash", async () => {
+  await withMetaDeliveryFetch(async (requests) => {
+    await harness(async ({ state, getStatus }) => {
+      Object.assign(state.order, {
+        status: "shopify_synced",
+        paymentStatus: "paid",
+        paidAt: new Date(),
+        shopifyOrderId: "gid://shopify/Order/100",
+        shopifyOrderName: "#1001",
+        metaMarketingConsent: true,
+        metaPurchaseStatus: "processing",
+        metaPurchaseUpdatedAt: new Date(Date.now() - 6 * 60_000),
+        metaPurchaseEvent: {
+          eventId: "purchase_chenetha_test-order",
+          value: "120.00",
+          currencyCode: "INR",
+          contentIds: ["gid://shopify/Product/1"],
+          contents: [{ id: "gid://shopify/Product/1", quantity: 1, itemPrice: 120 }],
+        },
+      });
+
+      const result = await getStatus();
+
+      assert.equal(result.status, 200);
+      assert.equal(state.metaPurchaseClaimAttempts, 1);
+      assert.equal(state.metaPurchaseClaimWinners, 1);
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].event.event_name, "Purchase");
+      assert.equal(requests[0].event.event_id, "purchase_chenetha_test-order");
+      assert.equal(state.order.metaPurchaseStatus, "sent");
+    });
+  });
 });
 
 test("an existing AWB is reconciled instead of assigning or creating another Shiprocket order", async () => {
