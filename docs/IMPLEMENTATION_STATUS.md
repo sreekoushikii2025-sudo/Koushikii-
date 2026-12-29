@@ -72,7 +72,11 @@ in production.
   payment readiness. After the server verifies a failed/closed payment, shoppers
   can return to checkout for a fresh quote and another attempt; pending payments
   remain status-check-only. Focused return-flow browser tests and workspace
-  typecheck pass. This retry path is not yet deployed to Railway.
+  typecheck and Railway build pass. Deployed to Railway production on
+  2026-12-29 from commit `97c92956450489e539a4f5dc067f6b30c2cfb06a`.
+  Production `/`, `/Checkout`, and `/api/readyz` returned HTTP 200; Railway
+  reports the service online with no active issues. No live payment was
+  initiated; failure recovery was verified with simulated Cashfree responses.
 - **Media uploads:** R2 signing, private media access, and upload code exist.
   A live merchant upload was reported interrupted. The available history does
   not record a successful retry after the Cloudflare policy change.
