@@ -23,6 +23,15 @@ in production.
   returned HTTP 200, the live product bundle contains the new label, and the
   public catalog returned 195 products with composition values. No production
   product, order, or database data was changed.
+- **Product label and privacy choice copy (2026-12-29):** the product's fabric
+  value is labeled **Product** (with Telugu and Hindi translations), and the
+  consent panel uses the approved “Help us reach more saree lovers” heading,
+  message, and **Allow** / **No, thanks** actions. Focused browser tests,
+  workspace typecheck, and the Railway build passed. Railway deployed commit
+  `b5cca39c37190732e8c37b99d495b2b856b61337`; the service is online, `/`,
+  `/Checkout`, and `/api/readyz` return HTTP 200, and the live bundles contain
+  the updated copy and label. No production product, order, or database data
+  was changed.
 - **Railway storefront/API deployment:** custom domain
   `https://koushikii.com` serves the combined app. On 2026-12-08 the active
   deployment from commit `48af98a8b3f2a8f8ec0ec26a447114a511d66647` completed
