@@ -609,6 +609,9 @@ test("renders only known piece details, supports gallery selection, wishlist, an
     ],
   };
   const { context, page } = await openProduct({ catalog: { products: [product] }, mockShopifyImages: true });
+  const productAttribute = page.locator(".shopify-attribute-strip .shopify-attribute-row > div").first();
+  await productAttribute.getByText("Product", { exact: true }).waitFor();
+  assert.equal(await productAttribute.locator("dd").textContent(), "Cotton");
   assert.equal(
     await page.locator(".shopify-product-detail .shopify-gallery-main img.shopify-zoom-backdrop").count(),
     0,

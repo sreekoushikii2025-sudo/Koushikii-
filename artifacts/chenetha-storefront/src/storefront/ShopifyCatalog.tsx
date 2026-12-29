@@ -503,7 +503,7 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     ["Region", clean(product.attributes?.region)],
   ].filter(([, value]) => value);
   const attributePairs = [
-    [["Fabric", clean(product.attributes?.fabric)], ["Weave / print", clean(product.attributes?.craftTechnique)]],
+    [["Product", clean(product.attributes?.fabric)], ["Weave / print", clean(product.attributes?.craftTechnique)]],
     [["Regional tradition", clean(product.attributes?.regionalHandloom)], ["Fabric composition", fabricComposition]],
     [["Colour", colourValues.join(", ")], ["Product code", clean(product.customProductId)]],
   ].filter((pair) => pair.some(([, value]) => value));
