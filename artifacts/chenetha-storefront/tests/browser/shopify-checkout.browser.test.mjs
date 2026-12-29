@@ -1816,9 +1816,128 @@ test("quotes the current address and hands payment to Cashfree without Shopify c
   }]);
   await page.getByTestId("status-cashfree-payment").getByRole("heading", { name: "Payment is pending." }).waitFor();
   assert.match(await page.getByTestId("status-cashfree-payment").innerText(), /scan its QR code with your phone/i);
+  assert.equal(await page.getByRole("button", { name: "Return to checkout" }).count(), 0, "a pending payment must not offer another checkout attempt");
   await page.getByRole("button", { name: /Check payment status/i }).click();
   await page.getByTestId("status-cashfree-payment").getByRole("heading", { name: "Your order is recorded." }).waitFor();
   assert.ok(paymentStatusChecks >= 2);
+  await context.close();
+});
+
+test("a server-confirmed rejection returns the in-checkout shopper to a fresh quote", async () => {
+  const savedCart = { id: "gid://shopify/Cart/retry-payment-cart", totalQuantity: 1 };
+  let paymentStatusChecks = 0;
+  const { context, page } = await openCheckout({
+    savedCart,
+    onCartRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...cartResponse, id: savedCart.id }),
+    }),
+    onQuoteRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        quoteId: "retry-payment-quote",
+        expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+        destinationCountryCode: "IN",
+        currencyCode: "INR",
+        itemSubtotal: "1250.00",
+        discountAmount: "0.00",
+        shippingAmount: "100.00",
+        taxAmount: "0.00",
+        totalAmount: "1350.00",
+        parcelCount: 1,
+        deliveryOptions: [{ id: "10", amount: "100.00", currencyCode: "INR" }],
+        selectedDeliveryOptionId: "10",
+        excludedCharges: ["Import duties and customs charges"],
+      }),
+    }),
+    onPaymentSessionRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        orderId: "cashfree-order-to-retry",
+        paymentSessionId: "sandbox-session-to-retry",
+        amount: "1350.00",
+        currencyCode: "INR",
+        environment: "sandbox",
+      }),
+    }),
+    onPaymentStatusRequest: (route) => {
+      paymentStatusChecks += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          orderId: "cashfree-order-to-retry",
+          status: paymentStatusChecks === 1 ? "payment_pending" : "payment_failed",
+          paymentStatus: paymentStatusChecks === 1 ? "PENDING" : "FAILED",
+          shopifyOrderName: null,
+          message: paymentStatusChecks === 1
+            ? "Cashfree is still processing this payment."
+            : "The payment was closed before completion. No paid order was created.",
+        }),
+      });
+    },
+  });
+
+  for (const [testId, value] of [
+    ["input-checkout-email", "buyer@example.com"],
+    ["input-checkout-phone", "+919876543210"],
+    ["input-checkout-recipient", "Asha Rao"],
+    ["input-checkout-address1", "12 Example Road"],
+    ["input-checkout-city", "Chennai"],
+    ["input-checkout-state", "Tamil Nadu"],
+    ["input-checkout-postal", "600001"],
+  ]) {
+    await page.getByTestId(testId).fill(value);
+  }
+  const checkoutButton = page.getByTestId("button-submit-checkout-details");
+  await checkoutButton.click();
+  await page.getByTestId("text-checkout-total").getByText(/1,350/).waitFor();
+  await checkoutButton.click();
+
+  await page.getByRole("heading", { name: "Payment is pending." }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Return to checkout" }).count(), 0);
+  await page.getByRole("button", { name: "Check payment status" }).click();
+  await page.getByRole("heading", { name: "Payment was not completed." }).waitFor();
+  await page.getByRole("button", { name: "Return to checkout" }).click();
+  await page.getByRole("heading", { name: "Where should we send your order?" }).waitFor();
+  await page.getByTestId("input-checkout-email").waitFor();
+  await page.getByRole("button", { name: "Get delivery quote" }).waitFor();
+  assert.equal(paymentStatusChecks, 2);
+  assert.doesNotMatch(page.url(), /payment_order_id|cashfree_order_id/);
+  await context.close();
+});
+
+test("returns to checkout only after the server confirms payment failed", async () => {
+  const orderId = "cashfree-order-declined";
+  const { context, page } = await openCheckout({
+    savedCart: { id: cartResponse.id, totalQuantity: 1 },
+    returnOrderId: orderId,
+    onCartRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(cartResponse),
+    }),
+    onPaymentStatusRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        orderId,
+        status: "payment_failed",
+        paymentStatus: "FAILED",
+        shopifyOrderName: null,
+        message: "The payment was closed before completion. No paid order was created.",
+      }),
+    }),
+  });
+
+  await page.getByTestId("status-cashfree-payment").getByRole("heading", { name: "Payment was not completed." }).waitFor();
+  await page.getByRole("button", { name: "Return to checkout" }).click();
+  await page.getByRole("heading", { name: "Where should we send your order?" }).waitFor();
+  await page.getByTestId("input-checkout-email").waitFor();
+  assert.doesNotMatch(page.url(), /payment_order_id|cashfree_order_id/);
   await context.close();
 });
 

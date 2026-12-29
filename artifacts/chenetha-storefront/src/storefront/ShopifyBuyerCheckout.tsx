@@ -81,6 +81,15 @@ export function ShopifyBuyerCheckout({ cart }: { cart: ShopifyCartResponse }) {
     setLocation(`${base}Confirmation?payment_order_id=${encodeURIComponent(paymentOrderId)}`, { replace: true });
   }, [paymentStatus.data, paymentOrderId, setLocation, user?.id]);
 
+  function returnToCheckout() {
+    clearActiveCheckout(user?.id);
+    setPaymentOrderId("");
+    setPaymentWindowOpen(false);
+    setPaymentWindowNotice("");
+    discardQuote();
+    setLocation(`${base}Checkout`, { replace: true });
+  }
+
   const availableCountries = countriesQuery.data?.countries ?? [];
   const purchasable = cart.lines.length > 0 &&
     cart.totalQuantity > 0 &&
@@ -325,6 +334,7 @@ export function ShopifyBuyerCheckout({ cart }: { cart: ShopifyCartResponse }) {
         paymentWindowNotice={paymentWindowNotice}
         pollingExpired={paymentStatus.pollingExpired}
         onRetry={paymentStatus.retry}
+        onRetryPayment={returnToCheckout}
       />
     );
   }
@@ -476,6 +486,7 @@ export function PaymentReturnState({
   paymentWindowNotice,
   pollingExpired,
   onRetry,
+  onRetryPayment,
 }: {
   orderId: string;
   status: ShopifyCheckoutPaymentStatusResponse | undefined;
@@ -485,6 +496,7 @@ export function PaymentReturnState({
   paymentWindowNotice: string;
   pollingExpired: boolean;
   onRetry: () => void;
+  onRetryPayment: () => void;
 }) {
   const sentPurchaseEvent = useRef("");
   const purchaseEvent = status?.purchaseEvent;
@@ -529,7 +541,7 @@ export function PaymentReturnState({
     : orderRecorded
       ? customerFacingMessage(status?.message, `Your verified payment is recorded as order ${status?.shopifyOrderName || orderId}. Delivery updates will appear here when available.`)
     : failed
-      ? customerFacingMessage(status?.message, "The payment could not be confirmed. You can return to your bag and try again.")
+      ? customerFacingMessage(status?.message, "The payment was not completed. Return to checkout for a fresh delivery quote and try again.")
       : reconciliation
         ? customerFacingMessage(status?.message, "The payment or refund needs merchant review. Do not pay again.")
       : paidSyncing
@@ -553,7 +565,7 @@ export function PaymentReturnState({
       {completed || orderRecorded ? (
         <a className="btn" href={base + "Orders"}>View your orders <ArrowRight size={14} /></a>
       ) : failed ? (
-        <a className="btn" href={base + "Cart"}>Return to your bag <ArrowRight size={14} /></a>
+        <button className="btn" type="button" onClick={onRetryPayment}>Return to checkout <ArrowRight size={14} /></button>
       ) : reconciliation ? (
         <a className="btn" href={base + "Contact"}>Contact the store <ArrowRight size={14} /></a>
       ) : (

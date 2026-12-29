@@ -65,6 +65,8 @@ function Fixture() {
     </main>;
   }
   if (location.toLowerCase() === "/collections") return <Collections />;
+  if (location.toLowerCase() === "/checkout") return <Checkout />;
+  if (location.toLowerCase() === "/confirmation") return <Confirmation />;
   const productPathHandle = location.match(/^\/Product\/([^/]+)\/?$/i)?.[1];
   if (productPathHandle) return <Product />;
   if (location.toLowerCase() === "/") return <Home />;
@@ -80,7 +82,6 @@ function Fixture() {
     const withConsentBanner = new URLSearchParams(window.location.search).has("consentBanner");
     return <><Checkout />{withConsentBanner && <MarketingConsent />}</>;
   }
-  if (location.toLowerCase() === "/confirmation") return <Confirmation />;
   return null;
 }
 

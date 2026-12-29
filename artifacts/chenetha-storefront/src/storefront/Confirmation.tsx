@@ -33,6 +33,10 @@ export function Confirmation() {
         paymentWindowNotice=""
         pollingExpired={status.pollingExpired}
         onRetry={status.retry}
+        onRetryPayment={() => {
+          clearActiveCheckout(user?.id);
+          setLocation(`${base}Checkout`, { replace: true });
+        }}
       /> : <div className="panel">
         <h2>No active payment reference.</h2>
         <p>View your orders to check an earlier purchase, or return to your bag to start checkout.</p>

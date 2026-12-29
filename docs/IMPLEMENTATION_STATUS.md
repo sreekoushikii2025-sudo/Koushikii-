@@ -69,7 +69,10 @@ in production.
 - **Checkout and payments:** Shopify cart, Shiprocket quotes, Cashfree payment
   session, server verification, and webhook reconciliation are implemented.
   Current checkout supports INR only. Sandbox behavior does not prove live
-  payment readiness.
+  payment readiness. After the server verifies a failed/closed payment, shoppers
+  can return to checkout for a fresh quote and another attempt; pending payments
+  remain status-check-only. Focused return-flow browser tests and workspace
+  typecheck pass. This retry path is not yet deployed to Railway.
 - **Media uploads:** R2 signing, private media access, and upload code exist.
   A live merchant upload was reported interrupted. The available history does
   not record a successful retry after the Cloudflare policy change.
