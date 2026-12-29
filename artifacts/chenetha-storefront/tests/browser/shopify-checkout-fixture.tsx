@@ -18,6 +18,7 @@ import { SareeCare } from "../../src/storefront/SareeCare";
 import { StorefrontReturnSettingsForm } from "../../src/admin/StorefrontSettings";
 import { ShipmentTrackingProgress } from "../../src/storefront/ShipmentTrackingProgress";
 import { ReturnsFixture } from "./ReturnsFixture";
+import { MarketingConsent } from "../../src/storefront/MarketingConsent";
 import type { ShopifyOrderTrackingShipment } from "@workspace/api-client-react";
 import "../../src/index.css";
 import "../../src/storefront/_orders.css";
@@ -75,7 +76,10 @@ function Fixture() {
   if (screen === "collections") return <Collections />;
   if (screen === "product") return <ShopifyProductRoute handle="fixture-saree" />;
   if (screen === "cart") return <Cart />;
-  if (screen === "checkout") return <Checkout />;
+  if (screen === "checkout") {
+    const withConsentBanner = new URLSearchParams(window.location.search).has("consentBanner");
+    return <><Checkout />{withConsentBanner && <MarketingConsent />}</>;
+  }
   if (location.toLowerCase() === "/confirmation") return <Confirmation />;
   return null;
 }

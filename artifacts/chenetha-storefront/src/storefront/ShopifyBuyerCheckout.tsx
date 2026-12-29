@@ -87,20 +87,26 @@ export function ShopifyBuyerCheckout({ cart }: { cart: ShopifyCartResponse }) {
     cart.lines.every((line) => line.quantity > 0 && line.availableForSale && !line.isDemo);
   const checkoutEventCartId = useRef("");
   useEffect(() => {
-    if (!purchasable || checkoutEventCartId.current === cart.id) return;
-    checkoutEventCartId.current = cart.id;
-    trackMetaEvent("InitiateCheckout", {
-      content_ids: [...new Set(cart.lines.map((line) => line.productId).filter(Boolean))],
-      content_type: "product",
-      contents: cart.lines.map((line) => ({
-        id: line.productId,
-        quantity: line.quantity,
-        item_price: Number(line.unitPrice),
-      })),
-      currency: cart.currencyCode,
-      value: Number(cart.totalAmount),
-      num_items: cart.totalQuantity,
-    });
+    if (!purchasable) return;
+    const trackCheckout = () => {
+      if (checkoutEventCartId.current === cart.id) return;
+      const sent = trackMetaEvent("InitiateCheckout", {
+        content_ids: [...new Set(cart.lines.map((line) => line.productId).filter(Boolean))],
+        content_type: "product",
+        contents: cart.lines.map((line) => ({
+          id: line.productId,
+          quantity: line.quantity,
+          item_price: Number(line.unitPrice),
+        })),
+        currency: cart.currencyCode,
+        value: Number(cart.totalAmount),
+        num_items: cart.totalQuantity,
+      }, `initiate_checkout_${cart.id}`);
+      if (sent) checkoutEventCartId.current = cart.id;
+    };
+    trackCheckout();
+    window.addEventListener("kq-marketing-consent-change", trackCheckout);
+    return () => window.removeEventListener("kq-marketing-consent-change", trackCheckout);
   }, [cart, purchasable]);
   const quoteExpired = quote ? new Date(quote.expiresAt).getTime() <= Date.now() : false;
 

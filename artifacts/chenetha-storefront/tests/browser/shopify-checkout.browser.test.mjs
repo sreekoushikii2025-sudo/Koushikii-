@@ -1177,6 +1177,7 @@ async function openCheckout({
   holdCashfreeCheckout = false,
   marketingConsent = false,
   onPixelLoad,
+  consentBanner = false,
 } = {}) {
   const context = await browser.newContext({ viewport });
   await context.addInitScript((cart) => localStorage.setItem("kq-shopify-cart", JSON.stringify(cart)), savedCart);
@@ -1231,7 +1232,7 @@ async function openCheckout({
     await page.route("**/api/shopify/checkout/payment-status**", (route) => onPaymentStatusRequest(route));
   }
   const returnQuery = returnOrderId ? `&cashfree_order_id=${encodeURIComponent(returnOrderId)}` : "";
-  await page.goto(`${origin}${fixtureUrl}?screen=checkout${returnQuery}`);
+  await page.goto(`${origin}${fixtureUrl}?screen=checkout${returnQuery}${consentBanner ? "&consentBanner=1" : ""}`);
   return { context, page };
 }
 
@@ -1251,6 +1252,35 @@ test("InitiateCheckout sends Shopify item quantities and INR totals after consen
     },
   });
   await page.getByTestId("button-submit-checkout-details").waitFor();
+  await page.waitForFunction(() => window.fbq?.queue?.some((entry) => entry[0] === "track" && entry[1] === "InitiateCheckout"));
+  assert.equal(pixelLoads, 1);
+  const tracking = await page.evaluate(() => window.fbq?.queue?.find((entry) => entry[0] === "track" && entry[1] === "InitiateCheckout"));
+  assert.equal(tracking[2].content_ids[0], productResponse.products[0].id);
+  assert.equal(tracking[2].contents[0].quantity, 1);
+  assert.equal(tracking[2].currency, "INR");
+  assert.equal(tracking[2].value, 1250);
+  await context.close();
+});
+
+test("InitiateCheckout retries when marketing consent is accepted after checkout opens", async () => {
+  let pixelLoads = 0;
+  const { context, page } = await openCheckout({
+    savedCart: { id: cartResponse.id, totalQuantity: 1 },
+    consentBanner: true,
+    onCartRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(cartResponse),
+    }),
+    onPixelLoad: async (route) => {
+      pixelLoads += 1;
+      await route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+    },
+  });
+  await page.getByTestId("button-submit-checkout-details").waitFor();
+  assert.equal(await page.evaluate(() => window.fbq), undefined);
+
+  await page.getByRole("button", { name: "Allow marketing tracking" }).click();
   await page.waitForFunction(() => window.fbq?.queue?.some((entry) => entry[0] === "track" && entry[1] === "InitiateCheckout"));
   assert.equal(pixelLoads, 1);
   const tracking = await page.evaluate(() => window.fbq?.queue?.find((entry) => entry[0] === "track" && entry[1] === "InitiateCheckout"));
