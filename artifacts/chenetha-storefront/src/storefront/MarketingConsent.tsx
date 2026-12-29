@@ -87,9 +87,9 @@ export function MarketingConsent() {
     >
       <div>
         <span className="marketing-consent-eyebrow">Your privacy choice</span>
-        <h2 id="marketing-consent-title">Optional marketing tracking</h2>
+        <h2 id="marketing-consent-title">Help us reach more saree lovers</h2>
         <p id="marketing-consent-copy">
-          With your permission, Meta cookies, hashed contact details, and limited order details help us measure ads.
+          With your permission, we use Meta cookies, hashed contact details and limited order details to measure how our ads perform.
           We never send your delivery address or payment details.
         </p>
         {syncError && (
@@ -100,11 +100,11 @@ export function MarketingConsent() {
         )}
       </div>
       <div className="marketing-consent-actions">
-        <button type="button" className="marketing-consent-reject" onClick={() => void choose("rejected")}>
-          Reject optional tracking
-        </button>
         <button type="button" className="marketing-consent-accept" onClick={() => void choose("accepted")}>
-          Allow marketing tracking
+          Allow
+        </button>
+        <button type="button" className="marketing-consent-reject" onClick={() => void choose("rejected")}>
+          No, thanks
         </button>
         {choice !== "unknown" && (
           <button type="button" className="marketing-consent-close" onClick={() => setOpen(false)}>

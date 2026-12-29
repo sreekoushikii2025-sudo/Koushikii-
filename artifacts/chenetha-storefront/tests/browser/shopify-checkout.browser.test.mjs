@@ -1285,7 +1285,7 @@ test("InitiateCheckout retries when marketing consent is accepted after checkout
   await page.getByTestId("button-submit-checkout-details").waitFor();
   assert.equal(await page.evaluate(() => window.fbq), undefined);
 
-  await page.getByRole("button", { name: "Allow marketing tracking" }).click();
+  await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForFunction(() => window.fbq?.queue?.some((entry) => entry[0] === "track" && entry[1] === "InitiateCheckout"));
   assert.equal(pixelLoads, 1);
   const tracking = await page.evaluate(() => window.fbq?.queue?.find((entry) => entry[0] === "track" && entry[1] === "InitiateCheckout"));
@@ -1293,6 +1293,37 @@ test("InitiateCheckout retries when marketing consent is accepted after checkout
   assert.equal(tracking[2].contents[0].quantity, 1);
   assert.equal(tracking[2].currency, "INR");
   assert.equal(tracking[2].value, 1250);
+  await context.close();
+});
+
+test("Marketing consent uses the approved copy and No, thanks rejects tracking", async () => {
+  let pixelLoads = 0;
+  const { context, page } = await openCheckout({
+    savedCart: { id: cartResponse.id, totalQuantity: 1 },
+    consentBanner: true,
+    onCartRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(cartResponse),
+    }),
+    onPixelLoad: async (route) => {
+      pixelLoads += 1;
+      await route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+    },
+  });
+  const panel = page.getByTestId("panel-marketing-consent");
+  await panel.waitFor();
+  await panel.getByRole("heading", { name: "Help us reach more saree lovers" }).waitFor();
+  await panel.getByText(
+    "With your permission, we use Meta cookies, hashed contact details and limited order details to measure how our ads perform. We never send your delivery address or payment details.",
+    { exact: true },
+  ).waitFor();
+  assert.deepEqual(await panel.locator(".marketing-consent-actions button").allTextContents(), ["Allow", "No, thanks"]);
+
+  await panel.getByRole("button", { name: "No, thanks" }).click();
+  assert.equal(await page.evaluate(() => localStorage.getItem("kq-marketing-consent-v1")), "rejected");
+  assert.equal(await page.getByTestId("panel-marketing-consent").count(), 0);
+  assert.equal(pixelLoads, 0);
   await context.close();
 });
 
@@ -1308,7 +1339,7 @@ test("PageView is sent once per page after consent and never for admin pages", a
     onPixelLoad: (route) => route.fulfill({ status: 200, contentType: "application/javascript", body: "" }),
   });
   const pageViews = () => page.evaluate(() => (window.fbq?.queue ?? []).filter((entry) => entry[0] === "track" && entry[1] === "PageView").length);
-  await page.getByRole("button", { name: "Allow marketing tracking" }).click();
+  await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForFunction(() => window.fbq?.queue?.some((entry) => entry[1] === "PageView"));
   assert.equal(await pageViews(), 1);
   assert.equal(await page.evaluate(() => window.fbq.disablePushState), true);
