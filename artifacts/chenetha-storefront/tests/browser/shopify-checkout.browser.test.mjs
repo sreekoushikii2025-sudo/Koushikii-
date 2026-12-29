@@ -595,7 +595,7 @@ test("renders only known piece details, supports gallery selection, wishlist, an
       blouseAvailability: "included",
     },
     productDetails: {
-      fabricComposition: "100% cotton",
+      fabricComposition: "100% pure cotton, no zari concept saree",
       sareeLength: "6.2 metres",
       blousePieceLength: "70 cm",
       borderDetails: "Traditional gap border",
@@ -714,6 +714,8 @@ test("renders only known piece details, supports gallery selection, wishlist, an
   await detailsDrawer.getByRole("link", { name: /View the collection/ }).waitFor();
   await detailsDrawer.getByText("SKU · NK-01", { exact: true }).waitFor();
   await detailsDrawer.getByText("Checks and bold borders woven by artisans in Telangana.").waitFor();
+  assert.equal(await page.getByTestId("text-fabric-composition").innerText(), "100% pure cotton, no zari concept saree");
+  assert.equal(await page.locator(".shopify-attribute-strip").getByText("Telangana", { exact: true }).count(), 0);
   assert.match(
     await detailsDrawer.getByRole("link", { name: /View the collection/ }).getAttribute("href"),
     /Collections\?collection=narayanpet$/,
@@ -729,9 +731,11 @@ test("renders only known piece details, supports gallery selection, wishlist, an
     "Design & pattern: Small geometric motifs",
     "Wash & Care: Gentle hand wash separately.",
     "Note: Slight colour variation may occur due to screen settings.",
+    "Region: Telangana",
   ]);
   const languageSelect = page.getByTestId("select-language");
   await languageSelect.selectOption("te");
+  assert.equal(await page.locator(".shopify-attribute-strip dt").filter({ hasText: "నూలు కూర్పు" }).count(), 1);
   assert.equal(
     await detailsDrawer.locator(".shopify-details-list li").nth(3).innerText(),
     "అంచు వివరాలు: Traditional gap border",
@@ -741,6 +745,7 @@ test("renders only known piece details, supports gallery selection, wishlist, an
     "డిజైన్ మరియు నమూనా: Small geometric motifs",
   );
   await languageSelect.selectOption("hi");
+  assert.equal(await page.locator(".shopify-attribute-strip dt").filter({ hasText: "कपड़े की संरचना" }).count(), 1);
   assert.equal(
     await detailsDrawer.locator(".shopify-details-list li").nth(3).innerText(),
     "बॉर्डर का विवरण: Traditional gap border",

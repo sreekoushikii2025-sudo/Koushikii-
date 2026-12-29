@@ -485,6 +485,7 @@ function ShopifyProductDetail({ product, catalogProducts }: {
         ? "1-day return"
         : `${returnDays}-day returns`;
   const clean = (value?: string | null) => value?.trim() ?? "";
+  const fabricComposition = clean(product.productDetails?.fabricComposition);
   const sareeLength = clean(product.productDetails?.sareeLength);
   const blousePieceLength = clean(product.productDetails?.blousePieceLength);
   const combinedLength = [
@@ -499,10 +500,11 @@ function ShopifyProductDetail({ product, catalogProducts }: {
     ["Design & pattern", clean(product.productDetails?.designPattern)],
     ["Wash & Care", clean(product.productDetails?.washCareInstructions)],
     ["Note", clean(product.productDetails?.additionalInformation)],
+    ["Region", clean(product.attributes?.region)],
   ].filter(([, value]) => value);
   const attributePairs = [
     [["Fabric", clean(product.attributes?.fabric)], ["Weave / print", clean(product.attributes?.craftTechnique)]],
-    [["Regional tradition", clean(product.attributes?.regionalHandloom)], ["Region", clean(product.attributes?.region)]],
+    [["Regional tradition", clean(product.attributes?.regionalHandloom)], ["Fabric composition", fabricComposition]],
     [["Colour", colourValues.join(", ")], ["Product code", clean(product.customProductId)]],
   ].filter((pair) => pair.some(([, value]) => value));
   const directlyAssignedCategories = categories.filter((category) =>
@@ -926,7 +928,10 @@ function ShopifyProductDetail({ product, catalogProducts }: {
                       <dt>{label}</dt>
                       {label === "Colour"
                         ? <dd><ul className="shopify-colour-values">{colourValues.map((colour) => <li key={colour}>{colour}</li>)}</ul></dd>
-                        : <dd className={label === "Product code" ? "shopify-product-code" : undefined}>{value}</dd>}
+                        : <dd
+                            className={label === "Product code" ? "shopify-product-code" : undefined}
+                            data-testid={label === "Fabric composition" ? "text-fabric-composition" : undefined}
+                          >{value}</dd>}
                     </div>
                   : <div key={`empty-${index}`} aria-hidden="true" />)}
               </dl>)}

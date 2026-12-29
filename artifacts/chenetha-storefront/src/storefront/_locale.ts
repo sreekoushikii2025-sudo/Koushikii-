@@ -26,6 +26,7 @@ const phrases: Record<string, [string, string]> = {
   "Main menu": ["ప్రధాన మెనూ", "मुख्य मेन्यू"],
   "Collections": ["సేకరణలు", "संग्रह"],
   "Fabric": ["వస్త్రం", "कपड़ा"],
+  "Fabric composition": ["నూలు కూర్పు", "कपड़े की संरचना"],
   "Browse by material": ["వస్త్ర పదార్థం ప్రకారం చూడండి", "कपड़े की सामग्री से देखें"],
   "Discover sarees →": ["చీరలను చూడండి →", "साड़ियाँ देखें →"],
   "View all collections →": ["అన్ని సేకరణలను చూడండి →", "सभी संग्रह देखें →"],
