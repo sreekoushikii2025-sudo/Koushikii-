@@ -1,6 +1,6 @@
 # Implementation status
 
-**Snapshot date:** 2026-12-17
+**Snapshot date:** 2026-12-29
 **Scope:** Repository state plus the currently available conversation and
 project memory. This file does not claim that every provider flow was exercised
 in production.
@@ -14,6 +14,15 @@ in production.
 - **Meta domain verification tag:** the provided verification tag is included in
   the storefront's static homepage `<head>`. After deployment, the site owner
   still needs to click **Verify domain** in Meta Business Manager.
+- **Product fabric composition and Region placement (2026-12-29):** the product
+  summary displays the saved fabric composition instead of Region, and the
+  Region value appears under **View product details**. Both use existing
+  Shopify product data; blank optional values stay hidden. The focused product
+  browser test, workspace typecheck, and Railway build passed. Railway deployed
+  commit `e21093fbbceace62de82b129cc9766ca6459fe87`; `/` and `/api/readyz`
+  returned HTTP 200, the live product bundle contains the new label, and the
+  public catalog returned 195 products with composition values. No production
+  product, order, or database data was changed.
 - **Railway storefront/API deployment:** custom domain
   `https://koushikii.com` serves the combined app. On 2026-12-08 the active
   deployment from commit `48af98a8b3f2a8f8ec0ec26a447114a511d66647` completed
