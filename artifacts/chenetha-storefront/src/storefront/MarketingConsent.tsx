@@ -6,11 +6,12 @@ import {
   useUpdateShopifyCheckoutTrackingConsent,
 } from "@workspace/api-client-react";
 import { readActiveCheckout } from "./checkoutPaymentState";
+import { useLocation } from "wouter";
 import {
   readMarketingConsent,
   readMetaTrackingIds,
   saveMarketingConsent,
-  loadMetaPixelAfterConsent,
+  trackMetaPageView,
   type MarketingConsent as ConsentChoice,
 } from "./metaTracking";
 import "./MarketingConsent.css";
@@ -27,6 +28,7 @@ function activeOrderId(userId?: string): string {
 
 export function MarketingConsent() {
   const { user } = useUser();
+  const [location] = useLocation();
   const queryClient = useQueryClient();
   const updateConsent = useUpdateShopifyCheckoutTrackingConsent();
   const [choice, setChoice] = useState<ConsentChoice>(readMarketingConsent);
@@ -34,8 +36,8 @@ export function MarketingConsent() {
   const [syncError, setSyncError] = useState(false);
 
   useEffect(() => {
-    if (choice === "accepted") loadMetaPixelAfterConsent();
-  }, [choice]);
+    if (choice === "accepted") trackMetaPageView();
+  }, [choice, location]);
 
   useEffect(() => {
     const refreshChoice = () => setChoice(readMarketingConsent());

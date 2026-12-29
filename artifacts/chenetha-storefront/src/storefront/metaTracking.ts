@@ -27,6 +27,8 @@ declare global {
       loaded?: boolean;
       version?: string;
       push?: (...args: unknown[]) => void;
+      disablePushState?: boolean;
+      allowDuplicatePageViews?: boolean;
     };
     _fbq?: Window["fbq"];
     __kqMetaInitializedPixelId?: string;
@@ -98,15 +100,23 @@ function initializePixel(): boolean {
     script.dataset.metaPixel = "true";
     document.head.appendChild(script);
   }
+  // Page views are sent by trackMetaPageView; stop the Pixel adding its own on route changes.
+  window.fbq.disablePushState = true;
+  window.fbq.allowDuplicatePageViews = true;
   window.fbq("init", metaPixelId);
   window.fbq("consent", "grant");
   window.__kqMetaInitializedPixelId = metaPixelId;
   return true;
 }
 
-export function loadMetaPixelAfterConsent(): void {
-  if (window.location.pathname.toLowerCase().includes("/admin")) return;
-  initializePixel();
+let lastPageViewPath = "";
+
+export function trackMetaPageView(): void {
+  const path = window.location.pathname;
+  if (path.toLowerCase().includes("/admin") || path === lastPageViewPath) return;
+  if (!initializePixel() || !window.fbq) return;
+  lastPageViewPath = path;
+  window.fbq("track", "PageView");
 }
 
 export function trackMetaEvent(

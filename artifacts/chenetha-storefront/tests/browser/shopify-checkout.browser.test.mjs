@@ -1291,6 +1291,30 @@ test("InitiateCheckout retries when marketing consent is accepted after checkout
   await context.close();
 });
 
+test("PageView is sent once per page after consent and never for admin pages", async () => {
+  const { context, page } = await openCheckout({
+    consentBanner: true,
+    savedCart: { id: cartResponse.id, totalQuantity: 1 },
+    onCartRequest: (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(cartResponse),
+    }),
+    onPixelLoad: (route) => route.fulfill({ status: 200, contentType: "application/javascript", body: "" }),
+  });
+  const pageViews = () => page.evaluate(() => (window.fbq?.queue ?? []).filter((entry) => entry[0] === "track" && entry[1] === "PageView").length);
+  await page.getByRole("button", { name: "Allow marketing tracking" }).click();
+  await page.waitForFunction(() => window.fbq?.queue?.some((entry) => entry[1] === "PageView"));
+  assert.equal(await pageViews(), 1);
+  assert.equal(await page.evaluate(() => window.fbq.disablePushState), true);
+  await page.evaluate(() => history.pushState({}, "", "/admin/products?screen=checkout&consentBanner=1"));
+  await page.waitForTimeout(200);
+  assert.equal(await pageViews(), 1);
+  await page.evaluate(() => history.pushState({}, "", "/next-page?screen=checkout&consentBanner=1"));
+  await page.waitForFunction(() => window.fbq.queue.filter((entry) => entry[1] === "PageView").length === 2);
+  await context.close();
+});
+
 test("Purchase uses the server-confirmed shared event ID and requires browser consent", async () => {
   const orderId = "verified-order-987";
   const purchaseEvent = {

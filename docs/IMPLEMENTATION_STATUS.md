@@ -7,6 +7,10 @@ in production.
 
 ## Completed and verified
 
+- **Meta browser events (2026-12-29):** after consent, the store sends one
+  PageView per page (not on admin pages) and sends InitiateCheckout even when
+  consent is given after checkout opens. Events Manager receipt of AddToCart,
+  InitiateCheckout and Purchase from `koushikii.com` is still unconfirmed.
 - **Meta domain verification tag:** the provided verification tag is included in
   the storefront's static homepage `<head>`. After deployment, the site owner
   still needs to click **Verify domain** in Meta Business Manager.
